@@ -1,0 +1,20 @@
+{
+  "name": "nox-aurea-web",
+  "version": "1.0.0",
+  "description": "NOX AUREA standalone — sistema de comandas para bar/casa noturna (fora do Muse)",
+  "main": "server.js",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-api.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0"
+  }
+}

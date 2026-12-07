@@ -1,0 +1,54 @@
+# NOX AUREA — Blueprint do Render (infraestrutura como código)
+#
+# Como usar: com o código já no GitHub, no Render vá em
+# Dashboard > New > Blueprint e escolha este repositório.
+# O Render cria o Web Service com as configurações abaixo.
+#
+# ATENÇÃO — LIMITE DO PLANO GRATUITO (verificado em 07/12/2026
+# na documentação do Render e em guias que citam render.com/pricing):
+# - O serviço gratuito DORME após 15 minutos sem acesso e demora
+#   cerca de 1 minuto para acordar no próximo acesso.
+# - O plano gratuito NÃO permite disco persistente. A própria
+#   documentação do Render diz: "persistent disks require a paid
+#   service instance". Ou seja: no plano free, o arquivo do banco
+#   (SQLite) fica no disco efêmero do serviço e OS DADOS SE PERDEM
+#   a cada reinício / novo deploy. Serve para testar e demonstrar,
+#   NÃO para operar o bar de verdade.
+# - Disco persistente custa US$ 0,25 por GB por mês, mas só funciona
+#   com instância paga. A instância paga mais barata (Starter,
+#   0.5 CPU / 512 MB) custa US$ 7,00/mês. Com disco de 1 GB, o
+#   custo para manter os dados fica em cerca de US$ 7,25/mês.
+#   Preços conferidos em 07/12/2026 — confirmar no site do Render
+#   na hora do deploy, pois podem mudar.
+# - O Postgres gratuito do Render ainda existe (1 GB), mas EXPIRA
+#   30 dias depois de criado (mais 14 dias de carência para migrar
+#   para o plano pago, a partir de US$ 6,00/mês); depois o Render
+#   apaga o banco. Este projeto usa SQLite, não Postgres.
+# - A variável PORT é definida automaticamente pelo Render; não
+#   precisa (e não deve) ser fixada aqui. O server.js já lê PORT
+#   do ambiente.
+#
+# PARA MANTER OS DADOS (quando o dono decidir pagar): troque
+# `plan: free` por `plan: starter`, descomente o bloco `disk:`
+# abaixo e faça o deploy. O DB_PATH já aponta para /var/data,
+# que é onde o disco será montado.
+
+services:
+  - type: web
+    name: nox-aurea
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/setup-needed
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/nox-aurea.db
+    # Descomente as 3 linhas abaixo SOMENTE junto com `plan: starter`
+    # (disco persistente não funciona no plano free):
+    # disk:
+    #   name: nox-aurea-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
