@@ -74,6 +74,13 @@ label { font-size: 13px; color: var(--muted); }
 .stepper .qtd { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
 .btn-lancar { font-size: 18px; padding: 16px; }
 .btn-lancar small { display: block; font-size: 13px; font-weight: 600; opacity: .75; margin-top: 2px; }
+/* ---- Abas de categoria (garçom) ---- */
+/* Cada aba é uma linha grande: toca e ENTRA na aba (só os produtos
+   daquela classe). O voltar retorna para a lista das abas. */
+.aba-btn { display: flex; justify-content: space-between; align-items: center; width: 100%; background: var(--card2); border: 2px solid var(--line); border-radius: 13px; padding: 15px 14px; margin-bottom: 9px; min-height: 64px; text-align: left; color: var(--txt); }
+.aba-btn b { display: block; font-size: 17px; }
+.aba-btn small { color: var(--muted); font-size: 13px; }
+.aba-seta { color: var(--gold); font-size: 26px; font-weight: 800; }
 /* ---- Barra fixa de confirmação (garçom) ---- */
 /* Aparece quando um item é tocado: mistura + quantidade + confirmar,
    sempre visível, sem precisar rolar até o fim da lista de itens. */
@@ -282,13 +289,15 @@ async function verComanda(num, rolar = true) {
 }
 
 // ================= LANÇADOR (o coração do garçom) =================
-// Itens em botões, separados por classe (como nas primeiras versões):
-// cada categoria é uma seção com seus botões, e os atalhos no topo
-// rolam até a seção. O fluxo é: toca no item -> escolhe a mistura
-// (se tiver) -> toca em Confirmar. A confirmação fica numa barra
-// fixa no rodapé, sempre visível, sem rolar até o fim da lista.
-// Trava de duplo toque evita lançar 2x sem querer.
+// Abas por classe: o garçom escolhe a aba (Coquetel Tropical, Coquetel
+// Brasil, Cerveja...) e ENTRA nela — só os produtos daquela classe.
+// O voltar retorna para a lista das abas, não para os produtos.
+// O fluxo é: toca no item -> escolhe a mistura (se tiver) -> toca em
+// Confirmar. A confirmação fica numa barra fixa no rodapé, sempre
+// visível, sem rolar até o fim da lista. Trava de duplo toque evita
+// lançar 2x sem querer.
 let lancBusca = '';
+let lancCategoria = null; // null = lista das abas; com valor = dentro da aba
 let lancQtd = 1;
 let lancSel = null; // id do produto tocado (aguardando confirmar)
 let lancOpcao = ''; // mistura escolhida na barra de confirmação
@@ -323,11 +332,9 @@ function renderLancar(num) {
   if (!el) return;
   const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
   const opcs = sel ? opcoesDoProduto(sel.id) : [];
-  const cats = categoriasLancar();
   el.innerHTML = `
     <div class="sec-titulo">Lançar item</div>
     <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." value="${lancBusca.replace(/"/g, '&quot;')}" oninput="lancBusca=this.value;renderCorpo(${num})">
-    <div class="chips">${cats.map((c, i) => `<button type="button" class="chip" onclick="document.getElementById('sec-${i}')?.scrollIntoView({behavior:'smooth',block:'start'})">${ROTULO_CAT[c] || c}</button>`).join('')}</div>
     <div id="lanc-corpo"></div>
     ${sel ? `<div id="barra-lancar" class="barra-lancar">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -349,24 +356,38 @@ function renderLancar(num) {
     </div>` : ''}`;
   renderCorpo(num);
 }
-// Itens em botões, separados por classe (como nas primeiras versões):
-// cada categoria é uma seção com seus botões; os atalhos no topo
-// rolam até a seção. A busca filtra os itens em todas as seções.
+// O lançador tem 3 telas: busca ativa -> resultados; sem aba escolhida
+// -> a LISTA DAS ABAS (categorias); dentro de uma aba -> só os
+// produtos daquela classe, com voltar para a lista das abas.
 function renderCorpo(num) {
   const corpo = document.getElementById('lanc-corpo');
   if (!corpo) return;
   const busca = lancBusca.trim().toLowerCase();
-  const cats = categoriasLancar();
-  let html = '';
-  const recents = !busca ? recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6) : [];
-  if (recents.length) html += `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>`;
-  cats.forEach((c, i) => {
-    let ps = produtosCache.filter(p => p.ativo && p.categoria === c);
-    if (busca) ps = ps.filter(p => p.nome.toLowerCase().includes(busca));
-    if (!ps.length) return;
-    html += `<div class="sec-titulo" id="sec-${i}">${ROTULO_CAT[c] || c}</div><div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('')}</div>`;
-  });
-  corpo.innerHTML = html || '<p class="muted">Nenhum produto encontrado.</p>';
+  if (busca) {
+    const achados = produtosCache.filter(p => p.ativo && p.nome.toLowerCase().includes(busca));
+    corpo.innerHTML = `<div class="sec-titulo">Resultados (${achados.length})</div>
+      <div class="prod-grid">${achados.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
+    return;
+  }
+  if (!lancCategoria) {
+    const recents = recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6);
+    const cats = categoriasLancar();
+    corpo.innerHTML = `
+      ${recents.length ? `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>` : ''}
+      <div class="sec-titulo">Escolha a aba</div>
+      <div>${cats.map(c => {
+        const n = produtosCache.filter(p => p.ativo && p.categoria === c).length;
+        return `<button type="button" class="aba-btn" onclick="lancCategoria='${c}';renderLancar(${num})"><span><b>${ROTULO_CAT[c] || c}</b><small>${n} ${n === 1 ? 'item' : 'itens'}</small></span><span class="aba-seta">›</span></button>`;
+      }).join('')}
+      <button type="button" class="aba-btn" onclick="lancCategoria='TODAS';renderLancar(${num})"><span><b>Ver todas</b><small>${produtosCache.filter(p => p.ativo).length} itens</small></span><span class="aba-seta">›</span></button></div>`;
+    return;
+  }
+  const ps = produtosCache.filter(p => p.ativo && (lancCategoria === 'TODAS' || p.categoria === lancCategoria));
+  const titulo = lancCategoria === 'TODAS' ? 'Todos os produtos' : (ROTULO_CAT[lancCategoria] || lancCategoria);
+  corpo.innerHTML = `
+    <button type="button" class="chip" onclick="lancCategoria=null;lancSel=null;lancOpcao='';renderLancar(${num})">← Abas</button>
+    <div class="sec-titulo">${titulo} (${ps.length})</div>
+    <div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
 }
 function mudarQtd(d, num) {
   lancQtd = Math.max(1, Math.min(99, lancQtd + d));
