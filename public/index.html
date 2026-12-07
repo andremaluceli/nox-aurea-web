@@ -278,12 +278,13 @@ async function verComanda(num, rolar = true) {
 }
 
 // ================= LANÇADOR (o coração do garçom) =================
-// 1 toque lança o produto sem opção. Produto com opção (Gin, Whisky,
-// Vodka, Caipira): 1 toque escolhe o produto, 1 toque na opção lança.
-// Busca + categorias + recentes deixam o achado instantâneo. O botão
-// grande de lançar serve pra quantidade maior que 1 e pra confirmar
-// com observação. Trava de duplo toque evita lançar 2x sem querer.
-let lancCategoria = null; // null = tela de botões de categoria (sem lista enorme)
+// Itens em botões, separados por classe (como nas primeiras versões):
+// cada categoria é uma seção com seus botões, e os atalhos no topo
+// rolam até a seção. 1 toque lança o produto sem opção. Produto com
+// opção (Gin, Whisky, Vodka, Caipira): 1 toque escolhe o produto,
+// 1 toque na mistura lança. Busca + recentes agilizam o achado.
+// O botão grande de lançar serve pra quantidade maior que 1 e pra
+// confirmar com observação. Trava de duplo toque evita lançar 2x.
 let lancBusca = '';
 let lancQtd = 1;
 let lancSel = null; // id do produto aguardando escolha de opção
@@ -304,12 +305,6 @@ function categoriasLancar() {
     if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
   });
 }
-function produtosFiltrados() {
-  let ps = produtosCache.filter(p => p.ativo);
-  if (lancCategoria && lancCategoria !== 'TODAS') ps = ps.filter(p => p.categoria === lancCategoria);
-  if (lancBusca) { const b = lancBusca.toLowerCase(); ps = ps.filter(p => p.nome.toLowerCase().includes(b)); }
-  return ps;
-}
 function cardProduto(p, num) {
   const semEstoque = controlaEstoque(p) && p.estoque <= 0;
   const baixo = controlaEstoque(p) && p.estoque > 0 && p.estoque <= p.estoqueMinimo;
@@ -324,9 +319,11 @@ function renderLancar(num) {
   if (!el) return;
   const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
   const opcs = sel ? opcoesDoProduto(sel.id) : [];
+  const cats = categoriasLancar();
   el.innerHTML = `
     <div class="sec-titulo">Lançar item</div>
     <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." value="${lancBusca.replace(/"/g, '&quot;')}" oninput="lancBusca=this.value;renderCorpo(${num})">
+    <div class="chips">${cats.map((c, i) => `<button type="button" class="chip" onclick="document.getElementById('sec-${i}')?.scrollIntoView({behavior:'smooth',block:'start'})">${ROTULO_CAT[c] || c}</button>`).join('')}</div>
     <div id="lanc-corpo"></div>
     ${sel && opcs.length ? `<div class="sec-titulo">Escolha a mistura — ${sel.nome}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">${opcs.map(o => `<button type="button" class="opcao-chip" onclick="lancarAgora(${num}, ${sel.id}, '${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}</div>` : ''}
@@ -346,36 +343,24 @@ function renderLancar(num) {
     </div>`;
   renderCorpo(num);
 }
-// O corpo do lançador tem 3 telas, nunca a lista enorme de uma vez:
-// busca ativa -> só os achados; sem categoria -> botões de categoria
-// (+ recentes); com categoria -> só os produtos dela, com voltar.
+// Itens em botões, separados por classe (como nas primeiras versões):
+// cada categoria é uma seção com seus botões; os atalhos no topo
+// rolam até a seção. A busca filtra os itens em todas as seções.
 function renderCorpo(num) {
   const corpo = document.getElementById('lanc-corpo');
   if (!corpo) return;
-  if (lancBusca.trim()) {
-    const achados = produtosFiltrados();
-    corpo.innerHTML = `<div class="sec-titulo">Resultados (${achados.length})</div>
-      <div class="prod-grid">${achados.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
-    return;
-  }
-  if (!lancCategoria) {
-    const recents = recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6);
-    corpo.innerHTML = `
-      ${recents.length ? `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>` : ''}
-      <div class="sec-titulo">Categorias</div>
-      <div class="prod-grid">${categoriasLancar().map(c => {
-        const n = produtosCache.filter(p => p.ativo && p.categoria === c).length;
-        return `<button type="button" class="prod" onclick="lancCategoria='${c}';renderLancar(${num})"><b>${ROTULO_CAT[c] || c}</b><span class="preco">${n} ${n === 1 ? 'item' : 'itens'}</span><span class="est">toque pra ver</span></button>`;
-      }).join('')}
-      <button type="button" class="prod" onclick="lancCategoria='TODAS';renderLancar(${num})"><b>Ver todas</b><span class="preco">${produtosCache.filter(p => p.ativo).length} itens</span><span class="est">lista completa</span></button></div>`;
-    return;
-  }
-  const ps = produtosFiltrados();
-  const titulo = lancCategoria === 'TODAS' ? 'Todos os produtos' : (ROTULO_CAT[lancCategoria] || lancCategoria);
-  corpo.innerHTML = `
-    <button type="button" class="chip" onclick="lancCategoria=null;lancSel=null;renderLancar(${num})">← Categorias</button>
-    <div class="sec-titulo">${titulo} (${ps.length})</div>
-    <div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
+  const busca = lancBusca.trim().toLowerCase();
+  const cats = categoriasLancar();
+  let html = '';
+  const recents = !busca ? recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6) : [];
+  if (recents.length) html += `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>`;
+  cats.forEach((c, i) => {
+    let ps = produtosCache.filter(p => p.ativo && p.categoria === c);
+    if (busca) ps = ps.filter(p => p.nome.toLowerCase().includes(busca));
+    if (!ps.length) return;
+    html += `<div class="sec-titulo" id="sec-${i}">${ROTULO_CAT[c] || c}</div><div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('')}</div>`;
+  });
+  corpo.innerHTML = html || '<p class="muted">Nenhum produto encontrado.</p>';
 }
 function mudarQtd(d, num) {
   lancQtd = Math.max(1, Math.min(99, lancQtd + d));
