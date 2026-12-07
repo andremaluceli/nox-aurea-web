@@ -74,6 +74,10 @@ label { font-size: 13px; color: var(--muted); }
 .stepper .qtd { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
 .btn-lancar { font-size: 18px; padding: 16px; }
 .btn-lancar small { display: block; font-size: 13px; font-weight: 600; opacity: .75; margin-top: 2px; }
+/* ---- Barra fixa de confirmação (garçom) ---- */
+/* Aparece quando um item é tocado: mistura + quantidade + confirmar,
+   sempre visível, sem precisar rolar até o fim da lista de itens. */
+.barra-lancar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 64px; width: min(760px, 100%); background: #23233f; border: 1px solid var(--gold); border-bottom: none; border-radius: 16px 16px 0 0; padding: 14px 14px 16px; z-index: 25; box-shadow: 0 -6px 24px rgba(0,0,0,.55); }
 /* ---- Modal ---- */
 #modal-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
 #modal { background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 18px 16px 22px; width: 100%; max-width: 560px; }
@@ -280,14 +284,14 @@ async function verComanda(num, rolar = true) {
 // ================= LANÇADOR (o coração do garçom) =================
 // Itens em botões, separados por classe (como nas primeiras versões):
 // cada categoria é uma seção com seus botões, e os atalhos no topo
-// rolam até a seção. 1 toque lança o produto sem opção. Produto com
-// opção (Gin, Whisky, Vodka, Caipira): 1 toque escolhe o produto,
-// 1 toque na mistura lança. Busca + recentes agilizam o achado.
-// O botão grande de lançar serve pra quantidade maior que 1 e pra
-// confirmar com observação. Trava de duplo toque evita lançar 2x.
+// rolam até a seção. O fluxo é: toca no item -> escolhe a mistura
+// (se tiver) -> toca em Confirmar. A confirmação fica numa barra
+// fixa no rodapé, sempre visível, sem rolar até o fim da lista.
+// Trava de duplo toque evita lançar 2x sem querer.
 let lancBusca = '';
 let lancQtd = 1;
-let lancSel = null; // id do produto aguardando escolha de opção
+let lancSel = null; // id do produto tocado (aguardando confirmar)
+let lancOpcao = ''; // mistura escolhida na barra de confirmação
 let lancando = false;
 let recentes = []; // ids dos produtos lançados nesta sessão (mais recente primeiro)
 const ROTULO_CAT = { 'COQUETEL BRASIL': 'Brasil', 'COQUETEL TROPICAL': 'Tropical', 'COQUETEL SUNSET': 'Sunset', 'CERVEJA': 'Cerveja', 'DOSE': 'Dose', 'SEM ALCOOL': 'Sem álcool', 'QUARTO': 'Quarto', 'SERVICO': 'Serviço', 'PORCAO': 'Porção', 'CIGARRO': 'Cigarro', 'COUVERT ARTISTICO': 'Couvert' };
@@ -325,10 +329,13 @@ function renderLancar(num) {
     <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." value="${lancBusca.replace(/"/g, '&quot;')}" oninput="lancBusca=this.value;renderCorpo(${num})">
     <div class="chips">${cats.map((c, i) => `<button type="button" class="chip" onclick="document.getElementById('sec-${i}')?.scrollIntoView({behavior:'smooth',block:'start'})">${ROTULO_CAT[c] || c}</button>`).join('')}</div>
     <div id="lanc-corpo"></div>
-    ${sel && opcs.length ? `<div class="sec-titulo">Escolha a mistura — ${sel.nome}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">${opcs.map(o => `<button type="button" class="opcao-chip" onclick="lancarAgora(${num}, ${sel.id}, '${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}</div>` : ''}
-    <div style="margin-top:14px">
-      <div class="row" style="align-items:center">
+    ${sel ? `<div id="barra-lancar" class="barra-lancar">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div><b>${sel.nome}</b> <span class="muted">${R$(sel.preco)} un.</span></div>
+        <button type="button" class="sec" style="min-height:40px;padding:6px 12px" onclick="lancSel=null;lancOpcao='';renderLancar(${num})">✕</button>
+      </div>
+      ${opcs.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${opcs.map(o => `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" onclick="escolherOpcao('${o.replace(/'/g, "\\'")}', ${num})">${o}</button>`).join('')}</div>` : ''}
+      <div class="row" style="align-items:center;margin-top:10px">
         <div class="stepper">
           <button type="button" class="sec" onclick="mudarQtd(-1, ${num})">−</button>
           <span class="qtd" id="lc-qtd-txt">${lancQtd}x</span>
@@ -336,11 +343,10 @@ function renderLancar(num) {
         </div>
         <input id="lc-obs" placeholder="Obs (opcional)" style="margin:0">
       </div>
-      <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})" ${sel ? '' : 'disabled'}>
-        ${sel ? `Lançar ${lancQtd}x ${sel.nome}` : 'Toque num produto acima'}
-        ${sel ? `<small>${R$(sel.preco * lancQtd)} • toque de novo pra trocar</small>` : `<small>ou toque direto no produto pra lançar 1x</small>`}
+      <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})" ${opcs.length && !lancOpcao ? 'disabled' : ''}>
+        ${opcs.length && !lancOpcao ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.preco * lancQtd)}`}
       </button>
-    </div>`;
+    </div>` : ''}`;
   renderCorpo(num);
 }
 // Itens em botões, separados por classe (como nas primeiras versões):
@@ -367,22 +373,30 @@ function mudarQtd(d, num) {
   const t = document.getElementById('lc-qtd-txt'); if (t) t.textContent = lancQtd + 'x';
   const b = document.getElementById('btn-lancar');
   const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
-  if (b && sel) b.innerHTML = `Lançar ${lancQtd}x ${sel.nome}<small>${R$(sel.preco * lancQtd)} • toque de novo pra trocar</small>`;
+  if (b && sel) {
+    const opcs = opcoesDoProduto(sel.id);
+    b.innerHTML = (opcs.length && !lancOpcao) ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.preco * lancQtd)}`;
+  }
 }
 function escolherProduto(id, num) {
   if (lancando) return;
   const p = produtosCache.find(x => x.id === id);
   if (!p) return;
-  const opcs = opcoesDoProduto(id);
-  if (opcs.length === 0) { lancarAgora(num, id, ''); return; } // 1 toque lança
+  // Tocar no item só SELECIONA (não lança): a confirmação é na barra
+  // fixa no rodapé — item -> mistura -> confirmar, sem rolar a tela.
   lancSel = (lancSel === id) ? null : id; // tocar de novo desseleciona
+  lancOpcao = '';
   renderLancar(num);
+}
+function escolherOpcao(opcao, num) {
+  lancOpcao = opcao;
+  renderLancar(num); // redesenha a barra com a mistura marcada e o Confirmar liberado
 }
 function lancarSelecionado(num) {
   if (!lancSel) { showMsg('Toque num produto pra lançar.'); return; }
   const opcs = opcoesDoProduto(lancSel);
-  if (opcs.length > 0) { showMsg('Escolha uma mistura antes de lançar.'); return; }
-  lancarAgora(num, lancSel, '');
+  if (opcs.length > 0 && !lancOpcao) { showMsg('Escolha uma mistura antes de confirmar.'); return; }
+  lancarAgora(num, lancSel, lancOpcao);
 }
 async function lancarAgora(num, produtoId, opcao) {
   if (lancando) return;
@@ -394,7 +408,7 @@ async function lancarAgora(num, produtoId, opcao) {
     await api(`/api/comandas/${num}/itens`, { method: 'POST', body: JSON.stringify({ produtoId, qtd: lancQtd, obs, opcao: opcao || undefined }) });
     recentes = [produtoId, ...recentes.filter(id => id !== produtoId)].slice(0, 12);
     showMsg(`✓ ${lancQtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}`, true);
-    lancQtd = 1; lancSel = null;
+    lancQtd = 1; lancSel = null; lancOpcao = '';
     await carregar(); // atualiza estoque e lista de comandas
     verComanda(num, false); // reabre o detalhe sem rolar a tela
   } catch (e) { showMsg(erroAmigavel(e)); }
