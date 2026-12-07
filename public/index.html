@@ -3,44 +3,82 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a1a2e">
+<meta name="theme-color" content="#14142a">
 <title>NOX AUREA — Comandas</title>
 <link rel="manifest" href="/manifest.json">
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: system-ui, -apple-system, sans-serif; background: #12121f; color: #f0ead8; min-height: 100vh; }
-header { background: #1a1a2e; padding: 14px 16px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #c9a227; }
-header h1 { font-size: 20px; letter-spacing: 2px; color: #c9a227; }
-header small { color: #aaa; font-size: 12px; }
-main { padding: 14px; max-width: 720px; margin: 0 auto; padding-bottom: 90px; }
-.card { background: #1e1e33; border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid #333; }
-.card h2 { font-size: 16px; margin-bottom: 10px; color: #c9a227; }
-button { background: #c9a227; color: #12121f; border: none; border-radius: 10px; padding: 14px 18px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 52px; }
-button.sec { background: #33334d; color: #f0ead8; }
-button.danger { background: #a33; color: #fff; }
-button:disabled { opacity: .5; }
+:root {
+  --gold: #c9a227; --gold-soft: #e8c95a; --bg: #12121f; --bg2: #14142a;
+  --card: #1f1f38; --card2: #26264a; --line: #34345a; --txt: #f2ecd9;
+  --muted: #a9a9c4; --ok: #4fce7c; --err: #ff6b6b; --red: #b33636;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--txt); min-height: 100vh; }
+header { background: linear-gradient(135deg, #1a1a2e, #14142a 60%, #241d0c); padding: 16px 16px 14px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid var(--gold); }
+header h1 { font-size: 21px; letter-spacing: 3px; color: var(--gold); font-weight: 800; }
+header small { color: var(--muted); font-size: 12px; }
+main { padding: 14px; max-width: 760px; margin: 0 auto; padding-bottom: 100px; }
+.card { background: var(--card); border-radius: 14px; padding: 15px; margin-bottom: 12px; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.card h2 { font-size: 16px; margin-bottom: 10px; color: var(--gold); }
+button { background: var(--gold); color: #14142a; border: none; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 52px; }
+button:active { transform: scale(.97); }
+button.sec { background: var(--card2); color: var(--txt); border: 1px solid var(--line); }
+button.danger { background: var(--red); color: #fff; }
+button:disabled { opacity: .45; }
 button.wide { width: 100%; margin-top: 8px; }
 input, select, textarea { width: 100%; padding: 13px; font-size: 16px; border-radius: 10px; border: 1px solid #555; background: #12121f; color: #fff; margin: 6px 0; }
-label { font-size: 13px; color: #bbb; }
+input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+label { font-size: 13px; color: var(--muted); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .comanda { cursor: pointer; }
 .comanda strong { font-size: 17px; }
-.comanda .total { font-size: 19px; color: #7dd87d; font-weight: 700; }
-.item { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #333; }
-.item small { color: #aaa; }
-.badge { display: inline-block; background: #c9a227; color: #12121f; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
-.badge.red { background: #a33; color: #fff; }
-.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #1a1a2e; border-top: 2px solid #c9a227; }
+.comanda .total { font-size: 19px; color: var(--ok); font-weight: 700; }
+.item { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.item small { color: var(--muted); }
+.item .cancelado { text-decoration: line-through; opacity: .6; }
+.badge { display: inline-block; background: var(--gold); color: #14142a; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.badge.red { background: var(--red); color: #fff; }
+.badge.green { background: #1f5a2e; color: #c8f5d2; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #1a1a2e; border-top: 2px solid var(--gold); z-index: 20; }
 .tabs button { flex: 1; border-radius: 0; background: transparent; color: #ccc; min-height: 64px; font-size: 13px; padding: 8px 4px; }
-.tabs button.on { color: #c9a227; background: #252542; }
-#msg { padding: 12px; border-radius: 10px; margin-bottom: 12px; display: none; }
-#msg.err { display: block; background: #5a1f1f; }
-#msg.ok { display: block; background: #1f5a2e; }
+.tabs button.on { color: var(--gold); background: #252542; }
+#msg { position: fixed; left: 14px; right: 14px; bottom: 78px; z-index: 30; padding: 13px 15px; border-radius: 12px; font-size: 15px; font-weight: 600; display: none; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+#msg.err { display: block; background: #5a1f1f; border: 1px solid #a33; }
+#msg.ok { display: block; background: #1d5a2e; border: 1px solid #3a9e57; }
 .hidden { display: none !important; }
 .big { font-size: 26px; font-weight: 800; }
-.muted { color: #aaa; font-size: 13px; }
+.muted { color: var(--muted); font-size: 13px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
+/* ---- Lançador (garçom) ---- */
+.chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: 0 0 auto; min-height: 40px; padding: 9px 14px; font-size: 14px; border-radius: 999px; background: var(--card2); color: var(--txt); border: 1px solid var(--line); font-weight: 600; }
+.chip.on { background: var(--gold); color: #14142a; border-color: var(--gold); }
+.busca { margin-bottom: 10px; }
+.prod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+@media (min-width: 560px) { .prod-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.prod { background: var(--card2); border: 2px solid var(--line); border-radius: 13px; padding: 12px 11px; min-height: 76px; text-align: left; color: var(--txt); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.prod b { font-size: 15px; line-height: 1.2; }
+.prod .preco { color: var(--gold-soft); font-size: 16px; font-weight: 800; }
+.prod .est { font-size: 12px; color: var(--muted); }
+.prod .est.baixo { color: #ffb454; font-weight: 700; }
+.prod.sel { border-color: var(--gold); background: #322f18; box-shadow: 0 0 0 1px var(--gold); }
+.prod.off { opacity: .45; }
+.prod.off .preco { color: var(--muted); }
+.sec-titulo { font-size: 13px; color: var(--muted); margin: 12px 0 8px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.opcao-chip { min-height: 48px; padding: 10px 15px; font-size: 15px; border-radius: 999px; background: var(--card2); color: var(--txt); border: 2px solid var(--line); font-weight: 600; }
+.opcao-chip.on { background: var(--gold); color: #14142a; border-color: var(--gold); }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 56px; min-height: 52px; font-size: 24px; padding: 0; }
+.stepper .qtd { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
+.btn-lancar { font-size: 18px; padding: 16px; }
+.btn-lancar small { display: block; font-size: 13px; font-weight: 600; opacity: .75; margin-top: 2px; }
+/* ---- Modal ---- */
+#modal-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+#modal { background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 18px 16px 22px; width: 100%; max-width: 560px; }
+#modal h3 { color: var(--gold); font-size: 17px; margin-bottom: 12px; }
+.motivos { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -91,13 +129,32 @@ label { font-size: 13px; color: #bbb; }
   </section>
 </main>
 <nav id="tabs" class="tabs hidden"></nav>
+<div id="modal-wrap" class="hidden" onclick="if(event.target===this)fecharModal()"><div id="modal"></div></div>
 <script>
 let token = localStorage.getItem('nox-token') || '';
 let eu = null;
 const R$ = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
-function showMsg(t, ok) { const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : 'err'; setTimeout(() => { m.className = ''; m.style.display = 'none'; }, 4000); }
+// Mensagens amigáveis: o servidor já devolve textos em pt-BR; aqui só
+// traduzimos falhas de rede/sessão, que antes apareciam cruas.
+function erroAmigavel(e) {
+  const m = (e && e.message) || '';
+  if (m.includes('Failed to fetch') || m.includes('NetworkError') || m.includes('Load failed'))
+    return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+  if (m.includes('401') || m.toLowerCase().includes('sessão'))
+    return 'Sua sessão expirou. Faça login de novo.';
+  return m || 'Algo deu errado. Tente de novo.';
+}
+let msgTimer = null;
+function showMsg(t, ok) {
+  const m = document.getElementById('msg');
+  m.textContent = t; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.style.display = 'none'; m.className = ''; }, 4000);
+}
 async function api(p, opt = {}) {
-  const r = await fetch(p, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  let r;
+  try {
+    r = await fetch(p, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  } catch (e) { throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || ('Erro ' + r.status));
   return j;
@@ -107,7 +164,7 @@ async function boot() {
   try {
     const s = await api('/api/setup-needed');
     if (s.setupNeeded) { esconderTelas(); document.getElementById('tela-setup').classList.remove('hidden'); return; }
-  } catch (e) { showMsg('Servidor fora do ar: ' + e.message); return; }
+  } catch (e) { showMsg(erroAmigavel(e)); return; }
   if (!token) { esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); return; }
   try { const m = await api('/api/me'); entrar(m.usuario); }
   catch { token = ''; localStorage.removeItem('nox-token'); esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); }
@@ -116,13 +173,13 @@ async function setup() {
   try {
     await api('/api/setup', { method: 'POST', body: JSON.stringify({ nome: document.getElementById('setup-nome').value, login: document.getElementById('setup-login').value, senha: document.getElementById('setup-senha').value }) });
     showMsg('Administrador criado! Faça login.', true); boot();
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function login() {
   try {
     const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ login: document.getElementById('login-login').value, senha: document.getElementById('login-senha').value }) });
     token = j.token; localStorage.setItem('nox-token', token); entrar(j.usuario);
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 function entrar(u) {
   eu = u;
@@ -154,6 +211,12 @@ function aba(id) {
   if (id === 'produtos') carregarProdutos();
   if (id === 'usuarios') carregarUsuarios();
 }
+// ---- Modal genérico (substitui os prompt() feios do celular) ----
+function abrirModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('modal-wrap').classList.remove('hidden');
+}
+function fecharModal() { document.getElementById('modal-wrap').classList.add('hidden'); }
 </script>
 <script>
 let produtosCache = [];
@@ -167,16 +230,16 @@ async function carregar() {
         <span class="muted">${c.itens.filter(i => i.status === 'ATIVO').length} itens</span>
         <span class="total">${R$(c.subtotal)}</span>
       </div>`).join('') : '<p class="muted">Nenhuma comanda aberta.</p>';
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 function abrirComandaForm() { document.getElementById('form-abrir').classList.toggle('hidden'); }
 async function abrirComanda() {
   try {
     const c = await api('/api/comandas', { method: 'POST', body: JSON.stringify({ tipo: document.getElementById('ab-tipo').value, cliente: document.getElementById('ab-cliente').value, obs: document.getElementById('ab-obs').value }) });
     showMsg('Comanda #' + c.numero + ' aberta!', true); document.getElementById('form-abrir').classList.add('hidden'); verComanda(c.numero);
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
-async function verComanda(num) {
+async function verComanda(num, rolar = true) {
   try {
     const c = await api('/api/comandas/' + num);
     // Botões por perfil (a guarda real é no servidor; aqui é só esconder):
@@ -185,22 +248,21 @@ async function verComanda(num) {
     const podeFechar = eu.perfil === 'CAIXA' || eu.perfil === 'ADMINISTRADOR',
           podeCancelar = podeFechar, podeTransferir = podeFechar,
           podeLancar = eu.perfil === 'GARCOM' || eu.perfil === 'ADMINISTRADOR';
+    const itensAtivos = c.itens.filter(i => i.status === 'ATIVO');
     document.getElementById('detalhe').classList.remove('hidden');
     document.getElementById('detalhe').innerHTML = `
     <div class="card"><h2>Comanda #${c.numero} — ${c.status}</h2>
       <p>${c.tipo} • ${c.cliente} • Resp: ${c.responsavel}</p>
-      ${c.itens.map(i => `<div class="item"><span>${i.qtd}x ${i.produtoNome} <small>${R$(i.precoUnit)} • ${i.status}${i.obs ? ' • ' + i.obs : ''}</small></span>
-        <span>${R$(i.qtd * i.precoUnit)}</span>
-        ${i.status === 'ATIVO' && podeCancelar ? `<button class="danger" style="min-height:36px;padding:6px 10px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
-        ${i.status === 'ATIVO' && podeTransferir ? `<button class="sec" style="min-height:36px;padding:6px 10px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
+      <p style="margin:6px 0 4px"><span class="big">${R$(c.subtotal)}</span> <span class="muted">subtotal • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}</span></p>
+      ${c.itens.map(i => `<div class="item"><span class="${i.status !== 'ATIVO' ? 'cancelado' : ''}">${i.qtd}x ${i.produtoNome} <small>${R$(i.precoUnit)} • ${i.status}${i.obs ? ' • ' + i.obs : ''}</small></span>
+        <span style="display:flex;gap:6px;align-items:center"><b>${R$(i.qtd * i.precoUnit)}</b>
+        ${i.status === 'ATIVO' && podeCancelar ? `<button class="danger" style="min-height:38px;padding:6px 11px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
+        ${i.status === 'ATIVO' && podeTransferir ? `<button class="sec" style="min-height:38px;padding:6px 11px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
+        </span>
       </div>`).join('') || '<p class="muted">(sem itens)</p>'}
       <p style="margin-top:10px">Subtotal: <b>${R$(c.subtotal)}</b> • Taxa 10%: ${R$(c.subtotal * 0.10)}</p>
       ${c.status === 'ABERTA' ? `
-      ${podeLancar ? `
-      <label>Produto</label><select id="lc-prod" onchange="atualizarOpcao()">${produtosCache.filter(p => p.ativo).map(p => `<option value="${p.id}">${p.nome} — ${R$(p.preco)} (est. ${p.estoque})</option>`).join('')}</select>
-      <div id="lc-opcao-div" class="hidden"><label>Opção (obrigatória — escolha antes de lançar)</label><select id="lc-opcao"></select></div>
-      <div class="row"><div><label>Qtd</label><input id="lc-qtd" type="number" value="1" min="1"></div><div><label>Obs</label><input id="lc-obs"></div></div>
-      <button class="wide" onclick="lancar(${c.numero})">Lançar item</button>` : ''}
+      ${podeLancar ? `<div id="lancador"></div>` : ''}
       ${podeFechar ? `<button class="wide sec" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>` : ''}
       <div id="form-fechar" class="hidden" style="margin-top:10px">
         <label>Taxa de serviço 10%?</label><select id="fc-taxa"><option value="s">Sim</option><option value="n">Não</option></select>
@@ -210,60 +272,171 @@ async function verComanda(num) {
         <button class="wide" onclick="fechar(${c.numero})">Confirmar fechamento</button>
       </div>` : `<p>Fechada: ${R$(c.totalFinal)} • ${c.formaPagamento}</p>`}
     </div>`;
-    document.getElementById('detalhe').scrollIntoView();
-    atualizarOpcao(); // mostra o select de opção se o 1º produto tiver opções
-  } catch (e) { showMsg(e.message); }
+    if (podeLancar && c.status === 'ABERTA') renderLancar(num);
+    if (rolar) document.getElementById('detalhe').scrollIntoView();
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
-// Opções do produto selecionado (Gin, Whisky, Vodka, Caipira): mostra
-// o select de opção e exige a escolha antes de lançar.
+
+// ================= LANÇADOR (o coração do garçom) =================
+// 1 toque lança o produto sem opção. Produto com opção (Gin, Whisky,
+// Vodka, Caipira): 1 toque escolhe o produto, 1 toque na opção lança.
+// Busca + categorias + recentes deixam o achado instantâneo. O botão
+// grande de lançar serve pra quantidade maior que 1 e pra confirmar
+// com observação. Trava de duplo toque evita lançar 2x sem querer.
+let lancCategoria = 'TODAS';
+let lancBusca = '';
+let lancQtd = 1;
+let lancSel = null; // id do produto aguardando escolha de opção
+let lancando = false;
+let recentes = []; // ids dos produtos lançados nesta sessão (mais recente primeiro)
+const ROTULO_CAT = { 'COQUETEL BRASIL': 'Brasil', 'COQUETEL TROPICAL': 'Tropical', 'COQUETEL SUNSET': 'Sunset', 'CERVEJA': 'Cerveja', 'DOSE': 'Dose', 'SEM ALCOOL': 'Sem álcool', 'QUARTO': 'Quarto', 'SERVICO': 'Serviço', 'PORCAO': 'Porção', 'CIGARRO': 'Cigarro', 'COUVERT ARTISTICO': 'Couvert' };
+const ORDEM_CAT = ['COQUETEL TROPICAL', 'COQUETEL BRASIL', 'COQUETEL SUNSET', 'CERVEJA', 'DOSE', 'SEM ALCOOL'];
+const controlaEstoque = p => p.categoria !== 'QUARTO' && p.categoria !== 'SERVICO';
 function opcoesDoProduto(id) {
   const p = produtosCache.find(x => x.id === Number(id));
   try { return p && p.opcoes ? JSON.parse(p.opcoes) : []; } catch { return []; }
 }
-function atualizarOpcao() {
-  const sel = document.getElementById('lc-prod');
-  if (!sel) return;
-  const opcs = opcoesDoProduto(sel.value);
-  const div = document.getElementById('lc-opcao-div');
-  const opc = document.getElementById('lc-opcao');
-  if (opcs.length > 0) {
-    div.classList.remove('hidden');
-    opc.innerHTML = '<option value="">— escolha uma opção —</option>' + opcs.map(o => `<option>${o}</option>`).join('');
-  } else {
-    div.classList.add('hidden');
-    opc.innerHTML = '';
-  }
+function categoriasLancar() {
+  const cats = [...new Set(produtosCache.filter(p => p.ativo).map(p => p.categoria))];
+  return cats.sort((a, b) => {
+    const ia = ORDEM_CAT.indexOf(a), ib = ORDEM_CAT.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
+  });
 }
-async function lancar(num) {
+function produtosFiltrados() {
+  let ps = produtosCache.filter(p => p.ativo);
+  if (lancCategoria !== 'TODAS') ps = ps.filter(p => p.categoria === lancCategoria);
+  if (lancBusca) { const b = lancBusca.toLowerCase(); ps = ps.filter(p => p.nome.toLowerCase().includes(b)); }
+  return ps;
+}
+function cardProduto(p, num) {
+  const semEstoque = controlaEstoque(p) && p.estoque <= 0;
+  const baixo = controlaEstoque(p) && p.estoque > 0 && p.estoque <= p.estoqueMinimo;
+  const sel = lancSel === p.id ? ' sel' : '';
+  return `<button type="button" class="prod${sel}${semEstoque ? ' off' : ''}" ${semEstoque ? 'disabled' : ''} onclick="escolherProduto(${p.id}, ${num})">
+    <b>${p.nome}</b><span class="preco">${R$(p.preco)}</span>
+    <span class="est${baixo ? ' baixo' : ''}">${semEstoque ? 'Esgotado' : controlaEstoque(p) ? (baixo ? `⚠ só ${p.estoque} restantes` : `est. ${p.estoque}`) : 'serviço'}</span>
+  </button>`;
+}
+function renderLancar(num) {
+  const el = document.getElementById('lancador');
+  if (!el) return;
+  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
+  const opcs = sel ? opcoesDoProduto(sel.id) : [];
+  const recents = !lancBusca && lancCategoria === 'TODAS'
+    ? recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6) : [];
+  el.innerHTML = `
+    <div class="sec-titulo">Lançar item</div>
+    <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." value="${lancBusca.replace(/"/g, '&quot;')}" oninput="lancBusca=this.value;renderGrid(${num})">
+    <div class="chips">
+      <button type="button" class="chip${lancCategoria === 'TODAS' ? ' on' : ''}" onclick="lancCategoria='TODAS';renderLancar(${num})">Todas</button>
+      ${categoriasLancar().map(c => `<button type="button" class="chip${lancCategoria === c ? ' on' : ''}" onclick="lancCategoria='${c}';renderLancar(${num})">${ROTULO_CAT[c] || c}</button>`).join('')}
+    </div>
+    ${recents.length ? `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>` : ''}
+    <div class="prod-grid" id="prod-grid" style="margin-top:10px">${produtosFiltrados().map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>
+    ${sel && opcs.length ? `<div class="sec-titulo">Escolha a mistura — ${sel.nome}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${opcs.map(o => `<button type="button" class="opcao-chip" onclick="lancarAgora(${num}, ${sel.id}, '${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}</div>` : ''}
+    <div style="margin-top:14px">
+      <div class="row" style="align-items:center">
+        <div class="stepper">
+          <button type="button" class="sec" onclick="mudarQtd(-1, ${num})">−</button>
+          <span class="qtd" id="lc-qtd-txt">${lancQtd}x</span>
+          <button type="button" class="sec" onclick="mudarQtd(1, ${num})">+</button>
+        </div>
+        <input id="lc-obs" placeholder="Obs (opcional)" style="margin:0">
+      </div>
+      <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})" ${sel ? '' : 'disabled'}>
+        ${sel ? `Lançar ${lancQtd}x ${sel.nome}` : 'Toque num produto acima'}
+        ${sel ? `<small>${R$(sel.preco * lancQtd)} • toque de novo pra trocar</small>` : `<small>ou toque direto no produto pra lançar 1x</small>`}
+      </button>
+    </div>`;
+}
+function renderGrid(num) {
+  const g = document.getElementById('prod-grid');
+  if (g) g.innerHTML = produtosFiltrados().map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>';
+}
+function mudarQtd(d, num) {
+  lancQtd = Math.max(1, Math.min(99, lancQtd + d));
+  const t = document.getElementById('lc-qtd-txt'); if (t) t.textContent = lancQtd + 'x';
+  const b = document.getElementById('btn-lancar');
+  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
+  if (b && sel) b.innerHTML = `Lançar ${lancQtd}x ${sel.nome}<small>${R$(sel.preco * lancQtd)} • toque de novo pra trocar</small>`;
+}
+function escolherProduto(id, num) {
+  if (lancando) return;
+  const p = produtosCache.find(x => x.id === id);
+  if (!p) return;
+  const opcs = opcoesDoProduto(id);
+  if (opcs.length === 0) { lancarAgora(num, id, ''); return; } // 1 toque lança
+  lancSel = (lancSel === id) ? null : id; // tocar de novo desseleciona
+  renderLancar(num);
+}
+function lancarSelecionado(num) {
+  if (!lancSel) { showMsg('Toque num produto pra lançar.'); return; }
+  const opcs = opcoesDoProduto(lancSel);
+  if (opcs.length > 0) { showMsg('Escolha uma mistura antes de lançar.'); return; }
+  lancarAgora(num, lancSel, '');
+}
+async function lancarAgora(num, produtoId, opcao) {
+  if (lancando) return;
+  const p = produtosCache.find(x => x.id === produtoId);
+  if (!p) return;
+  lancando = true;
   try {
-    const pid = Number(document.getElementById('lc-prod').value);
-    const opcs = opcoesDoProduto(pid);
-    const opcao = document.getElementById('lc-opcao') ? document.getElementById('lc-opcao').value : '';
-    if (opcs.length > 0 && !opcao) { showMsg('Escolha uma opção para este produto antes de lançar.'); return; }
-    await api(`/api/comandas/${num}/itens`, { method: 'POST', body: JSON.stringify({ produtoId: pid, qtd: Number(document.getElementById('lc-qtd').value), obs: document.getElementById('lc-obs').value, opcao: opcao || undefined }) });
-    showMsg('Item lançado!', true); verComanda(num); carregar();
-  } catch (e) { showMsg(e.message); }
+    const obs = (document.getElementById('lc-obs')?.value || '').trim();
+    await api(`/api/comandas/${num}/itens`, { method: 'POST', body: JSON.stringify({ produtoId, qtd: lancQtd, obs, opcao: opcao || undefined }) });
+    recentes = [produtoId, ...recentes.filter(id => id !== produtoId)].slice(0, 12);
+    showMsg(`✓ ${lancQtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}`, true);
+    lancQtd = 1; lancSel = null;
+    await carregar(); // atualiza estoque e lista de comandas
+    verComanda(num, false); // reabre o detalhe sem rolar a tela
+  } catch (e) { showMsg(erroAmigavel(e)); }
+  finally { lancando = false; }
 }
-async function cancelarItem(id, num) {
-  const motivo = prompt('Motivo do cancelamento (obrigatório):');
-  if (!motivo) { showMsg('Motivo é obrigatório.'); return; }
-  try { await api(`/api/itens/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) }); showMsg('Item cancelado. Estoque devolvido.', true); verComanda(num); carregar(); }
-  catch (e) { showMsg(e.message); }
+function cancelarItem(id, num) {
+  const motivos = ['Cliente desistiu', 'Pedido errado', 'Produto em falta', 'Erro de lançamento'];
+  abrirModal(`<h3>Cancelar item</h3>
+    <p class="muted" style="margin-bottom:10px">O estoque volta automaticamente.</p>
+    <div class="motivos">${motivos.map(m => `<button type="button" class="chip" onclick="document.getElementById('md-motivo').value='${m}'">${m}</button>`).join('')}</div>
+    <label>Motivo (obrigatório)</label><input id="md-motivo" placeholder="Ex.: cliente desistiu">
+    <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button class="danger" onclick="confirmarCancelar(${id}, ${num})">Cancelar item</button></div>`);
 }
-async function transferirItem(id, qtdMax, num) {
-  const dest = prompt('Número da comanda de destino:');
-  if (!dest) return;
-  const qtd = Number(prompt(`Quantidade a transferir (máx ${qtdMax}):`, qtdMax));
-  if (!qtd) return;
-  try { await api(`/api/comandas/${num}/transferir`, { method: 'POST', body: JSON.stringify({ itemId: id, qtd, destinoNumero: Number(dest) }) }); showMsg('Transferido! Preço original preservado.', true); verComanda(num); carregar(); }
-  catch (e) { showMsg(e.message); }
+async function confirmarCancelar(id, num) {
+  const motivo = (document.getElementById('md-motivo')?.value || '').trim();
+  if (!motivo) { showMsg('Escreva o motivo do cancelamento.'); return; }
+  try { await api(`/api/itens/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) }); fecharModal(); showMsg('Item cancelado. Estoque devolvido.', true); await carregar(); verComanda(num, false); }
+  catch (e) { showMsg(erroAmigavel(e)); }
+}
+function transferirItem(id, qtdMax, num) {
+  abrirModal(`<h3>Transferir item</h3>
+    <p class="muted" style="margin-bottom:10px">O preço original é preservado na comanda de destino.</p>
+    <label>Comanda de destino (número)</label><input id="md-dest" type="number" inputmode="numeric" placeholder="Ex.: 12">
+    <label>Quantidade (máx ${qtdMax})</label>
+    <div class="stepper"><button type="button" class="sec" onclick="mdQtd(-1, ${qtdMax})">−</button><span class="qtd" id="md-qtd-txt">${qtdMax}x</span><button type="button" class="sec" onclick="mdQtd(1, ${qtdMax})">+</button></div>
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="confirmarTransferir(${id}, ${qtdMax}, ${num})">Transferir</button></div>`);
+}
+function mdQtd(d, max) {
+  const el = document.getElementById('md-qtd-txt');
+  const cur = parseInt((el?.textContent || '1').replace('x', ''), 10) || 1;
+  el.textContent = Math.max(1, Math.min(max, cur + d)) + 'x';
+}
+async function confirmarTransferir(id, qtdMax, num) {
+  const dest = Number(document.getElementById('md-dest')?.value);
+  const qtd = parseInt((document.getElementById('md-qtd-txt')?.textContent || '1').replace('x', ''), 10) || 0;
+  if (!dest) { showMsg('Informe o número da comanda de destino.'); return; }
+  if (!qtd || qtd > qtdMax) { showMsg('Quantidade inválida.'); return; }
+  try { await api(`/api/comandas/${num}/transferir`, { method: 'POST', body: JSON.stringify({ itemId: id, qtd, destinoNumero: dest }) }); fecharModal(); showMsg('Transferido! Preço original preservado.', true); await carregar(); verComanda(num, false); }
+  catch (e) { showMsg(erroAmigavel(e)); }
 }
 function fecharForm() { document.getElementById('form-fechar').classList.toggle('hidden'); }
 async function fechar(num) {
   try {
     const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify({ usarTaxa: document.getElementById('fc-taxa').value === 's', desconto: Number(document.getElementById('fc-desc').value), formaPagamento: document.getElementById('fc-forma').value, recebido: Number(document.getElementById('fc-recebido').value) || undefined }) });
     showMsg(`Comanda fechada! Total ${R$(j.total)}${j.troco ? ' • Troco ' + R$(j.troco) : ''}`, true); document.getElementById('detalhe').classList.add('hidden'); carregar();
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarVendas() {
   try {
@@ -274,7 +447,7 @@ async function carregarVendas() {
       <h2 style="margin-top:14px">Por dia</h2>${Object.entries(v.vendasPorDia).map(([d, t]) => `<div class="item"><span>${d}</span><span>${R$(t)}</span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
       <h2 style="margin-top:14px">Histórico</h2>${v.historico.map(c => `<div class="item"><span>#${c.numero} ${c.cliente}</span><span>seus itens ${R$(c.subtotalGarcom ?? c.totalFinal)} <small>(total ${R$(c.totalFinal)})</small></span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
     </div>`;
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarRelatorios() {
   const el = document.getElementById('relatorios');
@@ -294,7 +467,7 @@ async function buscarRelatorios() {
       ${Object.entries(r.fechadas.porForma).map(([f, t]) => `<div class="item"><span>${f}</span><span>${R$(t)}</span></div>`).join('')}
       <p>Cancelados: <b>${r.cancelados.qtd}</b> itens • ${R$(r.cancelados.valor)}</p>
       <p>Caixa (sem fiado): <b>${R$(r.caixa)}</b></p>`;
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarProdutos() {
   try {
@@ -303,11 +476,11 @@ async function carregarProdutos() {
       ${ps.map(p => `<div class="item"><span>${p.nome} <small>${p.categoria} • est. ${p.estoque}${p.estoque <= p.estoqueMinimo ? ' ⚠ BAIXO' : ''}</small></span><span>${R$(p.preco)}</span></div>`).join('')}
       <label style="margin-top:10px">Entrada de estoque — ID do produto</label><input id="est-id" type="number"><label>Quantidade</label><input id="est-qtd" type="number">
       <button class="wide" onclick="entradaEstoque()">Dar entrada</button></div>`;
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function entradaEstoque() {
   try { await api(`/api/produtos/${document.getElementById('est-id').value}/entrada`, { method: 'POST', body: JSON.stringify({ qtd: Number(document.getElementById('est-qtd').value) }) }); showMsg('Entrada registrada!', true); carregarProdutos(); }
-  catch (e) { showMsg(e.message); }
+  catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarUsuarios() {
   try {
@@ -320,13 +493,13 @@ async function carregarUsuarios() {
       <label>Perfil</label><select id="us-perfil"><option>GARCOM</option><option>CAIXA</option><option>ADMINISTRADOR</option><option>PORTARIA</option></select>
       <label>Senha (mín. 4)</label><input id="us-senha" type="password">
       <button class="wide" onclick="criarUsuario()">Criar</button></div>`;
-  } catch (e) { showMsg(e.message); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function criarUsuario() {
   try { await api('/api/usuarios', { method: 'POST', body: JSON.stringify({ nome: document.getElementById('us-nome').value, login: document.getElementById('us-login').value, senha: document.getElementById('us-senha').value, perfil: document.getElementById('us-perfil').value }) }); showMsg('Usuário criado! Ele troca a senha no primeiro acesso.', true); carregarUsuarios(); }
-  catch (e) { showMsg(e.message); }
+  catch (e) { showMsg(erroAmigavel(e)); }
 }
-async function desbloquear(id) { try { await api(`/api/usuarios/${id}/desbloquear`, { method: 'POST' }); showMsg('Desbloqueado!', true); carregarUsuarios(); } catch (e) { showMsg(e.message); } }
+async function desbloquear(id) { try { await api(`/api/usuarios/${id}/desbloquear`, { method: 'POST' }); showMsg('Desbloqueado!', true); carregarUsuarios(); } catch (e) { showMsg(erroAmigavel(e)); } }
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
 boot();
 </script>
