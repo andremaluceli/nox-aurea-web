@@ -28,11 +28,22 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
+let DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
 const TAXA_SERVICO = 0.10; // 10% — igual ao Java
 const ITERACOES = 120000; // PBKDF2 — igual ao Java (Seguranca.java)
 
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+// No plano gratuito do Render não há disco em /var/data: a pasta não
+// existe e o processo não tem permissão para criá-la (EACCES). Nesse
+// caso usa a pasta local data/ do app — os dados somem no restart,
+// igual a qualquer caminho sem disco no plano gratuito. Com disco pago
+// montado em /var/data, o DB_PATH original funciona normalmente.
+try {
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+} catch (e) {
+  console.warn(`[NOX AUREA] Não foi possível criar ${path.dirname(DB_PATH)} (${e.code}); usando pasta local data/`);
+  DB_PATH = path.join(__dirname, 'data', 'nox-aurea.db');
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+}
 const db = new Database(DB_PATH);
 db.pragma('foreign_keys = ON');
 
