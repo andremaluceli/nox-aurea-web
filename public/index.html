@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<title>NOX AUREA — Comandas</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; background: #12121f; color: #f0ead8; min-height: 100vh; }
+header { background: #1a1a2e; padding: 14px 16px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #c9a227; }
+header h1 { font-size: 20px; letter-spacing: 2px; color: #c9a227; }
+header small { color: #aaa; font-size: 12px; }
+main { padding: 14px; max-width: 720px; margin: 0 auto; padding-bottom: 90px; }
+.card { background: #1e1e33; border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid #333; }
+.card h2 { font-size: 16px; margin-bottom: 10px; color: #c9a227; }
+button { background: #c9a227; color: #12121f; border: none; border-radius: 10px; padding: 14px 18px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 52px; }
+button.sec { background: #33334d; color: #f0ead8; }
+button.danger { background: #a33; color: #fff; }
+button:disabled { opacity: .5; }
+button.wide { width: 100%; margin-top: 8px; }
+input, select, textarea { width: 100%; padding: 13px; font-size: 16px; border-radius: 10px; border: 1px solid #555; background: #12121f; color: #fff; margin: 6px 0; }
+label { font-size: 13px; color: #bbb; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.comanda { cursor: pointer; }
+.comanda strong { font-size: 17px; }
+.comanda .total { font-size: 19px; color: #7dd87d; font-weight: 700; }
+.item { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #333; }
+.item small { color: #aaa; }
+.badge { display: inline-block; background: #c9a227; color: #12121f; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.badge.red { background: #a33; color: #fff; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #1a1a2e; border-top: 2px solid #c9a227; }
+.tabs button { flex: 1; border-radius: 0; background: transparent; color: #ccc; min-height: 64px; font-size: 13px; padding: 8px 4px; }
+.tabs button.on { color: #c9a227; background: #252542; }
+#msg { padding: 12px; border-radius: 10px; margin-bottom: 12px; display: none; }
+#msg.err { display: block; background: #5a1f1f; }
+#msg.ok { display: block; background: #1f5a2e; }
+.hidden { display: none !important; }
+.big { font-size: 26px; font-weight: 800; }
+.muted { color: #aaa; font-size: 13px; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+</style>
+</head>
+<body>
+<header><h1>NOX AUREA</h1><small id="quem">Comandas • Bar / Casa Noturna</small></header>
+<main>
+  <div id="msg"></div>
+
+  <!-- SETUP (primeira abertura: criar o admin, sem senha padrão) -->
+  <section id="tela-setup" class="hidden">
+    <div class="card"><h2>Primeira abertura</h2>
+      <p class="muted">Ainda não há nenhum usuário. Crie a conta de administrador com a sua própria senha. Não existe senha padrão.</p>
+      <label>Nome</label><input id="setup-nome" value="Administrador">
+      <label>Login</label><input id="setup-login" value="admin" autocomplete="username">
+      <label>Senha (mín. 4 caracteres)</label><input id="setup-senha" type="password" autocomplete="new-password">
+      <button class="wide" onclick="setup()">Criar administrador</button>
+    </div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="tela-login" class="hidden">
+    <div class="card"><h2>Entrar</h2>
+      <label>Login</label><input id="login-login" autocomplete="username">
+      <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password">
+      <button class="wide" onclick="login()">Entrar</button>
+      <p class="muted" style="margin-top:8px">3 senhas erradas bloqueiam a conta até o admin desbloquear.</p>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <section id="tela-app" class="hidden">
+    <div id="aba-comandas">
+      <div class="row" id="barra-abrir"><button onclick="abrirComandaForm()">+ Abrir comanda</button>
+      <button class="sec" onclick="carregar()">Atualizar</button></div>
+      <div id="form-abrir" class="card hidden"><h2>Abrir comanda</h2>
+        <label>Tipo</label><select id="ab-tipo"><option>MESA</option><option>QUARTO</option><option>BALCAO</option><option>CLIENTE</option></select>
+        <label>Cliente / Mesa / Quarto</label><input id="ab-cliente" placeholder="Ex.: Mesa 5">
+        <label>Observação</label><input id="ab-obs">
+        <button class="wide" onclick="abrirComanda()">Abrir</button>
+      </div>
+      <div id="lista-comandas"></div>
+      <div id="detalhe" class="hidden"></div>
+    </div>
+
+    <div id="aba-vendas" class="hidden"><div id="minhas-vendas"></div></div>
+    <div id="aba-relatorios" class="hidden"><div id="relatorios"></div></div>
+    <div id="aba-produtos" class="hidden"><div id="produtos"></div></div>
+    <div id="aba-usuarios" class="hidden"><div id="usuarios"></div></div>
+  </section>
+</main>
+<nav id="tabs" class="tabs hidden"></nav>
+<script>
+let token = localStorage.getItem('nox-token') || '';
+let eu = null;
+const R$ = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+function showMsg(t, ok) { const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : 'err'; setTimeout(() => { m.className = ''; m.style.display = 'none'; }, 4000); }
+async function api(p, opt = {}) {
+  const r = await fetch(p, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || ('Erro ' + r.status));
+  return j;
+}
+function esconderTelas() { ['tela-setup', 'tela-login', 'tela-app'].forEach(id => document.getElementById(id).classList.add('hidden')); }
+async function boot() {
+  try {
+    const s = await api('/api/setup-needed');
+    if (s.setupNeeded) { esconderTelas(); document.getElementById('tela-setup').classList.remove('hidden'); return; }
+  } catch (e) { showMsg('Servidor fora do ar: ' + e.message); return; }
+  if (!token) { esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); return; }
+  try { const m = await api('/api/me'); entrar(m.usuario); }
+  catch { token = ''; localStorage.removeItem('nox-token'); esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); }
+}
+async function setup() {
+  try {
+    await api('/api/setup', { method: 'POST', body: JSON.stringify({ nome: document.getElementById('setup-nome').value, login: document.getElementById('setup-login').value, senha: document.getElementById('setup-senha').value }) });
+    showMsg('Administrador criado! Faça login.', true); boot();
+  } catch (e) { showMsg(e.message); }
+}
+async function login() {
+  try {
+    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ login: document.getElementById('login-login').value, senha: document.getElementById('login-senha').value }) });
+    token = j.token; localStorage.setItem('nox-token', token); entrar(j.usuario);
+  } catch (e) { showMsg(e.message); }
+}
+function entrar(u) {
+  eu = u;
+  document.getElementById('quem').textContent = `${u.nome} (${u.perfil}) • ${u.login}`;
+  esconderTelas(); document.getElementById('tela-app').classList.remove('hidden');
+  const tabs = document.getElementById('tabs'); tabs.classList.remove('hidden');
+  const abas = [['comandas', 'Comandas']];
+  // Minhas Vendas: só GARCOM e ADMIN (PORTARIA não tem). Relatórios: só CAIXA e ADMIN.
+  if (u.perfil === 'GARCOM' || u.perfil === 'ADMINISTRADOR') abas.push(['vendas', 'Minhas Vendas']);
+  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') abas.push(['relatorios', 'Relatórios']);
+  if (u.perfil === 'ADMINISTRADOR') { abas.push(['produtos', 'Produtos']); abas.push(['usuarios', 'Usuários']); }
+  abas.push(['sair', 'Sair']);
+  tabs.innerHTML = abas.map(([id, nome]) => `<button onclick="aba('${id}')" id="tab-${id}">${nome}</button>`).join('');
+  // Abrir comanda: PORTARIA, CAIXA e ADMIN (a guarda real é no servidor).
+  document.getElementById('barra-abrir').style.display =
+    (u.perfil === 'PORTARIA' || u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') ? '' : 'none';
+  aba('comandas');
+}
+async function sair() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('nox-token'); location.reload(); }
+function aba(id) {
+  if (id === 'sair') return sair();
+  ['comandas', 'vendas', 'relatorios', 'produtos', 'usuarios'].forEach(a => {
+    document.getElementById('aba-' + a).classList.toggle('hidden', a !== id);
+    const t = document.getElementById('tab-' + a); if (t) t.classList.toggle('on', a === id);
+  });
+  if (id === 'comandas') carregar();
+  if (id === 'vendas') carregarVendas();
+  if (id === 'relatorios') carregarRelatorios();
+  if (id === 'produtos') carregarProdutos();
+  if (id === 'usuarios') carregarUsuarios();
+}
+</script>
+<script>
+let produtosCache = [];
+async function carregar() {
+  try {
+    produtosCache = await api('/api/produtos');
+    const lista = await api('/api/comandas?status=ABERTA');
+    document.getElementById('lista-comandas').innerHTML = lista.length ? lista.map(c => `
+      <div class="card comanda" onclick="verComanda(${c.numero})">
+        <strong>#${c.numero} [${c.tipo}] ${c.cliente}</strong> <span class="badge">${c.responsavel}</span><br>
+        <span class="muted">${c.itens.filter(i => i.status === 'ATIVO').length} itens</span>
+        <span class="total">${R$(c.subtotal)}</span>
+      </div>`).join('') : '<p class="muted">Nenhuma comanda aberta.</p>';
+  } catch (e) { showMsg(e.message); }
+}
+function abrirComandaForm() { document.getElementById('form-abrir').classList.toggle('hidden'); }
+async function abrirComanda() {
+  try {
+    const c = await api('/api/comandas', { method: 'POST', body: JSON.stringify({ tipo: document.getElementById('ab-tipo').value, cliente: document.getElementById('ab-cliente').value, obs: document.getElementById('ab-obs').value }) });
+    showMsg('Comanda #' + c.numero + ' aberta!', true); document.getElementById('form-abrir').classList.add('hidden'); verComanda(c.numero);
+  } catch (e) { showMsg(e.message); }
+}
+async function verComanda(num) {
+  try {
+    const c = await api('/api/comandas/' + num);
+    // Botões por perfil (a guarda real é no servidor; aqui é só esconder):
+    // fechar/cancelar/transferir: só CAIXA e ADMIN. Lançar: só GARCOM e ADMIN.
+    // PORTARIA não lança, não cancela, não fecha e não transfere.
+    const podeFechar = eu.perfil === 'CAIXA' || eu.perfil === 'ADMINISTRADOR',
+          podeCancelar = podeFechar, podeTransferir = podeFechar,
+          podeLancar = eu.perfil === 'GARCOM' || eu.perfil === 'ADMINISTRADOR';
+    document.getElementById('detalhe').classList.remove('hidden');
+    document.getElementById('detalhe').innerHTML = `
+    <div class="card"><h2>Comanda #${c.numero} — ${c.status}</h2>
+      <p>${c.tipo} • ${c.cliente} • Resp: ${c.responsavel}</p>
+      ${c.itens.map(i => `<div class="item"><span>${i.qtd}x ${i.produtoNome} <small>${R$(i.precoUnit)} • ${i.status}${i.obs ? ' • ' + i.obs : ''}</small></span>
+        <span>${R$(i.qtd * i.precoUnit)}</span>
+        ${i.status === 'ATIVO' && podeCancelar ? `<button class="danger" style="min-height:36px;padding:6px 10px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
+        ${i.status === 'ATIVO' && podeTransferir ? `<button class="sec" style="min-height:36px;padding:6px 10px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
+      </div>`).join('') || '<p class="muted">(sem itens)</p>'}
+      <p style="margin-top:10px">Subtotal: <b>${R$(c.subtotal)}</b> • Taxa 10%: ${R$(c.subtotal * 0.10)}</p>
+      ${c.status === 'ABERTA' ? `
+      ${podeLancar ? `
+      <label>Produto</label><select id="lc-prod" onchange="atualizarOpcao()">${produtosCache.filter(p => p.ativo).map(p => `<option value="${p.id}">${p.nome} — ${R$(p.preco)} (est. ${p.estoque})</option>`).join('')}</select>
+      <div id="lc-opcao-div" class="hidden"><label>Opção (obrigatória — escolha antes de lançar)</label><select id="lc-opcao"></select></div>
+      <div class="row"><div><label>Qtd</label><input id="lc-qtd" type="number" value="1" min="1"></div><div><label>Obs</label><input id="lc-obs"></div></div>
+      <button class="wide" onclick="lancar(${c.numero})">Lançar item</button>` : ''}
+      ${podeFechar ? `<button class="wide sec" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>` : ''}
+      <div id="form-fechar" class="hidden" style="margin-top:10px">
+        <label>Taxa de serviço 10%?</label><select id="fc-taxa"><option value="s">Sim</option><option value="n">Não</option></select>
+        <label>Desconto R$</label><input id="fc-desc" type="number" value="0" min="0" step="0.01">
+        <label>Pagamento</label><select id="fc-forma"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
+        <label>Valor recebido (só dinheiro)</label><input id="fc-recebido" type="number" min="0" step="0.01">
+        <button class="wide" onclick="fechar(${c.numero})">Confirmar fechamento</button>
+      </div>` : `<p>Fechada: ${R$(c.totalFinal)} • ${c.formaPagamento}</p>`}
+    </div>`;
+    document.getElementById('detalhe').scrollIntoView();
+    atualizarOpcao(); // mostra o select de opção se o 1º produto tiver opções
+  } catch (e) { showMsg(e.message); }
+}
+// Opções do produto selecionado (Gin, Whisky, Vodka, Caipira): mostra
+// o select de opção e exige a escolha antes de lançar.
+function opcoesDoProduto(id) {
+  const p = produtosCache.find(x => x.id === Number(id));
+  try { return p && p.opcoes ? JSON.parse(p.opcoes) : []; } catch { return []; }
+}
+function atualizarOpcao() {
+  const sel = document.getElementById('lc-prod');
+  if (!sel) return;
+  const opcs = opcoesDoProduto(sel.value);
+  const div = document.getElementById('lc-opcao-div');
+  const opc = document.getElementById('lc-opcao');
+  if (opcs.length > 0) {
+    div.classList.remove('hidden');
+    opc.innerHTML = '<option value="">— escolha uma opção —</option>' + opcs.map(o => `<option>${o}</option>`).join('');
+  } else {
+    div.classList.add('hidden');
+    opc.innerHTML = '';
+  }
+}
+async function lancar(num) {
+  try {
+    const pid = Number(document.getElementById('lc-prod').value);
+    const opcs = opcoesDoProduto(pid);
+    const opcao = document.getElementById('lc-opcao') ? document.getElementById('lc-opcao').value : '';
+    if (opcs.length > 0 && !opcao) { showMsg('Escolha uma opção para este produto antes de lançar.'); return; }
+    await api(`/api/comandas/${num}/itens`, { method: 'POST', body: JSON.stringify({ produtoId: pid, qtd: Number(document.getElementById('lc-qtd').value), obs: document.getElementById('lc-obs').value, opcao: opcao || undefined }) });
+    showMsg('Item lançado!', true); verComanda(num); carregar();
+  } catch (e) { showMsg(e.message); }
+}
+async function cancelarItem(id, num) {
+  const motivo = prompt('Motivo do cancelamento (obrigatório):');
+  if (!motivo) { showMsg('Motivo é obrigatório.'); return; }
+  try { await api(`/api/itens/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) }); showMsg('Item cancelado. Estoque devolvido.', true); verComanda(num); carregar(); }
+  catch (e) { showMsg(e.message); }
+}
+async function transferirItem(id, qtdMax, num) {
+  const dest = prompt('Número da comanda de destino:');
+  if (!dest) return;
+  const qtd = Number(prompt(`Quantidade a transferir (máx ${qtdMax}):`, qtdMax));
+  if (!qtd) return;
+  try { await api(`/api/comandas/${num}/transferir`, { method: 'POST', body: JSON.stringify({ itemId: id, qtd, destinoNumero: Number(dest) }) }); showMsg('Transferido! Preço original preservado.', true); verComanda(num); carregar(); }
+  catch (e) { showMsg(e.message); }
+}
+function fecharForm() { document.getElementById('form-fechar').classList.toggle('hidden'); }
+async function fechar(num) {
+  try {
+    const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify({ usarTaxa: document.getElementById('fc-taxa').value === 's', desconto: Number(document.getElementById('fc-desc').value), formaPagamento: document.getElementById('fc-forma').value, recebido: Number(document.getElementById('fc-recebido').value) || undefined }) });
+    showMsg(`Comanda fechada! Total ${R$(j.total)}${j.troco ? ' • Troco ' + R$(j.troco) : ''}`, true); document.getElementById('detalhe').classList.add('hidden'); carregar();
+  } catch (e) { showMsg(e.message); }
+}
+async function carregarVendas() {
+  try {
+    const v = await api('/api/minhas-vendas');
+    document.getElementById('minhas-vendas').innerHTML = `<div class="card"><h2>MINHAS VENDAS — ${v.mes}</h2>
+      <p class="big">${R$(v.totalVendido)}</p><p class="muted">Comandas atendidas: ${v.comandasAtendidas} • Comissão ${v.taxaComissao}%: <b>${R$(v.comissao)}</b></p>
+      <p class="muted" style="margin-top:8px">Base: ${v.base}</p>
+      <h2 style="margin-top:14px">Por dia</h2>${Object.entries(v.vendasPorDia).map(([d, t]) => `<div class="item"><span>${d}</span><span>${R$(t)}</span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
+      <h2 style="margin-top:14px">Histórico</h2>${v.historico.map(c => `<div class="item"><span>#${c.numero} ${c.cliente}</span><span>seus itens ${R$(c.subtotalGarcom ?? c.totalFinal)} <small>(total ${R$(c.totalFinal)})</small></span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
+    </div>`;
+  } catch (e) { showMsg(e.message); }
+}
+async function carregarRelatorios() {
+  const el = document.getElementById('relatorios');
+  el.innerHTML = `<div class="card"><h2>Relatórios</h2>
+    <div class="row"><div><label>De</label><input id="rel-de" type="date"></div><div><label>Até</label><input id="rel-ate" type="date"></div></div>
+    <label>Funcionário (login, vazio = todos)</label><input id="rel-func" placeholder="ex.: garcom">
+    <button class="wide" onclick="buscarRelatorios()">Buscar</button><div id="rel-res"></div></div>`;
+  buscarRelatorios();
+}
+async function buscarRelatorios() {
+  try {
+    const q = new URLSearchParams({ de: document.getElementById('rel-de')?.value || '', ate: document.getElementById('rel-ate')?.value || '', funcionario: document.getElementById('rel-func')?.value || '' });
+    const r = await api('/api/relatorios?' + q);
+    document.getElementById('rel-res').innerHTML = `
+      <p style="margin-top:10px">Abertas: <b>${r.abertas.qtd}</b> • parcial ${R$(r.abertas.totalParcial)}</p>
+      <p>Fechadas: <b>${r.fechadas.qtd}</b> • total ${R$(r.fechadas.total)}</p>
+      ${Object.entries(r.fechadas.porForma).map(([f, t]) => `<div class="item"><span>${f}</span><span>${R$(t)}</span></div>`).join('')}
+      <p>Cancelados: <b>${r.cancelados.qtd}</b> itens • ${R$(r.cancelados.valor)}</p>
+      <p>Caixa (sem fiado): <b>${R$(r.caixa)}</b></p>`;
+  } catch (e) { showMsg(e.message); }
+}
+async function carregarProdutos() {
+  try {
+    const ps = await api('/api/produtos');
+    document.getElementById('produtos').innerHTML = `<div class="card"><h2>Produtos e estoque (ADMIN)</h2>
+      ${ps.map(p => `<div class="item"><span>${p.nome} <small>${p.categoria} • est. ${p.estoque}${p.estoque <= p.estoqueMinimo ? ' ⚠ BAIXO' : ''}</small></span><span>${R$(p.preco)}</span></div>`).join('')}
+      <label style="margin-top:10px">Entrada de estoque — ID do produto</label><input id="est-id" type="number"><label>Quantidade</label><input id="est-qtd" type="number">
+      <button class="wide" onclick="entradaEstoque()">Dar entrada</button></div>`;
+  } catch (e) { showMsg(e.message); }
+}
+async function entradaEstoque() {
+  try { await api(`/api/produtos/${document.getElementById('est-id').value}/entrada`, { method: 'POST', body: JSON.stringify({ qtd: Number(document.getElementById('est-qtd').value) }) }); showMsg('Entrada registrada!', true); carregarProdutos(); }
+  catch (e) { showMsg(e.message); }
+}
+async function carregarUsuarios() {
+  try {
+    const us = await api('/api/usuarios');
+    document.getElementById('usuarios').innerHTML = `<div class="card"><h2>Usuários (ADMIN)</h2>
+      ${us.map(u => `<div class="item"><span>${u.nome} (${u.login}) — ${u.perfil} ${u.bloqueado ? '<span class="badge red">BLOQUEADO</span>' : ''} ${u.ativo ? '' : '<span class="badge red">INATIVO</span>'}</span>
+      <span>${u.bloqueado ? `<button class="sec" style="min-height:36px;padding:6px 10px" onclick="desbloquear(${u.id})">Desbloquear</button>` : ''}</span></div>`).join('')}
+      <h2 style="margin-top:14px">Criar usuário</h2>
+      <label>Nome</label><input id="us-nome"><label>Login</label><input id="us-login">
+      <label>Perfil</label><select id="us-perfil"><option>GARCOM</option><option>CAIXA</option><option>ADMINISTRADOR</option><option>PORTARIA</option></select>
+      <label>Senha (mín. 4)</label><input id="us-senha" type="password">
+      <button class="wide" onclick="criarUsuario()">Criar</button></div>`;
+  } catch (e) { showMsg(e.message); }
+}
+async function criarUsuario() {
+  try { await api('/api/usuarios', { method: 'POST', body: JSON.stringify({ nome: document.getElementById('us-nome').value, login: document.getElementById('us-login').value, senha: document.getElementById('us-senha').value, perfil: document.getElementById('us-perfil').value }) }); showMsg('Usuário criado! Ele troca a senha no primeiro acesso.', true); carregarUsuarios(); }
+  catch (e) { showMsg(e.message); }
+}
+async function desbloquear(id) { try { await api(`/api/usuarios/${id}/desbloquear`, { method: 'POST' }); showMsg('Desbloqueado!', true); carregarUsuarios(); } catch (e) { showMsg(e.message); } }
+if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
+boot();
+</script>
+</body>
+</html>
