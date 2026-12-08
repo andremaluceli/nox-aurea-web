@@ -120,6 +120,7 @@ label { font-size: 13px; color: var(--muted); }
 
   <!-- APP -->
   <section id="tela-app" class="hidden">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="sec" style="min-height:40px;padding:8px 14px;font-size:14px" onclick="trocarSenhaForm(false)">🔒 Trocar senha</button></div>
     <div id="aba-comandas">
       <div class="row" id="barra-abrir"><button onclick="abrirComandaForm()">+ Abrir comanda</button>
       <button class="sec" onclick="carregar()">Atualizar</button></div>
@@ -208,8 +209,29 @@ function entrar(u) {
   document.getElementById('barra-abrir').style.display =
     (u.perfil === 'PORTARIA' || u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') ? '' : 'none';
   aba('comandas');
+  // Conta criada pelo admin (ou com senha redefinida): trocar a senha no 1º acesso.
+  if (u.trocarSenha) trocarSenhaForm(true);
 }
 async function sair() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('nox-token'); location.reload(); }
+// Trocar a própria senha. Se obrigatória (1º acesso), não dá para fechar sem trocar.
+function trocarSenhaForm(obrigatoria) {
+  abrirModal(`<h3>${obrigatoria ? 'Troque sua senha para continuar' : 'Trocar minha senha'}</h3>
+    ${obrigatoria ? '<p class="muted" style="margin-bottom:10px">O admin criou sua conta com uma senha inicial. Crie uma senha só sua para entrar.</p>' : ''}
+    <label>Senha atual</label><input id="md-senha-atual" type="password" autocomplete="current-password">
+    <label>Nova senha (mín. 4 caracteres)</label><input id="md-senha-nova" type="password" autocomplete="new-password">
+    <label>Repita a nova senha</label><input id="md-senha-nova2" type="password" autocomplete="new-password">
+    <div class="row" style="margin-top:12px">${obrigatoria ? '' : '<button class="sec" onclick="fecharModal()">Voltar</button>'}
+    <button onclick="confirmarTrocaSenha()">Trocar senha</button></div>`);
+}
+async function confirmarTrocaSenha() {
+  const atual = document.getElementById('md-senha-atual')?.value || '';
+  const nova = document.getElementById('md-senha-nova')?.value || '';
+  const nova2 = document.getElementById('md-senha-nova2')?.value || '';
+  if (nova.length < 4) { showMsg('A nova senha precisa de no mínimo 4 caracteres.'); return; }
+  if (nova !== nova2) { showMsg('A nova senha e a repetição não são iguais.'); return; }
+  try { await api('/api/me/senha', { method: 'POST', body: JSON.stringify({ senhaAtual: atual, novaSenha: nova }) }); fecharModal(); showMsg('Senha trocada!', true); }
+  catch (e) { showMsg(erroAmigavel(e)); }
+}
 function aba(id) {
   if (id === 'sair') return sair();
   ['comandas', 'vendas', 'relatorios', 'produtos', 'usuarios'].forEach(a => {
@@ -275,6 +297,7 @@ async function verComanda(num, rolar = true) {
       ${c.status === 'ABERTA' ? `
       ${podeLancar ? `<div id="lancador"></div>` : ''}
       ${podeFechar ? `<button class="wide sec" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>` : ''}
+      ${podeFechar ? `<button class="wide sec" onclick="juntarForm(${c.numero})">Juntar com outra comanda</button>` : ''}
       <div id="form-fechar" class="hidden" style="margin-top:10px">
         <label>Taxa de serviço 10%?</label><select id="fc-taxa"><option value="s">Sim</option><option value="n">Não</option></select>
         <label>Desconto R$</label><input id="fc-desc" type="number" value="0" min="0" step="0.01">
@@ -303,20 +326,32 @@ let lancSel = null; // id do produto tocado (aguardando confirmar)
 let lancOpcao = ''; // mistura escolhida na barra de confirmação
 let lancando = false;
 let recentes = []; // ids dos produtos lançados nesta sessão (mais recente primeiro)
-const ROTULO_CAT = { 'COQUETEL BRASIL': 'Brasil', 'COQUETEL TROPICAL': 'Tropical', 'COQUETEL SUNSET': 'Sunset', 'CERVEJA': 'Cerveja', 'DOSE': 'Dose', 'SEM ALCOOL': 'Sem álcool', 'QUARTO': 'Quarto', 'SERVICO': 'Serviço', 'PORCAO': 'Porção', 'CIGARRO': 'Cigarro', 'COUVERT ARTISTICO': 'Couvert' };
-const ORDEM_CAT = ['COQUETEL TROPICAL', 'COQUETEL BRASIL', 'COQUETEL SUNSET', 'CERVEJA', 'DOSE', 'SEM ALCOOL'];
+// Abas do lançador (ordem e nomes do dono, 07/12/2026): coquetel é o
+// que o cliente paga para as garotas beberem; cerveja, dose e sem
+// álcool são os preços para os clientes. Quarto, serviço, comida,
+// cigarro e couvert não são bebida: caem juntos na aba "Outros".
+// Coquetel Crystal (champanhe e vinho Periquita 375ml) ainda não tem
+// preço — não entra até o dono informar os preços.
+const ABAS = [
+  { id: 'COQUETEL TROPICAL', rotulo: 'Coquetel Tropical' },
+  { id: 'COQUETEL BRASIL', rotulo: 'Coquetel Brasil' },
+  { id: 'COQUETEL SUNSET', rotulo: 'Coquetel Sunset' },
+  { id: 'CERVEJA', rotulo: 'Cervejas' },
+  { id: 'DOSE', rotulo: 'Doses' },
+  { id: 'SEM ALCOOL', rotulo: 'Não Alcoólico' },
+  { id: 'OUTROS', rotulo: 'Outros' },
+];
+const rotuloAba = (id) => (ABAS.find(a => a.id === id) || {}).rotulo || id;
+// A aba de um produto é a categoria dele; o que não é bebida cai em Outros.
+const abaDe = (p) => ABAS.some(a => a.id === p.categoria) ? p.categoria : 'OUTROS';
 const controlaEstoque = p => p.categoria !== 'QUARTO' && p.categoria !== 'SERVICO';
 function opcoesDoProduto(id) {
   const p = produtosCache.find(x => x.id === Number(id));
   try { return p && p.opcoes ? JSON.parse(p.opcoes) : []; } catch { return []; }
 }
 function categoriasLancar() {
-  const cats = [...new Set(produtosCache.filter(p => p.ativo).map(p => p.categoria))];
-  return cats.sort((a, b) => {
-    const ia = ORDEM_CAT.indexOf(a), ib = ORDEM_CAT.indexOf(b);
-    if (ia === -1 && ib === -1) return a.localeCompare(b);
-    if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
-  });
+  const presentes = new Set(produtosCache.filter(p => p.ativo).map(abaDe));
+  return ABAS.map(a => a.id).filter(id => presentes.has(id));
 }
 function cardProduto(p, num) {
   const semEstoque = controlaEstoque(p) && p.estoque <= 0;
@@ -376,14 +411,14 @@ function renderCorpo(num) {
       ${recents.length ? `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>` : ''}
       <div class="sec-titulo">Escolha a aba</div>
       <div>${cats.map(c => {
-        const n = produtosCache.filter(p => p.ativo && p.categoria === c).length;
-        return `<button type="button" class="aba-btn" onclick="lancCategoria='${c}';renderLancar(${num})"><span><b>${ROTULO_CAT[c] || c}</b><small>${n} ${n === 1 ? 'item' : 'itens'}</small></span><span class="aba-seta">›</span></button>`;
+        const n = produtosCache.filter(p => p.ativo && abaDe(p) === c).length;
+        return `<button type="button" class="aba-btn" onclick="lancCategoria='${c}';renderLancar(${num})"><span><b>${rotuloAba(c)}</b><small>${n} ${n === 1 ? 'item' : 'itens'}</small></span><span class="aba-seta">›</span></button>`;
       }).join('')}
       <button type="button" class="aba-btn" onclick="lancCategoria='TODAS';renderLancar(${num})"><span><b>Ver todas</b><small>${produtosCache.filter(p => p.ativo).length} itens</small></span><span class="aba-seta">›</span></button></div>`;
     return;
   }
-  const ps = produtosCache.filter(p => p.ativo && (lancCategoria === 'TODAS' || p.categoria === lancCategoria));
-  const titulo = lancCategoria === 'TODAS' ? 'Todos os produtos' : (ROTULO_CAT[lancCategoria] || lancCategoria);
+  const ps = produtosCache.filter(p => p.ativo && (lancCategoria === 'TODAS' || abaDe(p) === lancCategoria));
+  const titulo = lancCategoria === 'TODAS' ? 'Todos os produtos' : rotuloAba(lancCategoria);
   corpo.innerHTML = `
     <button type="button" class="chip" onclick="lancCategoria=null;lancSel=null;lancOpcao='';renderLancar(${num})">← Abas</button>
     <div class="sec-titulo">${titulo} (${ps.length})</div>
@@ -472,6 +507,19 @@ async function confirmarTransferir(id, qtdMax, num) {
   try { await api(`/api/comandas/${num}/transferir`, { method: 'POST', body: JSON.stringify({ itemId: id, qtd, destinoNumero: dest }) }); fecharModal(); showMsg('Transferido! Preço original preservado.', true); await carregar(); verComanda(num, false); }
   catch (e) { showMsg(erroAmigavel(e)); }
 }
+function juntarForm(num) {
+  abrirModal(`<h3>Juntar comandas</h3>
+    <p class="muted" style="margin-bottom:10px">Todos os itens desta comanda passam para a outra. Esta comanda fecha como JUNTADA.</p>
+    <label>Comanda de destino (número)</label><input id="md-juntar-dest" type="number" inputmode="numeric" placeholder="Ex.: 12">
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="confirmarJuntar(${num})">Juntar</button></div>`);
+}
+async function confirmarJuntar(num) {
+  const dest = Number(document.getElementById('md-juntar-dest')?.value);
+  if (!dest || dest === num) { showMsg('Informe um número de comanda válido e diferente desta.'); return; }
+  try { const j = await api(`/api/comandas/${num}/juntar`, { method: 'POST', body: JSON.stringify({ destinoNumero: dest }) }); fecharModal(); showMsg(`Juntada! ${j.movidos} ${j.movidos === 1 ? 'item' : 'itens'} foram para a #${dest}.`, true); document.getElementById('detalhe').classList.add('hidden'); carregar(); }
+  catch (e) { showMsg(erroAmigavel(e)); }
+}
 function fecharForm() { document.getElementById('form-fechar').classList.toggle('hidden'); }
 async function fechar(num) {
   try {
@@ -495,8 +543,39 @@ async function carregarRelatorios() {
   el.innerHTML = `<div class="card"><h2>Relatórios</h2>
     <div class="row"><div><label>De</label><input id="rel-de" type="date"></div><div><label>Até</label><input id="rel-ate" type="date"></div></div>
     <label>Funcionário (login, vazio = todos)</label><input id="rel-func" placeholder="ex.: garcom">
-    <button class="wide" onclick="buscarRelatorios()">Buscar</button><div id="rel-res"></div></div>`;
+    <button class="wide" onclick="buscarRelatorios()">Buscar</button><div id="rel-res"></div></div>
+  ${eu.perfil === 'ADMINISTRADOR' ? `<div class="card"><h2>Backup e restauração</h2>
+    <p class="muted">O plano gratuito apaga os dados quando o serviço reinicia. Baixe o backup sempre que fechar o caixa.</p>
+    <button class="wide" onclick="baixarBackup()">Baixar backup (tudo)</button>
+    <label style="margin-top:10px">Restaurar de um arquivo de backup</label><input id="bk-arquivo" type="file" accept=".json,application/json">
+    <button class="wide sec" onclick="restaurarBackup()">Restaurar backup</button></div>` : ''}`;
   buscarRelatorios();
+}
+let backupPendente = null;
+async function baixarBackup() {
+  try {
+    const b = await api('/api/backup');
+    const nome = 'nox-aurea-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+    URL.revokeObjectURL(url);
+    showMsg('Backup baixado: ' + nome, true);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function restaurarBackup() {
+  const arq = document.getElementById('bk-arquivo')?.files?.[0];
+  if (!arq) { showMsg('Escolha o arquivo de backup primeiro.'); return; }
+  try { backupPendente = JSON.parse(await arq.text()); }
+  catch { showMsg('Esse arquivo não é um backup válido.'); return; }
+  abrirModal(`<h3>Restaurar backup?</h3>
+    <p class="muted" style="margin-bottom:10px">Isso APAGA tudo o que está no app agora (comandas, produtos, usuários) e coloca os dados do arquivo no lugar. Não dá para desfazer.</p>
+    <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button class="danger" onclick="confirmarRestaurar()">Sim, restaurar</button></div>`);
+}
+async function confirmarRestaurar() {
+  if (!backupPendente) return;
+  try { await api('/api/restore', { method: 'POST', body: JSON.stringify(backupPendente) }); backupPendente = null; fecharModal(); showMsg('Backup restaurado!', true); carregarRelatorios(); }
+  catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function buscarRelatorios() {
   try {
