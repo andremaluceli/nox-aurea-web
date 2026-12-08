@@ -72,8 +72,8 @@ CREATE TABLE IF NOT EXISTS sessoes (
   criado_em TEXT NOT NULL);
 `);
 
-// Migração leve: bancos antigos sem tentativas/bloqueado ganham as colunas.
-for (const col of ['tentativas INTEGER NOT NULL DEFAULT 0', 'bloqueado INTEGER NOT NULL DEFAULT 0']) {
+// Migração leve: bancos antigos sem tentativas/bloqueado/trocarSenha ganham as colunas.
+for (const col of ['tentativas INTEGER NOT NULL DEFAULT 0', 'bloqueado INTEGER NOT NULL DEFAULT 0', 'trocarSenha INTEGER NOT NULL DEFAULT 0']) {
   try { db.exec(`ALTER TABLE usuarios ADD COLUMN ${col}`); } catch { /* já existe */ }
 }
 // Catálogo v2: coluna de opções do produto (Gin/Whisky/Vodka/Caipira).
@@ -203,12 +203,12 @@ const r2 = (n) => Math.round(n * 100) / 100; // dinheiro: arredonda em 2 casas (
 
 function publico(u) {
   if (!u) return null;
-  return { id: u.id, nome: u.nome, login: u.login, perfil: u.perfil, ativo: !!u.ativo, taxaComissao: u.taxaComissao, bloqueado: !!u.bloqueado };
+  return { id: u.id, nome: u.nome, login: u.login, perfil: u.perfil, ativo: !!u.ativo, taxaComissao: u.taxaComissao, bloqueado: !!u.bloqueado, trocarSenha: !!u.trocarSenha };
 }
 
 // ---------------- App / auth ----------------
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '10mb' })); // backup/restauração pode passar de 100kb
 app.use(express.static(path.join(__dirname, 'public')));
 
 function auth(req, res, next) {
@@ -270,7 +270,7 @@ app.post('/api/login', (req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessoes (token, usuario_id, criado_em) VALUES (?,?,?)').run(token, u.id, agora());
   registrar(`Login: ${u.login} (${u.perfil})`);
-  res.json({ token, usuario: publico(u), trocarSenha: false });
+  res.json({ token, usuario: publico(u), trocarSenha: !!u.trocarSenha });
 });
 
 app.post('/api/logout', auth, (req, res) => {
@@ -287,7 +287,7 @@ app.post('/api/me/senha', auth, (req, res) => {
   if (!verificarSenha(senhaAtual || '', req.usuario.salt, req.usuario.senhaHash))
     return res.status(401).json({ erro: 'Senha atual incorreta.' });
   const { salt, hash } = criarHash(novaSenha);
-  db.prepare('UPDATE usuarios SET senhaHash=?, salt=? WHERE id=?').run(hash, salt, req.usuario.id);
+  db.prepare('UPDATE usuarios SET senhaHash=?, salt=?, trocarSenha=0 WHERE id=?').run(hash, salt, req.usuario.id);
   registrar(`Senha alterada: ${req.usuario.login}`);
   res.json({ ok: true });
 });
@@ -602,9 +602,9 @@ app.post('/api/usuarios', auth, exigir('ADMINISTRADOR'), (req, res) => {
   if (db.prepare('SELECT * FROM usuarios WHERE login=?').get(login)) return res.status(409).json({ erro: 'Login já existe.' });
   const { salt, hash } = criarHash(senha);
   const taxa = taxaComissao || parseFloat(getConfig('taxaComissao')) || 6;
-  const r = db.prepare('INSERT INTO usuarios (nome, login, senhaHash, salt, perfil, ativo, taxaComissao) VALUES (?,?,?,?,?,1,?)')
+  const r = db.prepare('INSERT INTO usuarios (nome, login, senhaHash, salt, perfil, ativo, taxaComissao, trocarSenha) VALUES (?,?,?,?,?,1,?,1)')
     .run(nome || login, login, hash, salt, perfil, taxa);
-  registrar(`Usuário criado: ${login} (${perfil}) por ${req.usuario.login}`);
+  registrar(`Usuário criado: ${login} (${perfil}) por ${req.usuario.login} — deve trocar a senha no primeiro acesso`);
   res.status(201).json(publico(db.prepare('SELECT * FROM usuarios WHERE id=?').get(r.lastInsertRowid)));
 });
 
@@ -632,13 +632,62 @@ app.post('/api/usuarios/:id/redefinir-senha', auth, exigir('ADMINISTRADOR'), (re
   const nova = req.body?.novaSenha;
   if (!nova || nova.length < 4) return res.status(400).json({ erro: 'Nova senha precisa de no mínimo 4 caracteres.' });
   const { salt, hash } = criarHash(nova);
-  db.prepare('UPDATE usuarios SET senhaHash=?, salt=?, tentativas=0, bloqueado=0 WHERE id=?').run(hash, salt, u.id);
-  registrar(`Senha redefinida: ${u.login} por ${req.usuario.login}`);
+  db.prepare('UPDATE usuarios SET senhaHash=?, salt=?, tentativas=0, bloqueado=0, trocarSenha=1 WHERE id=?').run(hash, salt, u.id);
+  registrar(`Senha redefinida: ${u.login} por ${req.usuario.login} — deve trocar a senha no primeiro acesso`);
   res.json({ ok: true });
 });
 
 app.get('/api/caixa', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req, res) => {
   res.json({ totalCaixa: parseFloat(getConfig('totalCaixa') || '0') });
+});
+
+// ---------------- Backup / restauração (só ADMIN) ----------------
+// O plano gratuito do Render perde o banco a cada restart: o admin
+// baixa o backup (JSON com tudo) e restaura quando precisar. A
+// restauração apaga tudo e coloca os dados do arquivo, em transação;
+// só a sessão atual é mantida, para o admin não cair no meio do ato.
+app.get('/api/backup', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  res.json({
+    app: 'NOX AUREA', versao: 1, data: agora(),
+    produtos: db.prepare('SELECT * FROM produtos ORDER BY id').all(),
+    comandas: db.prepare('SELECT * FROM comandas ORDER BY numero').all(),
+    itens: db.prepare('SELECT * FROM itens ORDER BY id').all(),
+    historico: db.prepare('SELECT * FROM historico ORDER BY id').all(),
+    config: db.prepare('SELECT * FROM config').all(),
+    usuarios: db.prepare('SELECT * FROM usuarios ORDER BY id').all(),
+  });
+});
+
+app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  const b = req.body || {};
+  if (b.app !== 'NOX AUREA' || !Array.isArray(b.produtos) || !Array.isArray(b.comandas) || !Array.isArray(b.itens) || !Array.isArray(b.usuarios))
+    return res.status(400).json({ erro: 'Arquivo de backup inválido.' });
+  const tokenAtual = (req.headers.authorization || '').replace(/^Bearer /, '');
+  try {
+    db.transaction(() => {
+      db.prepare('DELETE FROM itens').run();
+      db.prepare('DELETE FROM comandas').run();
+      db.prepare('DELETE FROM produtos').run();
+      db.prepare('DELETE FROM historico').run();
+      db.prepare('DELETE FROM config').run();
+      db.prepare('DELETE FROM usuarios').run();
+      db.prepare('DELETE FROM sessoes WHERE token<>?').run(tokenAtual);
+      const ip = db.prepare('INSERT INTO produtos (id, nome, categoria, preco, estoque, estoqueMinimo, ativo, opcoes) VALUES (?,?,?,?,?,?,?,?)');
+      for (const p of b.produtos) ip.run(p.id, p.nome, p.categoria, p.preco, p.estoque, p.estoqueMinimo, p.ativo ?? 1, p.opcoes ?? null);
+      const ic = db.prepare('INSERT INTO comandas (numero, tipo, cliente, responsavel, obs, abertura, fechamento, status, desconto, formaPagamento, totalFinal) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      for (const c of b.comandas) ic.run(c.numero, c.tipo, c.cliente, c.responsavel, c.obs, c.abertura, c.fechamento, c.status, c.desconto, c.formaPagamento, c.totalFinal);
+      const ii = db.prepare('INSERT INTO itens (id, comanda_numero, produto_id, qtd, precoUnit, obs, status, lancadoPor, hora) VALUES (?,?,?,?,?,?,?,?,?)');
+      for (const i of b.itens) ii.run(i.id, i.comanda_numero, i.produto_id, i.qtd, i.precoUnit, i.obs, i.status, i.lancadoPor, i.hora);
+      const ih = db.prepare('INSERT INTO historico (id, data, texto) VALUES (?,?,?)');
+      for (const h of (b.historico || [])) ih.run(h.id, h.data, h.texto);
+      const icf = db.prepare('INSERT INTO config (chave, valor) VALUES (?,?)');
+      for (const cf of (b.config || [])) icf.run(cf.chave, cf.valor);
+      const iu = db.prepare('INSERT INTO usuarios (id, nome, login, senhaHash, salt, perfil, ativo, taxaComissao, tentativas, bloqueado, trocarSenha) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      for (const u of b.usuarios) iu.run(u.id, u.nome, u.login, u.senhaHash, u.salt, u.perfil, u.ativo ?? 1, u.taxaComissao, u.tentativas || 0, u.bloqueado || 0, u.trocarSenha || 0);
+      registrar('Backup restaurado por ' + req.usuario.login);
+    })();
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ erro: 'Falha ao restaurar backup: ' + e.message }); }
 });
 
 // Frontend: qualquer rota não-API serve o index.
