@@ -1,9 +1,11 @@
-# NOX AUREA standalone — fora do Muse
+# NOX AUREA standalone — sistema de comandas multi-bar (v2.0.0)
 
-Sistema de comandas para bar / casa noturna, para uso da equipe
-(Deh + garçons e caixa, com dados compartilhados). Primeiro passo:
-backend + frontend funcionando localmente. **Não publicado ainda** —
-não há conta de hospedagem, e este README não promete preço nenhum.
+Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
+Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
+(v2.0.0) é **multi-estabelecimento**: um servidor atende vários bares
+com isolamento total de dados, trial/bloqueio, onboarding, LGPD e
+estrutura de NFC-e. Manual da equipe: `MANUAL.md`. Como vender e
+implantar num bar novo: `VENDA.md`.
 
 ## O que tem (mesmas regras do Java, Etapa 1 corrigida)
 
@@ -35,6 +37,191 @@ não há conta de hospedagem, e este README não promete preço nenhum.
 - Frontend mobile-first, botões grandes para uso no bar, PWA com
   manifest (dá para instalar na tela inicial do Android quando
   estiver publicado em HTTPS).
+
+
+## FASE 2 — operação de bar (v1.2.0, 11/12/2026)
+
+- **Dinheiro em centavos inteiros ponta a ponta** (banco, API e tela):
+  campos com sufixo `Centavos` (`precoCentavos`, `subtotalCentavos`,
+  `totalFinalCentavos`, `descontoCentavos`, `recebidoCentavos`,
+  `trocoCentavos`...). Bancos antigos em reais migram sozinhos na
+  subida (`ROUND(valor*100)`, totais preservados, colunas antigas
+  removidas). A tela formata `R$` a partir dos centavos e envia
+  centavos. O fechamento simples antigo (uma forma) continua
+  funcionando, agora com `recebidoCentavos`.
+- **Configurações da casa** (aba Config, só ADMIN lê/edita): nome do
+  bar, taxa de serviço padrão % (default 10), comissão padrão %
+  (default 6, usada ao criar usuário sem taxa), texto do recibo e
+  "imprimir automaticamente ao fechar". Reflete no fechamento e na
+  impressão/cardápio.
+- **Fechamento profissional**: divisão igual por pessoa (resto em
+  centavos exibido), divisão por itens marcados (cálculo **e**
+  registro de pagamento parcial — os itens ficam marcados como pagos
+  e o fechamento cobra só o restante; item pago não transfere, não
+  junta e não cancela), pagamento misto em parcelas
+  `[{forma, valorCentavos}]` com soma exata (dinheiro pode exceder
+  para troco), cada parcela registrada na tabela `pagamentos`, e taxa
+  de serviço ajustável no fechamento (% ou valor em centavos),
+  registrada na comanda e no histórico.
+- **Clientes e fiado** (ADMIN/CAIXA; garçom/portaria não acessam):
+  cadastro com limite de fiado em centavos, fechamento com parcela
+  FIADO exige cliente vinculado e respeita o limite (em aberto + novo
+  ≤ limite), extrato (débitos e baixas), baixa parcial/total com
+  forma e quem registrou (entra no caixa), relatório de fiado em
+  aberto. **Comissão**: comanda com qualquer parcela FIADO — mesmo
+  mista — sai inteira da base do garçom.
+- **Estoque profissional**: `precoCustoCentavos` opcional por produto
+  (só ADMIN vê custo/margem), margem R$ e % na tela de produtos,
+  relatório de margem dos vendidos no período (receita, custo
+  estimado pelo custo atual, margem), destaque de estoque mínimo
+  (tela + contador no dashboard) e inventário rápido em lote
+  (contagem de tudo de uma vez, transação, diferenças no histórico).
+- **Dashboard** (ADMIN/CAIXA): vendas hoje/semana/mês, ticket médio,
+  comandas abertas + valor parcial, top 5 produtos do mês, vendas por
+  forma (das parcelas) e vendas/comissão por garçom no mês, com
+  gráficos de barras CSS. **Fiado conta como venda** pelo total
+  fechado e é mostrado separado (vendido no mês e em aberto).
+  **Exportação CSV** (separador `;`, BOM p/ Excel pt-BR): comandas
+  fechadas por período, por funcionário (mesma base da comissão),
+  produtos vendidos e fiado em aberto.
+- **Mapa de comandas**: grade de comandas abertas com cor por tempo
+  (verde <1h, amarelo 1–3h, vermelho >3h), tempo aberta e valor
+  parcial; toque abre o detalhe.
+- **Impressão térmica 80mm pelo navegador** (`@media print`, fonte
+  mono): recibo da comanda (nome do bar, itens com mistura, subtotal,
+  taxa, desconto, total, parcelas, texto do recibo, data/hora,
+  atendente) e ticket de pedido p/ cozinha/bar (sem preços). Botões
+  no detalhe e após fechar; opção de imprimir automaticamente nas
+  configurações. **Impressora de rede/USB direta** (ESC/POS sem passar
+  pelo navegador) fica para a implantação com o hardware na mão.
+- **Backup profissional**: cada backup gerado fica registrado (data,
+  quem, tamanho), banner para o ADMIN se o último tiver mais de 7
+  dias ou nunca houve, download em um clique e restauração mantida.
+  Formato novo v2 (centavos); **backup antigo v1 (reais) também
+  restaura**, convertendo os valores para centavos.
+- **Auditoria** (só ADMIN): histórico com filtros por período,
+  usuário e texto do evento, com paginação.
+- **Cardápio público** sem login: `GET /cardapio` (HTML) e
+  `GET /api/cardapio` (JSON) só com produtos ativos
+  (nome/categoria/preço), agrupado pelas abas do lançador, com o nome
+  do bar das configurações — sem estoque, sem custo, sem dado interno.
+- Testes: `node test-fase2.js` (82 checks: migração em cópia do banco
+  real e em banco antigo sintético, totais/comissão em centavos,
+  config, misto, divisões, fiado, margem, inventário, dashboard, CSV,
+  cardápio, auditoria, backup/restore v1 e v2, impressão via HTTP),
+  além de `test-api.js` (55) e `test-profissional.js` (40).
+
+## FASE 3 — resiliência/offline (v1.3.0, 11/12/2026)
+
+- **Lançar item sem rede não perde a venda.** Todo lançamento nasce com
+  uma **chave de idempotência** (UUID gerado no aparelho) — online ou
+  offline é o mesmo caminho. Sem rede (ou se a rede cair no meio do
+  envio), o lançamento entra numa **fila persistente no aparelho**
+  (IndexedDB; localStorage só se o navegador não tiver IndexedDB) com
+  comanda, produto, quantidade, mistura/observação, horário e o login
+  de quem lançou. A tela mostra o contador e a lista de pendências.
+- **Sincronização automática**: ao voltar a rede (evento `online`), ao
+  abrir o app/entrar e no botão "Tentar enviar agora", a fila é
+  enviada **em ordem, um a um**. Sucesso remove da fila. O servidor
+  registra cada chave por usuário na mesma transação do item+estoque
+  (tabela `lancamentos_idempotentes`): reenvio da mesma chave devolve
+  o resultado original **sem duplicar item nem baixar estoque de
+  novo** — mesmo se a comanda já fechou depois ou se houve
+  backup/restauração no meio (as chaves vão no backup; backup antigo
+  sem elas restaura limpando a tabela).
+- **Falha de negócio nunca some em silêncio**: comanda
+  fechada/juntada/cancelada (409 com o status), produto inativo, sem
+  estoque ou sem permissão marcam o lançamento como **FALHA visível**
+  na lista, com o motivo do servidor. O usuário pode "Tentar de novo"
+  ou "Descartar" (com confirmação). Erro de negócio **não grava a
+  chave**: corrigida a causa (estoque reposto, produto reativado), a
+  mesma chave entra. Falha de rede/sessão expirada/erro do servidor
+  mantém o item aguardando.
+- **Abrir o app offline**: o service worker (`nox-aurea-v5`) guarda a
+  casca (`/`, `/fila-offline.js`, manifest, ícone) com **rede
+  primeiro** — online sempre vem a versão nova; offline abre a última
+  cópia. API nunca vai para o cache do SW. Com sessão já feita neste
+  aparelho, o app abre no **último estado conhecido** (produtos e
+  comandas abertas guardados localmente, sem custo/margem) com banner
+  "Sem conexão — lançamentos serão enviados ao reconectar"; dá para
+  lançar nas comandas já conhecidas. Estoque exibido offline é o
+  último conhecido — a conferência final é do servidor na
+  sincronização.
+- **Segurança da fila**: cada lançamento guarda o login de quem
+  lançou e **só sincroniza com esse mesmo login** logado. Outro
+  usuário no mesmo aparelho vê apenas que há pendências de outra
+  pessoa (sem detalhes) e nunca as envia como se fossem dele. Sair da
+  conta **não apaga** a fila. A lógica pura da fila (ordem, dedupe
+  local, classificação de erro) vive em `public/fila-offline.js` e é
+  testada em Node; IndexedDB/SW em si só rodam no navegador.
+- **O que NÃO funciona offline** (precisa de rede, como antes): login
+  novo, abrir/fechar/juntar/transferir/cancelar comanda, pagamentos,
+  relatórios e qualquer tela que não seja o último estado conhecido.
+  Offline é para **lançar item em comanda já conhecida** e não perder
+  a venda quando a internet do bar cai no meio do turno.
+- **Novo código de recuperação pelo admin logado** (aba Config,
+  botão "Gerar novo código de recuperação", `POST
+  /api/me/codigo-recuperacao`): exige a senha atual, invalida o código
+  anterior na hora e mostra o novo uma única vez. Fecha a lacuna de
+  quem perdeu o papel — e de admin criado antes da Fase 1, que nunca
+  teve código. Garçom/caixa recebem 403.
+- Testes: `node test-fase3.js` (40 checks: lógica da fila em Node,
+  idempotência de ponta a ponta, backup/restauração com chaves, novo
+  código de recuperação incluindo admin pré-Fase 1, peças do offline
+  via HTTP, banco real intocado), além de `test-fase2.js` (82),
+  `test-api.js` (55) e `test-profissional.js` (40).
+
+## FASE 4 — vendável / multi-estabelecimento (v2.0.0, 11/12/2026)
+
+- **Isolamento total:** tabela `estabelecimentos` e coluna
+  `estabelecimento_id` em TODAS as tabelas de dados (usuários, produtos,
+  comandas, itens, histórico, config com chave composta, clientes,
+  pagamentos, baixas de fiado, backups, chaves de idempotência, sessões).
+  Toda consulta filtra pelo estabelecimento do usuário autenticado; ID de
+  outro bar responde **404** (não vaza existência). IDs são únicos
+  globais — a numeração de comanda não reinicia por bar.
+- **Login único global:** o login resolve o estabelecimento. Código de
+  recuperação é por bar (a recuperação pede o login do admin; código de
+  um bar nunca redefine o admin de outro).
+- **Migração:** banco pré-multi vira o estabelecimento 1 (nome do
+  `nomeBar` configurado, **sem trial** — o dono atual nunca é trancado)
+  com todos os dados atribuídos, sem perder nada. Banco novo e vazio só
+  ganha estabelecimento no setup ou pelo super-admin.
+- **Super-admin** por `SUPER_ADMIN_TOKEN` (segredo longo; sem a variável
+  as rotas `/api/super/*` respondem 404): provisionar bar com trial,
+  listar com contagens, ativar/desativar, estender trial, excluir com
+  confirmação explícita. Header `x-super-admin-token`, comparação em
+  tempo constante, token nunca em log/resposta. Comandos no `VENDA.md`.
+- **Trial/expiração:** bar vencido ou desativado bloqueia o login (e
+  sessões abertas) com "Período de teste encerrado — fale com o suporte",
+  sem apagar dados; o cardápio público dele sai do ar (404). Reativar
+  pelo super-admin devolve tudo.
+- **Cardápio público por bar:** `/cardapio/<slug>` (e `/api/cardapio/<slug>`);
+  a rota antiga `/cardapio` aponta para o estabelecimento 1. Link + QR
+  (gerado no servidor, lib `qrcode`, sem CDN) na tela de Configurações.
+- **Backup/restore por bar** (formato v3): exporta só o próprio bar;
+  restaurar sobrescreve só o próprio bar (IDs preservados quando livres,
+  remapeados quando pertencem a outro bar; usuário cujo login já existe
+  em outro bar é ignorado e listado). Backup v1/v2 antigo restaura
+  dentro do estabelecimento atual.
+- **Onboarding** na primeira abertura: nome do bar → admin (mostra o
+  código de recuperação) → usuários padrão opcionais (troca de senha no
+  1º acesso) → cardápio padrão ou vazio → dados de demonstração
+  opcionais, marcados `[DEMONSTRAÇÃO]` e apagáveis em Config.
+- **LGPD:** páginas `/termos` e `/privacidade` (campos do operador
+  marcados `[PREENCHER: ...]`), aceite obrigatório registrado com
+  data/versão, exportação completa dos dados do bar (só admin) e
+  exclusão do estabelecimento pelo super-admin.
+- **NFC-e estruturada e desativada sem credenciais:** config por bar
+  (provedor, URL base, token/CSC mascarados na leitura, série, ambiente,
+  emissão automática). Ao fechar, tenta emitir via provedor
+  (`POST {urlBase}/nfce`, Bearer); sucesso grava chave/protocolo/URL,
+  falha marca `nfce_status='erro'` com motivo e **nunca impede o
+  fechamento** (botão de tentar de novo p/ caixa/admin). O que o bar
+  precisa para emitir de verdade está no `VENDA.md`.
+- Testes: `test-fase4.js` (50 checks — isolamento A/B, trial,
+  super-admin, LGPD/exclusão, NFC-e com provedor fake local, migração
+  sintética e cópia do banco real).
 
 ## Catálogo v2 (07/12/2026) — preços novos do dono, 52 produtos
 
@@ -91,29 +278,40 @@ npm start
 ```
 
 Abra http://localhost:3000 (ou a porta da variável `PORT`).
-O banco é criado em `data/nox-aurea.db` com os 52 produtos do catálogo
-v2 (iguais aos do Java). Para usar outro banco: `DB_PATH=/tmp/teste.db npm start`.
+O banco é criado em `data/nox-aurea.db`; banco novo e vazio abre no
+onboarding (nome do bar, admin, equipe, cardápio padrão de 52 produtos
+ou vazio). Para usar outro banco: `DB_PATH=/tmp/teste.db npm start`.
+
+### Variáveis de ambiente
+
+| Variável | Para quê |
+|---|---|
+| `PORT` | Porta HTTP (padrão 3000; o Render define a dele). |
+| `DB_PATH` | Caminho do SQLite (padrão `data/nox-aurea.db`; no Render pago, o disco em `/var/data/...`). |
+| `SUPER_ADMIN_TOKEN` | Segredo longo (mín. 16 caracteres) que ativa as rotas `/api/super/*`. Sem ela, super-admin desativado (404). Gerar: `openssl rand -hex 32`. Nunca commitar nem mandar em mensagem/URL. |
 
 ## Primeiro acesso — criar o admin (sem senha padrão)
 
-Na primeira abertura não há nenhum usuário. A tela de setup pede
-para criar a conta de administrador **com a sua própria senha**.
-Não existe senha padrão. Depois, como admin, crie os garçons, os
-caixas e a portaria na aba Usuários (perfil PORTARIA, login
-"portaria", nome "Portaria"). Procedimento recomendado: a portaria
-troca a senha no primeiro acesso — hoje isso é feito pelo admin em
-"redefinir senha", pois não há troca forçada nem tela de troca para o
-próprio usuário (o endpoint `POST /api/me/senha` existe, mas não tem
-botão na tela). Ver "O que NÃO fazer ainda".
+Na primeira abertura não há nenhum usuário. O onboarding pede o nome
+do bar, cria o administrador **com a sua própria senha** (não existe
+senha padrão), mostra o código de recuperação uma única vez e oferece
+criar portaria/caixa/garçom, escolher o cardápio inicial e dados de
+demonstração — com aceite dos Termos/Privacidade. Usuário criado pelo
+admin troca a senha no primeiro acesso (tela própria, forçada).
 
-3 senhas erradas bloqueiam a conta até o admin desbloquear (aba
-Usuários → Desbloquear). Usuário inativo não entra.
+3 senhas erradas bloqueiam a conta por 15 minutos (desbloqueia sozinha;
+o admin também desbloqueia em Usuários). Usuário inativo não entra.
+Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 
-## Testar a API (banco de teste, não o banco entregue)
+## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
+npm run test:fase4        # FASE 4 multi-estabelecimento (50 checks, servidores próprios)
+npm run test:fase3        # FASE 3 offline (40 checks)
+npm run test:fase2        # FASE 2 operação (82 checks)
+npm run test:profissional # FASE 1 segurança (40 checks)
 DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
-BASE=http://localhost:3001 node test-api.js
+BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
@@ -137,8 +335,18 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 - `server.js` — API REST + SQLite (todas as regras e permissões)
 - `public/index.html` — frontend mobile-first (login, comandas,
   Minhas Vendas, relatórios, produtos, usuários)
-- `public/manifest.json` + `public/sw.js` — PWA mínimo
-- `test-api.js` — teste automatizado da API
+- `public/manifest.json` + `public/sw.js` — PWA com casca offline
+  (rede primeiro, cache versionado, API fora do cache)
+- `public/fila-offline.js` — lógica pura da fila offline de
+  lançamentos (navegador + testes em Node)
+- `test-api.js` — teste automatizado da API (55 checks)
+- `test-profissional.js` — teste da FASE 1 (40 checks)
+- `test-fase2.js` — teste da FASE 2 (82 checks)
+- `test-fase3.js` — teste da FASE 3 (40 checks)
+- `test-fase4.js` — teste da FASE 4 multi-estabelecimento (50 checks)
+- `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)
+- `VENDA.md` — implantação em bar novo, super-admin, custos, preço,
+  piloto, NFC-e e checklist do dono
 - `data/nox-aurea.db` — banco entregue limpo: 52 produtos (catálogo v2), 0 comandas
 
 ## Publicar no Render (plano gratuito, para começar)
@@ -207,22 +415,23 @@ foi pedida aqui.
 - O Render dá o endereço HTTPS automaticamente — é ele que permite
   instalar o app na tela inicial do celular (PWA).
 
-## O que ficou pendente para publicar
+## Limites conhecidos / pendências
 
-1. Conta no Render e repositório no GitHub — ainda não criados;
-   o passo a passo está na seção "Publicar no Render" acima.
-   Sem eles não há deploy.
-2. Banco em produção: o SQLite de um arquivo só serve para começar;
-   com vários celulares ao mesmo tempo, o ideal é Postgres (o
-   `better-sqlite3` é síncrono e trava escrita concorrente).
-3. HTTPS + domínio (necessário para instalar o PWA no celular).
-4. Ícone PNG do PWA (hoje só há um SVG simples) e tela de
-   "adicionar à tela inicial".
-5. Ícone PNG do PWA (hoje só há um SVG simples) e tela de
-   "adicionar à tela inicial".
-6. Backup automático do banco (hoje não há: no plano gratuito os
-   dados se perdem a cada reinício; com disco persistente, o
-   Render tira snapshots diários do disco).
+1. **Deploy pago:** bar de verdade precisa de Render Starter + disco
+   persistente (~US$ 7,25/mês, confirmar preço atual — ver `VENDA.md`).
+   No plano gratuito o banco se perde a cada restart/redeploy.
+2. **Dados legais LGPD:** preencher razão social/CNPJ/e-mail do operador
+   em `/termos` e `/privacidade` (marcados `[PREENCHER: ...]`).
+3. **NFC-e de verdade:** exige contador, certificado A1, credenciamento
+   SEFAZ, CSC e conta no provedor por bar; o adaptador genérico precisa
+   de validação contra a API real do provedor escolhido (ver `VENDA.md`).
+4. Numeração de comanda é sequencial global (não reinicia por bar).
+5. Impressão pelo navegador (80mm); sem impressora de rede/USB direta,
+   sem TEF/maquininha, sem delivery/iFood.
+6. SQLite de um arquivo atende bares pequenos; crescimento grande
+   (dezenas de bares simultâneos) pede revisar banco/hospedagem.
+7. Ícone PNG do PWA (hoje só SVG) e backup automático agendado (hoje
+   manual, com registro e alerta de 7 dias).
 
 ## O que NÃO fazer ainda
 
@@ -230,11 +439,12 @@ foi pedida aqui.
   está em `~/workspace/goals/nox-aurea-bar-orders-system/files/uso-hoje-no-crystal.md`).
 - Não expor o servidor local na internet sem HTTPS e sem trocar
   senhas.
-- Não considerar pronto: dinheiro ainda é `double` (não centavos),
-  status/categoria ainda são `String` (não enum), e o motivo do
-  cancelamento só existe no texto do histórico — igual ao Java.
+- Não considerar pronto: status/categoria ainda são `String` (não
+  enum) e o motivo do cancelamento só existe no texto do histórico.
+  (Dinheiro em centavos foi resolvido na FASE 2, v1.2.0.)
 - Decisão pendente: o admin mantém a abertura de comandas em emergência;
   se o dono decidir que nem o admin deve abrir, muda uma linha no
   endpoint `POST /api/comandas` (e em `Sessao.podeAbrirComanda()` no Java).
-- Troca de senha no primeiro acesso não é forçada nem tem tela para o
-  próprio usuário: o admin define a senha na criação e pode redefini-la.
+- Não vender bar pagante rodando no plano gratuito do Render (sem
+  disco, os dados somem no restart) nem ligar NFC-e em produção sem
+  passar pela homologação com o contador do bar.

@@ -1,6 +1,9 @@
 // Teste da API NOX AUREA standalone — roda contra o servidor já ligado.
 // Uso: DB_PATH=/tmp/nox-test.db PORT=3001 npm start &  BASE=http://localhost:3001 node test-api.js
 // Não use o banco entregue (data/nox-aurea.db) para estes testes.
+// FASE 2 (v1.2.0): valores monetários em CENTAVOS inteiros na API
+// (precoCentavos, subtotalCentavos, totalCentavos, descontoCentavos,
+// recebidoCentavos, trocoCentavos). Fixtures ajustadas só nisso.
 // Catálogo v2 (07/12/2026): 52 produtos — coquetéis (preço da garota),
 // preços de cliente e opções de Gin/Whisky/Vodka/Caipira. Abertura de
 // comanda: PORTARIA, CAIXA e ADMIN (garçom não abre).
@@ -23,7 +26,7 @@ async function req(p, token, body, method = 'POST') {
   const s = await req('/api/setup-needed', null, null, 'GET');
   check('setup-needed = true (banco limpo)', s.j.setupNeeded === true);
 
-  const setup = await req('/api/setup', null, { nome: 'Administrador', login: 'admin', senha: 'admin123' });
+  const setup = await req('/api/setup', null, { nome: 'Administrador', login: 'admin', senha: 'admin123', aceiteTermos: true });
   check('setup cria admin (sem senha padrão, é o dono que cria)', setup.status === 201, JSON.stringify(setup.j.usuario));
 
   const la = await req('/api/login', null, { login: 'admin', senha: 'admin123' });
@@ -85,7 +88,7 @@ async function req(p, token, body, method = 'POST') {
   let precosOk = true;
   for (const [nome, cat, preco] of precos) {
     const p = porNomeCat(nome, cat);
-    if (!p || p.preco !== preco) { precosOk = false; console.log(`   preço errado/ausente: ${nome} [${cat}] esperado ${preco}, achado ${p?.preco}`); }
+    if (!p || p.precoCentavos !== Math.round(preco * 100)) { precosOk = false; console.log(`   preço errado/ausente: ${nome} [${cat}] esperado ${Math.round(preco * 100)} centavos, achado ${p?.precoCentavos}`); }
   }
   check('todos os 52 preços conferem (amostra completa da lista do dono)', precosOk);
   check('Gin coquetel tem 5 opções', JSON.parse(porNome('Gin').opcoes || '[]').length === 5, porNome('Gin').opcoes);
@@ -128,7 +131,7 @@ async function req(p, token, body, method = 'POST') {
   check('garçom lança 1x Caipira R$ 60 com opção Morango', lCaipira.status === 201);
   const lHeiniken = await req(`/api/comandas/${cmd1.j.numero}/itens`, garcom, { produtoId: porNome('Heiniken').id, qtd: 1 });
   check('garçom lança 1x Heiniken cliente R$ 23,50', lHeiniken.status === 201);
-  check('subtotal #2 = R$ 163,50 (80 + 60 + 23,50)', lHeiniken.j.comanda.subtotal === 163.5, `subtotal=${lHeiniken.j.comanda.subtotal}`);
+  check('subtotal #2 = 16350 centavos (80 + 60 + 23,50)', lHeiniken.j.comanda.subtotalCentavos === 16350, `subtotalCentavos=${lHeiniken.j.comanda.subtotalCentavos}`);
 
   const neg1 = await req(`/api/itens/${itemGin.id}/cancelar`, garcom, { motivo: 'teste' });
   check('garçom cancelar -> 403', neg1.status === 403, `status=${neg1.status}`);
@@ -143,14 +146,14 @@ async function req(p, token, body, method = 'POST') {
 
   // Preço e opção originais: admin muda Gin para R$ 99 e a transferência
   // deve manter R$ 80 e a opção "Energético melancia".
-  await req(`/api/produtos/${porNome('Gin').id}`, admin, { preco: 99 }, 'PUT');
+  await req(`/api/produtos/${porNome('Gin').id}`, admin, { precoCentavos: 9900 }, 'PUT');
   const tr = await req(`/api/comandas/${cmd1.j.numero}/transferir`, caixa, { itemId: itemGin.id, qtd: 1, destinoNumero: cmd2.j.numero });
   check('caixa transfere 1x Gin para #3', tr.status === 200);
   const dest = await req(`/api/comandas/${cmd2.j.numero}`, caixa, null, 'GET');
   const transf = dest.j.itens.find(i => i.status === 'ATIVO');
-  check('item transferido mantém preço original R$ 80,00', transf && transf.precoUnit === 80, `precoUnit=${transf?.precoUnit}`);
+  check('item transferido mantém preço original 8000 centavos', transf && transf.precoUnitCentavos === 8000, `precoUnitCentavos=${transf?.precoUnitCentavos}`);
   check('item transferido mantém a opção Energético melancia', transf && transf.obs.includes('Energético melancia'), `obs=${transf?.obs}`);
-  await req(`/api/produtos/${porNome('Gin').id}`, admin, { preco: 80 }, 'PUT'); // restaura o preço
+  await req(`/api/produtos/${porNome('Gin').id}`, admin, { precoCentavos: 8000 }, 'PUT'); // restaura o preço
 
   const cancVazio = await req(`/api/itens/${transf.id}/cancelar`, caixa, { motivo: '' });
   check('cancelar sem motivo -> 400', cancVazio.status === 400);
@@ -162,16 +165,16 @@ async function req(p, token, body, method = 'POST') {
 
   // #2 agora: Caipira 60 + Heiniken 23,50 = 83,50; taxa 8,35; total 91,85
   const f1 = await req(`/api/comandas/${cmd1.j.numero}/fechar`, caixa, { formaPagamento: 'PIX' });
-  check('caixa fecha #2 no Pix por R$ 91,85 (83,50 + 10%)', f1.status === 200 && f1.j.total === 91.85, `total=${f1.j?.total}`);
+  check('caixa fecha #2 no Pix por 9185 centavos (83,50 + 10%)', f1.status === 200 && f1.j.totalCentavos === 9185, `totalCentavos=${f1.j?.totalCentavos}`);
 
   const mv = await req('/api/minhas-vendas', garcom, null, 'GET');
   // NOVA BASE (regra da portaria): subtotais dos itens ATIVOS lançados pelo
   // garçom em comandas fechadas — #2 tem Caipira 60 + Heiniken 23,50 (o Gin
   // foi transferido e a Caipirinha... o Gin saiu da base). Taxa e desconto NÃO entram.
-  check('MINHAS VENDAS garçom: base R$ 83,50, 1 comanda, comissão R$ 5,01', mv.j.totalVendido === 83.5 && mv.j.comandasAtendidas === 1 && mv.j.comissao === 5.01, JSON.stringify({ total: mv.j.totalVendido, n: mv.j.comandasAtendidas, comissao: mv.j.comissao }));
+  check('MINHAS VENDAS garçom: base 8350 centavos, 1 comanda, comissão 501 centavos', mv.j.totalVendidoCentavos === 8350 && mv.j.comandasAtendidas === 1 && mv.j.comissaoCentavos === 501, JSON.stringify({ total: mv.j.totalVendidoCentavos, n: mv.j.comandasAtendidas, comissao: mv.j.comissaoCentavos }));
 
   const rel = await req('/api/relatorios', caixa, null, 'GET');
-  check('relatórios: 1 fechada (Pix R$ 91,85), 1 item cancelado R$ 80,00', rel.j.fechadas.qtd === 1 && rel.j.fechadas.total === 91.85 && rel.j.cancelados.qtd === 1 && rel.j.cancelados.valor === 80, JSON.stringify(rel.j));
+  check('relatórios: 1 fechada (Pix 9185 centavos), 1 item cancelado 8000 centavos', rel.j.fechadas.qtd === 1 && rel.j.fechadas.totalCentavos === 9185 && rel.j.cancelados.qtd === 1 && rel.j.cancelados.valorCentavos === 8000, JSON.stringify(rel.j));
 
   // Validações financeiras numa comanda nova (aberta pelo caixa):
   // 1x Whisky coquetel R$ 80 com opção Coca => subtotal 80, taxa 8, total 88
@@ -182,13 +185,13 @@ async function req(p, token, body, method = 'POST') {
   check('garçom lança 1x Gin tônica cliente R$ 55,00', lGinTonica.status === 201);
   const lSunset = await req(`/api/comandas/${cmd3.j.numero}/itens`, garcom, { produtoId: porNome('Energético').id, qtd: 1 });
   check('garçom lança 1x Energético sunset R$ 80,00', lSunset.status === 201);
-  check('subtotal = R$ 215,00 (80 + 55 + 80)', lSunset.j.comanda.subtotal === 215, `subtotal=${lSunset.j.comanda.subtotal}`);
-  const descBad = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { desconto: 999, formaPagamento: 'PIX' });
+  check('subtotal = 21500 centavos (80 + 55 + 80)', lSunset.j.comanda.subtotalCentavos === 21500, `subtotalCentavos=${lSunset.j.comanda.subtotalCentavos}`);
+  const descBad = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { descontoCentavos: 99900, formaPagamento: 'PIX' });
   check('desconto R$ 999 em total R$ 236,50 -> 400', descBad.status === 400);
-  const dinBad = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { formaPagamento: 'DINHEIRO', recebido: 10 });
+  const dinBad = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { formaPagamento: 'DINHEIRO', recebidoCentavos: 1000 });
   check('dinheiro R$ 10 em total R$ 236,50 -> 400', dinBad.status === 400);
-  const f3 = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { formaPagamento: 'DINHEIRO', recebido: 300 });
-  check('dinheiro R$ 300 aceito, troco R$ 63,50 (total 236,50)', f3.status === 200 && f3.j.troco === 63.5, `troco=${f3.j?.troco} total=${f3.j?.total}`);
+  const f3 = await req(`/api/comandas/${cmd3.j.numero}/fechar`, caixa, { formaPagamento: 'DINHEIRO', recebidoCentavos: 30000 });
+  check('dinheiro R$ 300 aceito, troco 6350 centavos (total 23650)', f3.status === 200 && f3.j.trocoCentavos === 6350, `trocoCentavos=${f3.j?.trocoCentavos} totalCentavos=${f3.j?.totalCentavos}`);
 
   const entNeg = await req(`/api/produtos/${porNome('Gin').id}/entrada`, admin, { qtd: -5 });
   check('entrada de estoque -5 -> 400', entNeg.status === 400);
