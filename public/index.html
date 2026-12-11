@@ -90,6 +90,45 @@ label { font-size: 13px; color: var(--muted); }
 #modal { background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 18px 16px 22px; width: 100%; max-width: 560px; }
 #modal h3 { color: var(--gold); font-size: 17px; margin-bottom: 12px; }
 .motivos { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
+/* ---- Mapa de comandas (FASE 2) ---- */
+.mapa { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (min-width: 560px) { .mapa { grid-template-columns: 1fr 1fr 1fr; } }
+.mapa .comanda { margin-bottom: 0; border-left: 8px solid var(--ok); }
+.mapa .comanda.tempo-amarelo { border-left-color: #e8b93a; }
+.mapa .comanda.tempo-vermelho { border-left-color: var(--err); }
+.mapa .tempo { font-size: 12px; color: var(--muted); }
+/* ---- Dashboard / barras (FASE 2) ---- */
+.barra-linha { margin: 8px 0; }
+.barra-linha .rotulo { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 3px; }
+.barra { height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
+.barra > div { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-soft)); border-radius: 7px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.kpi small { color: var(--muted); display: block; }
+.kpi b { font-size: 20px; color: var(--gold-soft); }
+.alerta { background: #5a4310; border: 1px solid #e8b93a; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; }
+/* ---- Offline / fila de lançamentos (FASE 3) ---- */
+#banner-offline { background: #5a1f1f; border: 1px solid #ff6b6b; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 700; }
+#banner-offline small { display: block; font-weight: 500; color: #f2c9c9; margin-top: 3px; }
+.fila-falha { color: #ffb4b4; font-weight: 600; }
+.fila-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.fila-acoes button { min-height: 38px; padding: 6px 11px; font-size: 14px; }
+.baixo-estoque { color: #ffb454; font-weight: 700; }
+.tabs { overflow-x: auto; }
+.tabs button { flex: 1 0 auto; min-width: 74px; }
+/* ---- Impressão térmica 80mm (FASE 2) ---- */
+#print-area { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  #print-area, #print-area * { visibility: visible; }
+  #print-area { display: block; position: absolute; left: 0; top: 0; width: 80mm; padding: 2mm;
+    font-family: "Courier New", monospace; font-size: 12px; color: #000; background: #fff; }
+  #print-area h2 { text-align: center; font-size: 16px; margin-bottom: 4px; }
+  #print-area .centro { text-align: center; }
+  #print-area .linha { display: flex; justify-content: space-between; gap: 6px; }
+  #print-area hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+  @page { size: 80mm auto; margin: 0; }
+}
 </style>
 </head>
 <body>
@@ -97,29 +136,63 @@ label { font-size: 13px; color: var(--muted); }
 <main>
   <div id="msg"></div>
 
-  <!-- SETUP (primeira abertura: criar o admin, sem senha padrão) -->
+  <!-- SETUP / ONBOARDING (primeira abertura, sem senha padrão) -->
   <section id="tela-setup" class="hidden">
     <div class="card"><h2>Primeira abertura</h2>
-      <p class="muted">Ainda não há nenhum usuário. Crie a conta de administrador com a sua própria senha. Não existe senha padrão.</p>
-      <label>Nome</label><input id="setup-nome" value="Administrador">
-      <label>Login</label><input id="setup-login" value="admin" autocomplete="username">
-      <label>Senha (mín. 4 caracteres)</label><input id="setup-senha" type="password" autocomplete="new-password">
-      <button class="wide" onclick="setup()">Criar administrador</button>
+      <p class="muted">Vamos deixar o bar pronto em 1 minuto. Não existe senha padrão: quem cria as senhas é você.</p>
+      <h3 style="margin:14px 0 4px">1) Nome do bar</h3>
+      <label>Nome do bar (recibo e cardápio público)</label><input id="setup-bar" placeholder="Ex.: Bar do Zé">
+      <h3 style="margin:14px 0 4px">2) Administrador</h3>
+      <label>Seu nome</label><input id="setup-nome" value="Administrador">
+      <label>Login do admin</label><input id="setup-login" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <label>Senha do admin (mín. 8 caracteres)</label><input id="setup-senha" type="password" autocomplete="new-password">
+      <h3 style="margin:14px 0 4px">3) Equipe (opcional, pode criar depois)</h3>
+      <p class="muted">Marque quem já quer deixar criado. Eles trocam a senha no primeiro acesso.</p>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-portaria" style="width:auto" onchange="document.getElementById('setup-portaria-campos').classList.toggle('hidden', !this.checked)"> Portaria (abre comandas)</label>
+      <div id="setup-portaria-campos" class="hidden">
+        <label>Login da portaria</label><input id="setup-portaria-login" value="portaria" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <label>Senha da portaria (mín. 4)</label><input id="setup-portaria-senha" type="password" autocomplete="new-password">
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-caixa" style="width:auto" onchange="document.getElementById('setup-caixa-campos').classList.toggle('hidden', !this.checked)"> Caixa (fecha comandas)</label>
+      <div id="setup-caixa-campos" class="hidden">
+        <label>Login do caixa</label><input id="setup-caixa-login" value="caixa" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <label>Senha do caixa (mín. 4)</label><input id="setup-caixa-senha" type="password" autocomplete="new-password">
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-garcom" style="width:auto" onchange="document.getElementById('setup-garcom-campos').classList.toggle('hidden', !this.checked)"> Garçom (lança itens)</label>
+      <div id="setup-garcom-campos" class="hidden">
+        <label>Login do garçom</label><input id="setup-garcom-login" value="garcom" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <label>Senha do garçom (mín. 4)</label><input id="setup-garcom-senha" type="password" autocomplete="new-password">
+      </div>
+      <h3 style="margin:14px 0 4px">4) Cardápio inicial</h3>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="setup-cardapio" value="padrao" checked style="width:auto"> Catálogo padrão (52 produtos, edita depois)</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="setup-cardapio" value="vazio" style="width:auto"> Começar vazio (cadastro meus produtos)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="setup-demo" style="width:auto"> Criar dados de demonstração (marcados, dá para apagar depois)</label>
+      <h3 style="margin:14px 0 4px">5) Termos</h3>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="setup-aceite" style="width:auto;margin-top:4px">
+        <span>Li e aceito os <a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> e a
+        <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Política de Privacidade</a>.</span></label>
+      <button class="wide" onclick="setup()">Criar o bar e o administrador</button>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v2.0.0</p>
     </div>
   </section>
 
   <!-- LOGIN -->
   <section id="tela-login" class="hidden">
     <div class="card"><h2>Entrar</h2>
-      <label>Login</label><input id="login-login" autocomplete="username">
+      <label>Login</label><input id="login-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password">
       <button class="wide" onclick="login()">Entrar</button>
-      <p class="muted" style="margin-top:8px">3 senhas erradas bloqueiam a conta até o admin desbloquear.</p>
+      <p class="muted" style="margin-top:8px">3 senhas erradas bloqueiam a conta por 15 minutos.</p>
+      <p style="margin-top:12px;text-align:center"><a href="#" onclick="recuperarForm();return false" style="color:var(--gold-soft);font-size:15px">Esqueci a senha do admin</a></p>
+      <p class="muted" style="margin-top:10px;text-align:center"><a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> • <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Privacidade</a></p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v2.0.0</p>
     </div>
   </section>
 
   <!-- APP -->
   <section id="tela-app" class="hidden">
+    <div id="banner-offline" class="hidden"></div>
+    <div id="fila-offline"></div>
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="sec" style="min-height:40px;padding:8px 14px;font-size:14px" onclick="trocarSenhaForm(false)">🔒 Trocar senha</button></div>
     <div id="aba-comandas">
       <div class="row" id="barra-abrir"><button onclick="abrirComandaForm()">+ Abrir comanda</button>
@@ -134,7 +207,12 @@ label { font-size: 13px; color: var(--muted); }
       <div id="detalhe" class="hidden"></div>
     </div>
 
+    <div id="banner-backup"></div>
+    <div id="aba-dashboard" class="hidden"><div id="dashboard"></div></div>
     <div id="aba-vendas" class="hidden"><div id="minhas-vendas"></div></div>
+    <div id="aba-clientes" class="hidden"><div id="clientes"></div></div>
+    <div id="aba-config" class="hidden"><div id="configuracoes"></div></div>
+    <div id="aba-auditoria" class="hidden"><div id="auditoria"></div></div>
     <div id="aba-relatorios" class="hidden"><div id="relatorios"></div></div>
     <div id="aba-produtos" class="hidden"><div id="produtos"></div></div>
     <div id="aba-usuarios" class="hidden"><div id="usuarios"></div></div>
@@ -142,10 +220,31 @@ label { font-size: 13px; color: var(--muted); }
 </main>
 <nav id="tabs" class="tabs hidden"></nav>
 <div id="modal-wrap" class="hidden" onclick="if(event.target===this)fecharModal()"><div id="modal"></div></div>
+<div id="print-area"></div>
+<script src="/fila-offline.js"></script>
 <script>
 let token = localStorage.getItem('nox-token') || '';
 let eu = null;
-const R$ = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+// FASE 3 (offline): servidorInalcancavel liga o banner quando um fetch
+// falha por rede (o navigator.onLine sozinho não percebe servidor fora
+// do ar com Wi-Fi ligado). filaCache é a fila de lançamentos pendentes
+// deste aparelho (persistida em IndexedDB; ver bloco da fila abaixo).
+let servidorInalcancavel = false;
+let filaCache = [];
+let sincronizandoFila = false;
+// FASE 2: dinheiro em CENTAVOS inteiros ponta a ponta. R$ formata
+// centavos para exibição; parseReais converte o que o usuário digita
+// em reais ("23,50" ou "23.50") para centavos inteiros p/ a API.
+const R$ = centavos => 'R$ ' + (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
+const reaisTxt = centavos => (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
+function parseReais(txt) {
+  let limpo = String(txt ?? '').trim().replace(/\s/g, '');
+  if (limpo.includes(',')) limpo = limpo.replace(/\./g, '').replace(',', '.'); // 1.234,56 -> 1234.56
+  if (!limpo) return 0;
+  const v = Number(limpo);
+  return Number.isFinite(v) ? Math.round(v * 100) : NaN;
+}
+const esc = t => String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Mensagens amigáveis: o servidor já devolve textos em pt-BR; aqui só
 // traduzimos falhas de rede/sessão, que antes apareciam cruas.
 function erroAmigavel(e) {
@@ -163,28 +262,176 @@ function showMsg(t, ok) {
   clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.style.display = 'none'; m.className = ''; }, 4000);
 }
 async function api(p, opt = {}) {
+  // FASE 3: o erro carrega .rede (fetch falhou/timeout — sem resposta
+  // do servidor) ou .status (o servidor respondeu e recusou). É essa
+  // distinção que decide se um lançamento vai para a fila offline ou
+  // se é erro de negócio para mostrar na hora. timeoutMs opcional:
+  // lançamento não pode ficar pendurado para sempre numa rede morta —
+  // estourando o prazo, vai para a fila com a MESMA chave de
+  // idempotência, e o servidor deduplica se ele já tinha gravado.
+  const { timeoutMs, ...fetchOpt } = opt;
   let r;
+  const ctrl = timeoutMs ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    r = await fetch(p, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
-  } catch (e) { throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'); }
+    r = await fetch(p, { ...fetchOpt, ...(ctrl ? { signal: ctrl.signal } : {}), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  } catch (e) {
+    servidorInalcancavel = true; atualizarBannerOffline();
+    const err = new Error('Sem conexão com o servidor. Confira a internet e tente de novo.');
+    err.rede = true;
+    throw err;
+  } finally { if (timer) clearTimeout(timer); }
+  servidorInalcancavel = false; atualizarBannerOffline();
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.erro || ('Erro ' + r.status));
+  if (!r.ok) {
+    // Sessão expirada/inválida (12h) ou conta bloqueada no meio do uso:
+    // cai pra tela de login. Senha errada no login/troca de senha NÃO
+    // entra aqui (a mensagem do servidor é outra).
+    if (r.status === 401 && token && /sessão|autenticado|bloqueado|inativo/i.test(j.erro || '')) forcarLogin();
+    const err = new Error(j.erro || ('Erro ' + r.status));
+    err.status = r.status;
+    throw err;
+  }
   return j;
 }
+// Banner offline: aparece sem rede (navigator) ou com o servidor
+// inalcançável (fetch falhou). Deixa claro que estoque/comandas são
+// o último estado conhecido e que lançar continua funcionando.
+function atualizarBannerOffline() {
+  const el = document.getElementById('banner-offline');
+  if (!el) return;
+  const offline = !navigator.onLine || servidorInalcancavel;
+  el.classList.toggle('hidden', !offline);
+  if (!offline) { el.innerHTML = ''; return; }
+  const minhas = (eu && window.FilaOffline) ? FilaOffline.doUsuario(filaCache, eu.login) : [];
+  const aguardando = minhas.filter(l => l.status === 'AGUARDANDO').length;
+  const falhas = minhas.filter(l => l.status === 'FALHA').length;
+  el.innerHTML = `📴 Sem conexão — lançamentos serão enviados ao reconectar
+    <small>Comandas e estoque mostrados são do último estado conhecido${aguardando ? ` • ${aguardando} lançamento(s) aguardando envio` : ''}${falhas ? ` • ${falhas} com falha (veja a lista abaixo)` : ''}.</small>`;
+}
+// Último estado conhecido (FASE 3): produtos + comandas abertas + quem
+// está logado, guardados no aparelho para abrir e lançar offline.
+// Custo/margem NUNCA vão para esse cache (é dado do dono; o lançador
+// não precisa). A guarda de verdade continua sendo o servidor.
+const ESTADO_LS = 'nox-estado';
+function lerEstadoLocal() {
+  try { return JSON.parse(localStorage.getItem(ESTADO_LS) || 'null'); } catch { return null; }
+}
+function salvarEstadoLocal(parcial = {}) {
+  try {
+    const atual = lerEstadoLocal() || {};
+    const novo = { ...atual, ...parcial, eu: eu || atual.eu || null, salvoEm: new Date().toISOString() };
+    if (Array.isArray(novo.produtos))
+      novo.produtos = novo.produtos.map(({ precoCustoCentavos, margemCentavos, margemPercentual, ...resto }) => resto);
+    localStorage.setItem(ESTADO_LS, JSON.stringify(novo));
+  } catch { /* aparelho sem espaço: offline degrada, online segue normal */ }
+}
 function esconderTelas() { ['tela-setup', 'tela-login', 'tela-app'].forEach(id => document.getElementById(id).classList.add('hidden')); }
+// Volta pra tela de login limpando a sessão local (expirou/bloqueou).
+function forcarLogin() {
+  token = ''; eu = null; localStorage.removeItem('nox-token');
+  document.getElementById('tabs').classList.add('hidden');
+  esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
+}
 async function boot() {
+  // Versão do sistema no rodapé das telas de setup/login (vem do /api/health).
+  api('/api/health').then(h => {
+    document.querySelectorAll('.versao-app').forEach(el => { el.textContent = 'NOX AUREA v' + h.versao; });
+  }).catch(() => {});
   try {
     const s = await api('/api/setup-needed');
     if (s.setupNeeded) { esconderTelas(); document.getElementById('tela-setup').classList.remove('hidden'); return; }
-  } catch (e) { showMsg(erroAmigavel(e)); return; }
+  } catch (e) {
+    // FASE 3: abrir o app SEM rede com sessão já feita neste aparelho
+    // entra direto no último estado conhecido (banner avisa) e dá
+    // para lançar nas comandas conhecidas — a fila envia ao voltar a
+    // rede. Sem sessão guardada, login precisa de rede.
+    const est = lerEstadoLocal();
+    if (e.rede && token && est && est.eu) {
+      entrar(est.eu);
+      showMsg('Sem conexão: mostrando o último estado conhecido. Lançamentos ficam guardados e são enviados ao reconectar.');
+      return;
+    }
+    esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
+    showMsg(erroAmigavel(e)); return;
+  }
   if (!token) { esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); return; }
   try { const m = await api('/api/me'); entrar(m.usuario); }
-  catch { token = ''; localStorage.removeItem('nox-token'); esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); }
+  catch (e) {
+    const est = lerEstadoLocal();
+    if (e.rede && est && est.eu) { entrar(est.eu); showMsg('Sem conexão: mostrando o último estado conhecido.'); }
+    else forcarLogin();
+  }
 }
 async function setup() {
+  const senha = document.getElementById('setup-senha').value;
+  if (senha.length < 8) { showMsg('A senha do administrador precisa de no mínimo 8 caracteres.'); return; }
+  if (!document.getElementById('setup-aceite').checked) {
+    showMsg('Marque o aceite dos Termos de Uso e da Política de Privacidade para continuar.'); return;
+  }
+  const usuariosPadrao = [];
+  for (const [perfil, rotulo] of [['PORTARIA', 'portaria'], ['CAIXA', 'caixa'], ['GARCOM', 'garcom']]) {
+    if (!document.getElementById('setup-criar-' + rotulo).checked) continue;
+    const loginU = document.getElementById('setup-' + rotulo + '-login').value.trim();
+    const senhaU = document.getElementById('setup-' + rotulo + '-senha').value;
+    if (senhaU.length < 4) { showMsg(`A senha do usuário ${loginU || rotulo} precisa de no mínimo 4 caracteres.`); return; }
+    usuariosPadrao.push({ perfil, nome: rotulo[0].toUpperCase() + rotulo.slice(1), login: loginU, senha: senhaU });
+  }
   try {
-    await api('/api/setup', { method: 'POST', body: JSON.stringify({ nome: document.getElementById('setup-nome').value, login: document.getElementById('setup-login').value, senha: document.getElementById('setup-senha').value }) });
-    showMsg('Administrador criado! Faça login.', true); boot();
+    const j = await api('/api/setup', { method: 'POST', body: JSON.stringify({
+      nomeBar: document.getElementById('setup-bar').value.trim() || undefined,
+      nome: document.getElementById('setup-nome').value,
+      login: document.getElementById('setup-login').value, senha,
+      usuariosPadrao,
+      cardapioInicial: document.querySelector('input[name="setup-cardapio"]:checked')?.value || 'padrao',
+      dadosDemonstracao: document.getElementById('setup-demo').checked,
+      aceiteTermos: true,
+    }) });
+    if (j.codigoRecuperacao) mostrarCodigoRecuperacao(j.codigoRecuperacao, j);
+    else { showMsg('Administrador criado! Faça login.', true); boot(); }
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// O código de recuperação aparece UMA vez. Sem ele, se o admin esquecer
+// a senha e bloquear a conta, não há como recuperar sem zerar o banco.
+function mostrarCodigoRecuperacao(codigo, j = {}) {
+  esconderTelas();
+  const tela = document.getElementById('tela-setup');
+  tela.innerHTML = `<div class="card"><h2>Bar criado!</h2>
+    ${j.estabelecimento ? `<p style="margin-bottom:8px"><b>${esc(j.estabelecimento.nome)}</b> está pronto.
+      Cardápio público: <a href="${esc(j.estabelecimento.cardapioPath)}" target="_blank" style="color:var(--gold-soft)">${esc(j.estabelecimento.cardapioPath)}</a>
+      ${j.usuariosCriados?.length ? `<br>Usuários criados: ${j.usuariosCriados.map(esc).join(', ')} (trocam a senha no primeiro acesso).` : ''}</p>` : ''}
+    <p style="margin-bottom:10px">Este é o seu <b>código de recuperação</b>. Se um dia você esquecer a senha do admin ou bloquear a conta, é ele que destrava tudo.</p>
+    <p style="text-align:center;font-size:30px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:16px 8px;margin:12px 0">${codigo}</p>
+    <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde em lugar seguro — ele não aparece de novo.</p>
+    <button class="wide" onclick="location.reload()">Anotei, ir para o login</button></div>`;
+  tela.classList.remove('hidden');
+}
+// "Esqueci a senha do admin": usa o código de recuperação anotado.
+function recuperarForm() {
+  abrirModal(`<h3>Recuperar acesso do admin</h3>
+    <p class="muted" style="margin-bottom:10px">Digite o login do admin e o código de recuperação que você anotou na primeira abertura. Ele desbloqueia o admin, troca a senha e gera um código novo.</p>
+    <label>Login do admin</label><input id="md-rec-login" placeholder="Ex.: admin" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label>Código de recuperação</label><input id="md-rec-codigo" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase">
+    <label>Nova senha do admin (mín. 8 caracteres)</label><input id="md-rec-senha" type="password" autocomplete="new-password">
+    <label>Repita a nova senha</label><input id="md-rec-senha2" type="password" autocomplete="new-password">
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="confirmarRecuperar()">Recuperar</button></div>`);
+}
+async function confirmarRecuperar() {
+  const codigo = document.getElementById('md-rec-codigo')?.value || '';
+  const nova = document.getElementById('md-rec-senha')?.value || '';
+  const nova2 = document.getElementById('md-rec-senha2')?.value || '';
+  if (!codigo.trim()) { showMsg('Digite o código de recuperação.'); return; }
+  if (nova.length < 8) { showMsg('A nova senha do admin precisa de no mínimo 8 caracteres.'); return; }
+  if (nova !== nova2) { showMsg('A nova senha e a repetição não são iguais.'); return; }
+  try {
+    const loginRec = document.getElementById('md-rec-login')?.value || '';
+    const j = await api('/api/recuperar-admin', { method: 'POST', body: JSON.stringify({ login: loginRec, codigo, novaSenha: nova }) });
+    abrirModal(`<h3>Acesso recuperado!</h3>
+      <p style="margin-bottom:10px">Senha do admin redefinida e conta desbloqueada. Este é o seu <b>novo código de recuperação</b> (o antigo não funciona mais):</p>
+      <p style="text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:14px 8px;margin:12px 0">${j.novoCodigoRecuperacao}</p>
+      <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde — ele não aparece de novo.</p>
+      <button class="wide" onclick="fecharModal()">Anotei</button>`);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function login() {
@@ -199,26 +446,45 @@ function entrar(u) {
   esconderTelas(); document.getElementById('tela-app').classList.remove('hidden');
   const tabs = document.getElementById('tabs'); tabs.classList.remove('hidden');
   const abas = [['comandas', 'Comandas']];
-  // Minhas Vendas: só GARCOM e ADMIN (PORTARIA não tem). Relatórios: só CAIXA e ADMIN.
+  // Dashboard/Relatórios/Clientes: CAIXA e ADMIN. Minhas Vendas: GARCOM e ADMIN.
+  // Produtos/Usuários/Config/Auditoria: só ADMIN. (A guarda real é no servidor.)
+  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') abas.push(['dashboard', 'Dashboard']);
   if (u.perfil === 'GARCOM' || u.perfil === 'ADMINISTRADOR') abas.push(['vendas', 'Minhas Vendas']);
-  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') abas.push(['relatorios', 'Relatórios']);
-  if (u.perfil === 'ADMINISTRADOR') { abas.push(['produtos', 'Produtos']); abas.push(['usuarios', 'Usuários']); }
+  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') { abas.push(['relatorios', 'Relatórios']); abas.push(['clientes', 'Clientes']); }
+  if (u.perfil === 'ADMINISTRADOR') { abas.push(['produtos', 'Produtos']); abas.push(['usuarios', 'Usuários']); abas.push(['config', 'Config']); abas.push(['auditoria', 'Auditoria']); }
   abas.push(['sair', 'Sair']);
   tabs.innerHTML = abas.map(([id, nome]) => `<button onclick="aba('${id}')" id="tab-${id}">${nome}</button>`).join('');
   // Abrir comanda: PORTARIA, CAIXA e ADMIN (a guarda real é no servidor).
   document.getElementById('barra-abrir').style.display =
     (u.perfil === 'PORTARIA' || u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') ? '' : 'none';
   aba('comandas');
+  if (u.perfil === 'ADMINISTRADOR') checarBannerBackup();
+  // FASE 3: guarda quem entrou (p/ abrir offline depois), mostra a
+  // fila deste aparelho e tenta enviar o que ficou pendente do turno
+  // anterior — só os lançamentos DESTE login (ver fila-offline.js).
+  salvarEstadoLocal({});
+  atualizarBannerOffline();
+  renderFila();
+  sincronizarFila('abertura');
   // Conta criada pelo admin (ou com senha redefinida): trocar a senha no 1º acesso.
-  if (u.trocarSenha) trocarSenhaForm(true);
+  if (u.trocarSenha && navigator.onLine && !servidorInalcancavel) trocarSenhaForm(true); // offline não trava: troca quando houver rede
 }
-async function sair() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('nox-token'); location.reload(); }
+async function sair() {
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  token = ''; localStorage.removeItem('nox-token');
+  // A fila NÃO é apagada ao sair: lançamento pendente é venda feita.
+  // Ele continua guardado e só é enviado quando o MESMO login entrar
+  // de novo neste aparelho. O "quem está logado" do cache offline sai.
+  try { const est = lerEstadoLocal(); if (est) { est.eu = null; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
+  location.reload();
+}
 // Trocar a própria senha. Se obrigatória (1º acesso), não dá para fechar sem trocar.
 function trocarSenhaForm(obrigatoria) {
+  const min = eu && eu.perfil === 'ADMINISTRADOR' ? 8 : 4;
   abrirModal(`<h3>${obrigatoria ? 'Troque sua senha para continuar' : 'Trocar minha senha'}</h3>
     ${obrigatoria ? '<p class="muted" style="margin-bottom:10px">O admin criou sua conta com uma senha inicial. Crie uma senha só sua para entrar.</p>' : ''}
     <label>Senha atual</label><input id="md-senha-atual" type="password" autocomplete="current-password">
-    <label>Nova senha (mín. 4 caracteres)</label><input id="md-senha-nova" type="password" autocomplete="new-password">
+    <label>Nova senha (mín. ${min} caracteres)</label><input id="md-senha-nova" type="password" autocomplete="new-password">
     <label>Repita a nova senha</label><input id="md-senha-nova2" type="password" autocomplete="new-password">
     <div class="row" style="margin-top:12px">${obrigatoria ? '' : '<button class="sec" onclick="fecharModal()">Voltar</button>'}
     <button onclick="confirmarTrocaSenha()">Trocar senha</button></div>`);
@@ -227,23 +493,207 @@ async function confirmarTrocaSenha() {
   const atual = document.getElementById('md-senha-atual')?.value || '';
   const nova = document.getElementById('md-senha-nova')?.value || '';
   const nova2 = document.getElementById('md-senha-nova2')?.value || '';
-  if (nova.length < 4) { showMsg('A nova senha precisa de no mínimo 4 caracteres.'); return; }
+  const min = eu && eu.perfil === 'ADMINISTRADOR' ? 8 : 4;
+  if (nova.length < min) { showMsg(`A nova senha precisa de no mínimo ${min} caracteres.`); return; }
   if (nova !== nova2) { showMsg('A nova senha e a repetição não são iguais.'); return; }
   try { await api('/api/me/senha', { method: 'POST', body: JSON.stringify({ senhaAtual: atual, novaSenha: nova }) }); fecharModal(); showMsg('Senha trocada!', true); }
   catch (e) { showMsg(erroAmigavel(e)); }
 }
 function aba(id) {
   if (id === 'sair') return sair();
-  ['comandas', 'vendas', 'relatorios', 'produtos', 'usuarios'].forEach(a => {
+  ['comandas', 'dashboard', 'vendas', 'relatorios', 'clientes', 'produtos', 'usuarios', 'config', 'auditoria'].forEach(a => {
     document.getElementById('aba-' + a).classList.toggle('hidden', a !== id);
     const t = document.getElementById('tab-' + a); if (t) t.classList.toggle('on', a === id);
   });
   if (id === 'comandas') carregar();
+  if (id === 'dashboard') carregarDashboard();
   if (id === 'vendas') carregarVendas();
   if (id === 'relatorios') carregarRelatorios();
+  if (id === 'clientes') carregarClientes();
   if (id === 'produtos') carregarProdutos();
   if (id === 'usuarios') carregarUsuarios();
+  if (id === 'config') carregarConfig();
+  if (id === 'auditoria') carregarAuditoria();
 }
+// ================= FILA OFFLINE DE LANÇAMENTOS (FASE 3) =================
+// Lançar sem rede não perde a venda: o lançamento entra numa fila
+// persistente NESTE aparelho (IndexedDB; localStorage só se o
+// navegador não tiver IndexedDB) com chave de idempotência UUID. Ao
+// voltar a rede (evento online, abertura do app ou botão "tentar
+// agora"), a fila é enviada EM ORDEM, um a um, com a mesma chave — o
+// servidor deduplica, então reenvio nunca duplica item nem estoque.
+// Recusa de negócio (comanda fechada/juntada, produto inativo, sem
+// estoque, permissão) marca o item como FALHA visível com o motivo:
+// nunca some sozinho; o usuário tenta de novo ou descarta na mão.
+// Cada lançamento guarda o login de quem lançou e SÓ sincroniza com
+// esse mesmo login logado — outro usuário no mesmo aparelho não envia
+// lançamento alheio (comissão/autoria seriam erradas). A lógica pura
+// (ordem, dedupe local, classificação de erro) vive em
+// /fila-offline.js e é testada em Node (test-fase3.js).
+const FILA_LS = 'nox-fila-lancamentos';
+function idbAbrir() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('sem IndexedDB'));
+    const rq = indexedDB.open('nox-aurea', 1);
+    rq.onupgradeneeded = () => { rq.result.createObjectStore('fila', { keyPath: 'chave' }); };
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+let filaPersistindo = Promise.resolve();
+function filaPersistirTudo() {
+  // Serializa as gravações; a fila é pequena, reescrever tudo é seguro.
+  filaPersistindo = filaPersistindo.then(async () => {
+    try {
+      const db = await idbAbrir();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('fila', 'readwrite');
+        const st = tx.objectStore('fila');
+        st.clear();
+        for (const l of filaCache) st.put(l);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      try { localStorage.removeItem(FILA_LS); } catch {}
+    } catch {
+      try { localStorage.setItem(FILA_LS, JSON.stringify(filaCache)); } catch {}
+    }
+  });
+  return filaPersistindo;
+}
+async function filaCarregar() {
+  let doIdb = [], doLs = [];
+  try {
+    const db = await idbAbrir();
+    doIdb = await new Promise((resolve, reject) => {
+      const rq = db.transaction('fila').objectStore('fila').getAll();
+      rq.onsuccess = () => resolve(rq.result || []); rq.onerror = () => reject(rq.error);
+    });
+    db.close();
+  } catch { /* sem IndexedDB: usa o localStorage abaixo */ }
+  try { doLs = JSON.parse(localStorage.getItem(FILA_LS) || '[]'); } catch { doLs = []; }
+  const porChave = new Map();
+  for (const l of [...doLs, ...doIdb]) if (l && l.chave) porChave.set(l.chave, l); // IndexedDB vence
+  filaCache = FilaOffline.ordenar([...porChave.values()]);
+  renderFila();
+  atualizarBannerOffline();
+}
+const filaPronta = filaCarregar();
+async function enfileirarLancamento(pendente) {
+  await filaPronta;
+  const r = FilaOffline.enfileirar(filaCache, pendente);
+  filaCache = r.fila;
+  await filaPersistirTudo();
+  renderFila(); atualizarBannerOffline();
+  return r.adicionado;
+}
+function horaCurta(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function renderFila() {
+  const el = document.getElementById('fila-offline');
+  if (!el) return;
+  if (!eu) { el.innerHTML = ''; return; }
+  const minhas = FilaOffline.doUsuario(filaCache, eu.login);
+  const outros = FilaOffline.deOutros(filaCache, eu.login);
+  if (!minhas.length && !outros.length) { el.innerHTML = ''; return; }
+  const aguardando = minhas.filter(l => l.status === 'AGUARDANDO').length;
+  const falhas = minhas.filter(l => l.status === 'FALHA').length;
+  el.innerHTML = `<div class="card"><h2>📥 Lançamentos pendentes neste aparelho (${minhas.length})</h2>
+    ${minhas.length ? `<p class="muted" style="margin-bottom:8px">${aguardando} aguardando envio${falhas ? ` • <span class="fila-falha">${falhas} com falha — confira o motivo</span>` : ''}. Enviados na ordem, sem duplicar, quando houver conexão.</p>` : ''}
+    ${minhas.map(l => {
+      const chaveSegura = /^[A-Za-z0-9_-]+$/.test(l.chave) ? l.chave : '';
+      return `<div class="item"><span>${l.qtd}x ${esc(l.produtoNome)}${l.opcao ? ' (' + esc(l.opcao) + ')' : ''} → comanda #${l.comandaNumero}
+        <small>${horaCurta(l.criadoEm)}${l.obs ? ' • ' + esc(l.obs) : ''}</small><br>
+        ${l.status === 'FALHA'
+          ? `<span class="badge red">FALHOU</span> <span class="fila-falha">${esc(l.erro || 'Recusado pelo servidor.')}</span>`
+          : '<span class="badge">AGUARDANDO ENVIO</span>'}</span>
+        ${l.status === 'FALHA' && chaveSegura ? `<span class="fila-acoes">
+          <button type="button" class="sec" onclick="retentarFalha('${chaveSegura}')">Tentar de novo</button>
+          <button type="button" class="danger" onclick="descartarFalhaForm('${chaveSegura}')">Descartar</button></span>` : ''}
+      </div>`;
+    }).join('')}
+    ${aguardando ? `<button type="button" class="wide sec" onclick="sincronizarFila('botao')">↻ Tentar enviar agora</button>` : ''}
+    ${outros.length ? `<p class="muted" style="margin-top:8px">Há ${outros.length} lançamento(s) pendente(s) de outro usuário neste aparelho. Eles só são enviados quando esse usuário entrar de novo aqui — nunca como se fossem seus.</p>` : ''}
+  </div>`;
+}
+async function retentarFalha(chave) {
+  filaCache = FilaOffline.marcarAguardando(filaCache, chave);
+  await filaPersistirTudo();
+  renderFila(); atualizarBannerOffline();
+  sincronizarFila('retentar');
+}
+function descartarFalhaForm(chave) {
+  const l = filaCache.find(x => x.chave === chave);
+  if (!l) return;
+  abrirModal(`<h3>Descartar lançamento com falha?</h3>
+    <p style="margin-bottom:10px">${l.qtd}x ${esc(l.produtoNome)}${l.opcao ? ' (' + esc(l.opcao) + ')' : ''} para a comanda #${l.comandaNumero} <b>não foi lançado</b> no servidor (${esc(l.erro || 'recusado')}). Descartar apaga esse registro deste aparelho — a venda não entra no sistema.</p>
+    <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button class="danger" onclick="confirmarDescartarFalha('${chave}')">Descartar mesmo assim</button></div>`);
+}
+async function confirmarDescartarFalha(chave) {
+  filaCache = FilaOffline.removerDaFila(filaCache, chave);
+  await filaPersistirTudo();
+  fecharModal(); renderFila(); atualizarBannerOffline();
+  showMsg('Lançamento com falha descartado deste aparelho.', true);
+}
+// Envia a fila EM ORDEM, um a um. Sucesso remove; falha de negócio
+// marca FALHA visível e segue para o próximo; sem rede/sessão/5xx
+// para e mantém o resto aguardando (tentar depois não duplica, pela
+// chave de idempotência).
+async function sincronizarFila(motivo) {
+  if (!window.FilaOffline || sincronizandoFila || !eu || !token) return;
+  await filaPronta;
+  if (!eu || !token) return;
+  const loginInicio = eu.login;
+  if (!FilaOffline.proximoParaEnviar(filaCache, loginInicio)) { renderFila(); return; }
+  if (!navigator.onLine) { atualizarBannerOffline(); renderFila(); return; }
+  sincronizandoFila = true;
+  let enviados = 0, falhasNovas = 0;
+  try {
+    for (;;) {
+      if (!eu || eu.login !== loginInicio) break; // trocou de usuário no meio: para
+      const l = FilaOffline.proximoParaEnviar(filaCache, loginInicio);
+      if (!l) break;
+      try {
+        await api(`/api/comandas/${l.comandaNumero}/itens`, {
+          method: 'POST', timeoutMs: 12000,
+          body: JSON.stringify({ produtoId: l.produtoId, qtd: l.qtd, obs: l.obs || '', opcao: l.opcao || undefined, chaveIdempotencia: l.chave }),
+        });
+        filaCache = FilaOffline.removerDaFila(filaCache, l.chave);
+        enviados++;
+      } catch (e) {
+        const classe = FilaOffline.classificarErroEnvio(e);
+        if (classe === 'NEGOCIO') {
+          filaCache = FilaOffline.marcarFalha(filaCache, l.chave, e.message);
+          falhasNovas++;
+        } else {
+          filaCache = FilaOffline.registrarTentativaSemRede(filaCache, l.chave);
+          break; // sem rede / sessão expirada / servidor com erro: espera
+        }
+      }
+      await filaPersistirTudo();
+      renderFila(); atualizarBannerOffline();
+    }
+  } finally {
+    sincronizandoFila = false;
+    await filaPersistirTudo();
+    renderFila(); atualizarBannerOffline();
+  }
+  if (enviados) {
+    showMsg(`✓ ${enviados} lançamento(s) pendente(s) enviado(s) e confirmado(s)!`, true);
+    if (typeof carregar === 'function') carregar();
+    const det = document.getElementById('detalhe');
+    if (comandaAtual && det && !det.classList.contains('hidden') && typeof verComanda === 'function')
+      verComanda(comandaAtual.numero, false);
+  }
+  if (falhasNovas)
+    showMsg(`⚠ ${falhasNovas} lançamento(s) pendente(s) foram recusados pelo servidor. Veja o motivo na lista de pendências — nada foi perdido sem aviso.`);
+}
+window.addEventListener('online', () => { atualizarBannerOffline(); sincronizarFila('online'); });
+window.addEventListener('offline', () => { atualizarBannerOffline(); renderFila(); });
+
 // ---- Modal genérico (substitui os prompt() feios do celular) ----
 function abrirModal(html) {
   document.getElementById('modal').innerHTML = html;
@@ -253,17 +703,51 @@ function fecharModal() { document.getElementById('modal-wrap').classList.add('hi
 </script>
 <script>
 let produtosCache = [];
+let comandasCache = []; // últimas comandas abertas conhecidas (p/ abrir e lançar offline)
+function tempoAberta(abertura) {
+  const inicio = new Date(String(abertura || '').replace(' ', 'T') + 'Z').getTime();
+  if (!inicio) return { texto: '', classe: '' };
+  const min = Math.max(0, Math.floor((Date.now() - inicio) / 60000));
+  const texto = min < 60 ? min + ' min' : Math.floor(min / 60) + 'h' + String(min % 60).padStart(2, '0');
+  // Cor por tempo: verde <1h, amarelo 1-3h, vermelho >3h.
+  const classe = min >= 180 ? ' tempo-vermelho' : min >= 60 ? ' tempo-amarelo' : '';
+  return { texto, classe };
+}
 async function carregar() {
+  let produtosNovos = null;
   try {
-    produtosCache = await api('/api/produtos');
+    produtosNovos = await api('/api/produtos');
     const lista = await api('/api/comandas?status=ABERTA');
-    document.getElementById('lista-comandas').innerHTML = lista.length ? lista.map(c => `
-      <div class="card comanda" onclick="verComanda(${c.numero})">
-        <strong>#${c.numero} [${c.tipo}] ${c.cliente}</strong> <span class="badge">${c.responsavel}</span><br>
+    produtosCache = produtosNovos;
+    comandasCache = lista;
+    salvarEstadoLocal({ produtos: produtosCache, comandas: lista }); // último estado conhecido (offline)
+    renderListaComandas(lista);
+  } catch (e) {
+    // Sem rede: mostra o último estado conhecido deste aparelho
+    // (banner offline avisa). Dá para abrir a comanda e lançar —
+    // o lançamento vai para a fila e é enviado ao reconectar.
+    const est = lerEstadoLocal();
+    if (e.rede && est && (Array.isArray(est.comandas) || Array.isArray(est.produtos))) {
+      produtosCache = produtosNovos || est.produtos || produtosCache;
+      comandasCache = est.comandas || [];
+      renderListaComandas(comandasCache);
+      atualizarBannerOffline();
+    } else showMsg(erroAmigavel(e));
+  }
+}
+function renderListaComandas(lista) {
+    document.getElementById('lista-comandas').innerHTML = lista.length
+      ? '<div class="sec-titulo">Mapa de comandas abertas (' + lista.length + ')</div><div class="mapa">' + lista.map(c => {
+        const t = tempoAberta(c.abertura);
+        return `
+      <div class="card comanda${t.classe}" onclick="verComanda(${c.numero})">
+        <strong>#${c.numero} [${esc(c.tipo)}] ${esc(c.cliente)}</strong><br>
+        <span class="badge">${esc(c.responsavel)}</span>
+        <span class="tempo">⏱ ${t.texto}</span><br>
         <span class="muted">${c.itens.filter(i => i.status === 'ATIVO').length} itens</span>
-        <span class="total">${R$(c.subtotal)}</span>
-      </div>`).join('') : '<p class="muted">Nenhuma comanda aberta.</p>';
-  } catch (e) { showMsg(erroAmigavel(e)); }
+        <span class="total">${R$(c.subtotalRestanteCentavos)}</span>
+      </div>`;
+      }).join('') + '</div>' : '<p class="muted">Nenhuma comanda aberta.</p>';
 }
 function abrirComandaForm() { document.getElementById('form-abrir').classList.toggle('hidden'); }
 async function abrirComanda() {
@@ -272,9 +756,29 @@ async function abrirComanda() {
     showMsg('Comanda #' + c.numero + ' aberta!', true); document.getElementById('form-abrir').classList.add('hidden'); verComanda(c.numero);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
+let comandaAtual = null; // última comanda aberta no detalhe (p/ fechamento/impressão)
+let clientesCache = [];
 async function verComanda(num, rolar = true) {
   try {
     const c = await api('/api/comandas/' + num);
+    // Atualiza o último estado conhecido (abrir/lançar offline depois).
+    comandasCache = comandasCache.some(x => x.numero === c.numero)
+      ? comandasCache.map(x => (x.numero === c.numero ? c : x)) : [...comandasCache, c];
+    salvarEstadoLocal({ comandas: comandasCache });
+    renderDetalhe(c, rolar);
+  } catch (e) {
+    const conhecida = comandasCache.find(x => x.numero === Number(num))
+      || (lerEstadoLocal()?.comandas || []).find(x => x.numero === Number(num));
+    if (e.rede && conhecida) {
+      renderDetalhe(conhecida, rolar);
+      showMsg(`Sem conexão: comanda #${num} no último estado conhecido. Lançar aqui guarda na fila deste aparelho.`);
+    } else showMsg(erroAmigavel(e));
+  }
+}
+function renderDetalhe(c, rolar = true) {
+    const num = c.numero;
+    comandaAtual = c;
+    if (!produtosCache.length) { const est = lerEstadoLocal(); if (est && est.produtos) produtosCache = est.produtos; }
     // Botões por perfil (a guarda real é no servidor; aqui é só esconder):
     // fechar/cancelar/transferir: só CAIXA e ADMIN. Lançar: só GARCOM e ADMIN.
     // PORTARIA não lança, não cancela, não fecha e não transfere.
@@ -282,32 +786,262 @@ async function verComanda(num, rolar = true) {
           podeCancelar = podeFechar, podeTransferir = podeFechar,
           podeLancar = eu.perfil === 'GARCOM' || eu.perfil === 'ADMINISTRADOR';
     const itensAtivos = c.itens.filter(i => i.status === 'ATIVO');
+    const taxaPadrao = c.configEfetiva?.taxaServicoPadraoPercentual ?? 10;
     document.getElementById('detalhe').classList.remove('hidden');
     document.getElementById('detalhe').innerHTML = `
     <div class="card"><h2>Comanda #${c.numero} — ${c.status}</h2>
-      <p>${c.tipo} • ${c.cliente} • Resp: ${c.responsavel}</p>
-      <p style="margin:6px 0 4px"><span class="big">${R$(c.subtotal)}</span> <span class="muted">subtotal • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}</span></p>
-      ${c.itens.map(i => `<div class="item"><span class="${i.status !== 'ATIVO' ? 'cancelado' : ''}">${i.qtd}x ${i.produtoNome} <small>${R$(i.precoUnit)} • ${i.status}${i.obs ? ' • ' + i.obs : ''}</small></span>
-        <span style="display:flex;gap:6px;align-items:center"><b>${R$(i.qtd * i.precoUnit)}</b>
-        ${i.status === 'ATIVO' && podeCancelar ? `<button class="danger" style="min-height:38px;padding:6px 11px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
-        ${i.status === 'ATIVO' && podeTransferir ? `<button class="sec" style="min-height:38px;padding:6px 11px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
+      <p>${esc(c.tipo)} • ${esc(c.cliente)} • Resp: ${esc(c.responsavel)}</p>
+      <p style="margin:6px 0 4px"><span class="big">${R$(c.subtotalRestanteCentavos)}</span> <span class="muted">a pagar (subtotal) • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}${c.valorPagoParcialCentavos ? ` • já pago parcial ${R$(c.valorPagoParcialCentavos)}` : ''}</span></p>
+      ${c.itens.map(i => `<div class="item"><span class="${i.status !== 'ATIVO' ? 'cancelado' : ''}">
+        ${i.status === 'ATIVO' && !i.pago && podeFechar && c.status === 'ABERTA' ? `<input type="checkbox" class="sel-item" value="${i.id}" style="width:auto;margin-right:6px">` : ''}
+        ${i.qtd}x ${esc(i.produtoNome)} <small>${R$(i.precoUnitCentavos)} • ${i.status}${i.pago ? ' • PAGO' : ''}${i.obs ? ' • ' + esc(i.obs) : ''}</small></span>
+        <span style="display:flex;gap:6px;align-items:center"><b>${R$(i.subtotalCentavos)}</b>
+        ${i.status === 'ATIVO' && !i.pago && podeCancelar ? `<button class="danger" style="min-height:38px;padding:6px 11px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
+        ${i.status === 'ATIVO' && !i.pago && podeTransferir ? `<button class="sec" style="min-height:38px;padding:6px 11px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
         </span>
       </div>`).join('') || '<p class="muted">(sem itens)</p>'}
-      <p style="margin-top:10px">Subtotal: <b>${R$(c.subtotal)}</b> • Taxa 10%: ${R$(c.subtotal * 0.10)}</p>
+      <p style="margin-top:10px">Subtotal: <b>${R$(c.subtotalCentavos)}</b> • Taxa ${taxaPadrao}%: ${R$(Math.round(c.subtotalRestanteCentavos * taxaPadrao / 100))}</p>
+      ${c.pagamentos?.length ? `<p class="muted">Pagamentos: ${c.pagamentos.map(pg => `${pg.forma} ${R$(pg.valorCentavos)}${pg.tipo === 'PARCIAL_SELECAO' ? ' (parcial)' : ''}`).join(' + ')}</p>` : ''}
+      <div class="row" style="margin-top:10px">
+        <button class="sec" onclick="imprimirRecibo(${c.numero})">🖨 Recibo 80mm</button>
+        <button class="sec" onclick="imprimirTicket(${c.numero})">🖨 Ticket cozinha/bar</button>
+      </div>
       ${c.status === 'ABERTA' ? `
       ${podeLancar ? `<div id="lancador"></div>` : ''}
       ${podeFechar ? `<button class="wide sec" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>` : ''}
+      ${podeFechar ? `<div class="row" style="margin-top:8px">
+        <button class="sec" onclick="calcularSelecao(${c.numero})">Dividir por itens marcados</button>
+        <button class="sec" onclick="pagarSelecaoForm(${c.numero})">Pagar itens marcados</button>
+      </div><div id="res-selecao"></div>` : ''}
       ${podeFechar ? `<button class="wide sec" onclick="juntarForm(${c.numero})">Juntar com outra comanda</button>` : ''}
       <div id="form-fechar" class="hidden" style="margin-top:10px">
-        <label>Taxa de serviço 10%?</label><select id="fc-taxa"><option value="s">Sim</option><option value="n">Não</option></select>
-        <label>Desconto R$</label><input id="fc-desc" type="number" value="0" min="0" step="0.01">
-        <label>Pagamento</label><select id="fc-forma"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
-        <label>Valor recebido (só dinheiro)</label><input id="fc-recebido" type="number" min="0" step="0.01">
+        <label>Taxa de serviço % (padrão da casa: ${taxaPadrao}%)</label>
+        <input id="fc-taxa-pct" type="number" min="0" max="100" step="0.5" value="${taxaPadrao}" oninput="atualizarTotalFechar()">
+        <label>Desconto R$</label><input id="fc-desc" type="text" inputmode="decimal" value="0" oninput="atualizarTotalFechar()">
+        <p style="margin:8px 0">Total a fechar: <b class="big" id="fc-total"></b></p>
+        <label>Dividir igualmente por quantas pessoas?</label>
+        <div class="row"><input id="fc-pessoas" type="number" min="1" max="100" placeholder="Ex.: 3">
+        <button class="sec" onclick="calcularDivisao(${c.numero})">Calcular divisão</button></div>
+        <div id="res-divisao"></div>
+        <label style="margin-top:10px">Pagamento</label>
+        <select id="fc-modo" onchange="modoPagamento()">
+          <option value="simples">Uma forma só</option>
+          <option value="misto">Pagamento misto (várias formas)</option>
+        </select>
+        <div id="fc-simples">
+          <label>Forma</label><select id="fc-forma" onchange="modoPagamento()"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
+          <label>Valor recebido R$ (só dinheiro)</label><input id="fc-recebido" type="text" inputmode="decimal" placeholder="Ex.: 100,00">
+        </div>
+        <div id="fc-misto" class="hidden">
+          <div id="fc-parcelas"></div>
+          <button class="wide sec" onclick="addParcela()">+ Adicionar forma</button>
+          <p class="muted" id="fc-soma-parcelas"></p>
+        </div>
+        <div id="fc-cliente-wrap" class="hidden">
+          <label>Cliente do fiado (obrigatório)</label>
+          <select id="fc-cliente"><option value="">Selecione o cliente...</option></select>
+        </div>
         <button class="wide" onclick="fechar(${c.numero})">Confirmar fechamento</button>
-      </div>` : `<p>Fechada: ${R$(c.totalFinal)} • ${c.formaPagamento}</p>`}
+      </div>` : `<p>Fechada: ${R$(c.totalFinalCentavos)} • ${esc(c.formaPagamento)} • taxa ${R$(c.taxaServicoCentavos)} • desconto ${R$(c.descontoCentavos)}</p>
+      ${c.demonstracao ? '<p class="muted">[DEMONSTRAÇÃO] comanda de exemplo.</p>' : ''}
+      ${c.nfce_status === 'emitida' ? `<p>🧾 NFC-e emitida${c.nfce_chave ? ' • chave ' + esc(c.nfce_chave) : ''}${c.nfce_url ? ` • <a href="${esc(c.nfce_url)}" target="_blank" style="color:var(--gold-soft)">ver nota</a>` : ''}</p>`
+        : c.nfce_status ? `<p>🧾 NFC-e: ${esc(c.nfce_status)}${c.nfce_erro ? ' — ' + esc(c.nfce_erro) : ''}</p>
+          ${podeFechar ? `<button class="wide sec" onclick="tentarNfce(${c.numero})">🧾 Tentar emitir NFC-e de novo</button>` : ''}`
+        : (podeFechar && !String(c.formaPagamento || '').startsWith('JUNTADA')
+          ? `<button class="wide sec" onclick="tentarNfce(${c.numero})">🧾 Emitir NFC-e (se configurada)</button>` : '')}`}
     </div>`;
     if (podeLancar && c.status === 'ABERTA') renderLancar(num);
     if (rolar) document.getElementById('detalhe').scrollIntoView();
+}
+// ---- Fechamento: total, divisão, misto, fiado ----
+function totalFecharCentavos() {
+  if (!comandaAtual) return 0;
+  const pct = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+  const desc = parseReais(document.getElementById('fc-desc')?.value || '0');
+  const sub = comandaAtual.subtotalRestanteCentavos;
+  return Math.max(0, sub + Math.round(sub * (Number.isFinite(pct) ? pct : 0) / 100) - (Number.isNaN(desc) ? 0 : desc));
+}
+function atualizarTotalFechar() {
+  const el = document.getElementById('fc-total');
+  if (el) el.textContent = R$(totalFecharCentavos());
+  atualizarSomaParcelas();
+}
+async function fecharForm(num) {
+  document.getElementById('form-fechar').classList.toggle('hidden');
+  atualizarTotalFechar();
+  // Clientes p/ o fiado (CAIXA/ADMIN).
+  try {
+    clientesCache = await api('/api/clientes');
+    const sel = document.getElementById('fc-cliente');
+    if (sel) sel.innerHTML = '<option value="">Selecione o cliente...</option>' +
+      clientesCache.filter(cl => cl.ativo).map(cl =>
+        `<option value="${cl.id}">${esc(cl.nome)} — limite ${R$(cl.limiteFiadoCentavos)}, em aberto ${R$(cl.saldoFiadoCentavos)}</option>`).join('');
+  } catch { /* sem clientes: o servidor recusa fiado sem cliente */ }
+}
+function modoPagamento() {
+  const misto = document.getElementById('fc-modo')?.value === 'misto';
+  document.getElementById('fc-simples')?.classList.toggle('hidden', misto);
+  document.getElementById('fc-misto')?.classList.toggle('hidden', !misto);
+  if (misto && !document.querySelector('.fc-parcela')) { addParcela(); addParcela(); }
+  const formaSimples = document.getElementById('fc-forma')?.value;
+  const temFiado = misto
+    ? [...document.querySelectorAll('.fc-parcela-forma')].some(s => s.value === 'FIADO')
+    : formaSimples === 'FIADO';
+  document.getElementById('fc-cliente-wrap')?.classList.toggle('hidden', !temFiado);
+  atualizarSomaParcelas();
+}
+function addParcela() {
+  const wrap = document.getElementById('fc-parcelas');
+  if (!wrap) return;
+  const div = document.createElement('div');
+  div.className = 'fc-parcela row';
+  div.innerHTML = `<select class="fc-parcela-forma" onchange="modoPagamento()">
+      <option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
+    <input class="fc-parcela-valor" type="text" inputmode="decimal" placeholder="Valor R$" oninput="atualizarSomaParcelas()">
+    <input class="fc-parcela-recebido" type="text" inputmode="decimal" placeholder="Recebido (dinheiro)">`;
+  wrap.appendChild(div);
+}
+function parcelasDaTela() {
+  return [...document.querySelectorAll('.fc-parcela')].map(div => {
+    const forma = div.querySelector('.fc-parcela-forma').value;
+    const valorCentavos = parseReais(div.querySelector('.fc-parcela-valor').value);
+    const recebidoTxt = div.querySelector('.fc-parcela-recebido').value.trim();
+    return { forma, valorCentavos, ...(forma === 'DINHEIRO' && recebidoTxt ? { recebidoCentavos: parseReais(recebidoTxt) } : {}) };
+  }).filter(pg => pg.valorCentavos > 0);
+}
+function atualizarSomaParcelas() {
+  const el = document.getElementById('fc-soma-parcelas');
+  if (!el || document.getElementById('fc-modo')?.value !== 'misto') return;
+  const soma = parcelasDaTela().reduce((s, pg) => s + pg.valorCentavos, 0);
+  el.textContent = `Parcelas: ${R$(soma)} de ${R$(totalFecharCentavos())}${soma === totalFecharCentavos() ? ' ✓' : ' (precisa fechar exato; dinheiro pode passar p/ troco)'}`;
+}
+async function calcularDivisao(num) {
+  const pessoas = Number(document.getElementById('fc-pessoas')?.value);
+  if (!pessoas) { showMsg('Informe o número de pessoas.'); return; }
+  try {
+    const d = await api(`/api/comandas/${num}/divisao`, { method: 'POST', body: JSON.stringify({
+      pessoas, taxaServicoPercentual: Number(document.getElementById('fc-taxa-pct').value),
+      descontoCentavos: parseReais(document.getElementById('fc-desc').value),
+    }) });
+    document.getElementById('res-divisao').innerHTML =
+      `<p style="margin-top:8px">Total ${R$(d.totalCentavos)} ÷ ${d.pessoas}: <b>${d.valoresPorPessoaCentavos.map(v => R$(v)).join(' • ')}</b>${d.restoCentavos ? ` <span class="muted">(resto de ${d.restoCentavos} centavo(s) nas primeiras pessoas)</span>` : ''}</p>`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+function itensMarcados() {
+  return [...document.querySelectorAll('.sel-item:checked')].map(el => Number(el.value));
+}
+async function calcularSelecao(num) {
+  const itemIds = itensMarcados();
+  if (!itemIds.length) { showMsg('Marque os itens da seleção primeiro.'); return; }
+  try {
+    const d = await api(`/api/comandas/${num}/divisao-itens`, { method: 'POST', body: JSON.stringify({ itemIds }) });
+    document.getElementById('res-selecao').innerHTML =
+      `<p style="margin-top:8px">Seleção: subtotal ${R$(d.subtotalCentavos)} + taxa ${R$(d.taxaServicoCentavos)} = <b>${R$(d.totalCentavos)}</b></p>`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function pagarSelecaoForm(num) {
+  const itemIds = itensMarcados();
+  if (!itemIds.length) { showMsg('Marque os itens que serão pagos agora.'); return; }
+  try {
+    const d = await api(`/api/comandas/${num}/divisao-itens`, { method: 'POST', body: JSON.stringify({ itemIds }) });
+    clientesCache = await api('/api/clientes').catch(() => []);
+    abrirModal(`<h3>Pagar itens marcados</h3>
+      <p class="muted" style="margin-bottom:10px">${d.itens.map(i => `${i.qtd}x ${esc(i.produtoNome)}`).join(', ')}<br>
+      Subtotal ${R$(d.subtotalCentavos)} + taxa ${R$(d.taxaServicoCentavos)} = <b>${R$(d.totalCentavos)}</b>. A comanda continua aberta com o restante.</p>
+      <label>Forma</label><select id="md-parcial-forma" onchange="document.getElementById('md-parcial-cliente-wrap').classList.toggle('hidden', this.value!=='FIADO')">
+        <option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
+      <label>Valor recebido R$ (só dinheiro)</label><input id="md-parcial-recebido" type="text" inputmode="decimal">
+      <div id="md-parcial-cliente-wrap" class="hidden"><label>Cliente do fiado</label>
+        <select id="md-parcial-cliente"><option value="">Selecione...</option>
+        ${clientesCache.filter(cl => cl.ativo).map(cl => `<option value="${cl.id}">${esc(cl.nome)} — em aberto ${R$(cl.saldoFiadoCentavos)} / limite ${R$(cl.limiteFiadoCentavos)}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+      <button onclick="confirmarPagarSelecao(${num}, ${d.totalCentavos})">Registrar pagamento</button></div>`);
+    window._parcialItemIds = itemIds;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function confirmarPagarSelecao(num, totalCentavos) {
+  const forma = document.getElementById('md-parcial-forma').value;
+  const recebido = parseReais(document.getElementById('md-parcial-recebido').value);
+  try {
+    const j = await api(`/api/comandas/${num}/pagamento-parcial`, { method: 'POST', body: JSON.stringify({
+      itemIds: window._parcialItemIds, formaPagamento: forma,
+      ...(forma === 'DINHEIRO' ? { recebidoCentavos: recebido || totalCentavos } : {}),
+      ...(forma === 'FIADO' ? { clienteId: Number(document.getElementById('md-parcial-cliente').value) || undefined } : {}),
+    }) });
+    fecharModal();
+    showMsg(`Pagamento parcial registrado: ${R$(j.totalCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}`, true);
+    await carregar(); verComanda(num, false);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function fechar(num) {
+  const misto = document.getElementById('fc-modo').value === 'misto';
+  const corpo = {
+    taxaServicoPercentual: Number(document.getElementById('fc-taxa-pct').value),
+    descontoCentavos: parseReais(document.getElementById('fc-desc').value),
+  };
+  if (Number.isNaN(corpo.descontoCentavos)) { showMsg('Desconto inválido.'); return; }
+  if (misto) {
+    corpo.parcelas = parcelasDaTela();
+    if (!corpo.parcelas.length) { showMsg('Informe os valores das parcelas.'); return; }
+  } else {
+    corpo.formaPagamento = document.getElementById('fc-forma').value;
+    if (corpo.formaPagamento === 'DINHEIRO') {
+      corpo.recebidoCentavos = parseReais(document.getElementById('fc-recebido').value);
+      if (!corpo.recebidoCentavos) { showMsg('Informe o valor recebido em dinheiro.'); return; }
+    }
+  }
+  const clienteId = Number(document.getElementById('fc-cliente')?.value);
+  if (clienteId) corpo.clienteId = clienteId;
+  try {
+    const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify(corpo) });
+    showMsg(`Comanda fechada! Total ${R$(j.totalGeralCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}`, true);
+    document.getElementById('detalhe').classList.add('hidden');
+    carregar();
+    if (j.imprimirAutomatico) imprimirRecibo(num);
+    else abrirModal(`<h3>Comanda #${num} fechada</h3>
+      <p style="margin-bottom:12px">Total ${R$(j.totalGeralCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}
+      ${j.nfce ? (j.nfce.status === 'emitida' ? '<br>🧾 NFC-e emitida.' : '<br>🧾 NFC-e não emitida: ' + esc(j.nfce.erro || '') + ' (dá para tentar de novo na comanda)') : ''}</p>
+      <div class="row"><button class="sec" onclick="fecharModal()">Fechar</button>
+      <button onclick="fecharModal();imprimirRecibo(${num})">🖨 Imprimir recibo</button></div>`);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function tentarNfce(num) {
+  try {
+    const j = await api(`/api/comandas/${num}/nfce/emitir`, { method: 'POST' });
+    if (j.nfce?.status === 'emitida') showMsg('NFC-e emitida!', true);
+    else showMsg('NFC-e não emitida: ' + (j.nfce?.erro || 'erro desconhecido') + ' A comanda continua fechada.');
+    verComanda(num, false);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// ---- Impressão térmica 80mm pelo navegador ----
+function imprimirHtml(html) {
+  document.getElementById('print-area').innerHTML = html;
+  window.print();
+}
+async function imprimirRecibo(num) {
+  try {
+    const r = await api(`/api/comandas/${num}/recibo`);
+    imprimirHtml(`<h2>${esc(r.nomeBar)}</h2>
+      <p class="centro">Comanda #${r.numero} — ${esc(r.tipo)} ${esc(r.cliente)}</p>
+      <p class="centro">${esc(r.fechamento || r.emitidoEm)} • Atendente: ${esc(r.responsavel)}</p><hr>
+      ${r.itens.map(i => `<div class="linha"><span>${i.qtd}x ${esc(i.produtoNome)}${i.obs ? '<br><small>' + esc(i.obs) + '</small>' : ''}</span><span>${R$(i.subtotalCentavos)}</span></div>`).join('')}
+      <hr>
+      <div class="linha"><span>Subtotal</span><span>${R$(r.subtotalCentavos)}</span></div>
+      <div class="linha"><span>Taxa de serviço${r.taxaServicoPercentual != null ? ' ' + r.taxaServicoPercentual + '%' : ''}</span><span>${R$(r.taxaServicoCentavos)}</span></div>
+      <div class="linha"><span>Desconto</span><span>-${R$(r.descontoCentavos)}</span></div>
+      <div class="linha"><b>TOTAL</b><b>${R$(r.totalFinalCentavos ?? (r.subtotalCentavos + r.taxaServicoCentavos - r.descontoCentavos))}</b></div>
+      ${r.parcelas.map(pg => `<div class="linha"><span>${pg.forma}${pg.tipo === 'PARCIAL_SELECAO' ? ' (parcial)' : ''}</span><span>${R$(pg.valorCentavos)}</span></div>${pg.trocoCentavos ? `<div class="linha"><span>Troco</span><span>${R$(pg.trocoCentavos)}</span></div>` : ''}`).join('')}
+      ${r.clienteFiado ? `<p>Fiado: ${esc(r.clienteFiado)}</p>` : ''}
+      <hr><p class="centro">${esc(r.textoRecibo)}</p>`);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function imprimirTicket(num) {
+  try {
+    const t = await api(`/api/comandas/${num}/ticket-pedido`);
+    imprimirHtml(`<h2>${esc(t.nomeBar)}</h2>
+      <p class="centro"><b>PEDIDO — Comanda #${t.numero}</b></p>
+      <p class="centro">${esc(t.tipo)} ${esc(t.cliente)} • ${esc(t.emitidoEm)}</p><hr>
+      ${t.itens.map(i => `<div><b>${i.qtd}x ${esc(i.produtoNome)}</b>${i.obs ? '<br><small>' + esc(i.obs) + '</small>' : ''}<br><small>${esc(i.lancadoPor)} • ${esc(i.hora || '')}</small></div>`).join('<hr>')}`);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 
@@ -358,7 +1092,7 @@ function cardProduto(p, num) {
   const baixo = controlaEstoque(p) && p.estoque > 0 && p.estoque <= p.estoqueMinimo;
   const sel = lancSel === p.id ? ' sel' : '';
   return `<button type="button" class="prod${sel}${semEstoque ? ' off' : ''}" ${semEstoque ? 'disabled' : ''} onclick="escolherProduto(${p.id}, ${num})">
-    <b>${p.nome}</b><span class="preco">${R$(p.preco)}</span>
+    <b>${p.nome}</b><span class="preco">${R$(p.precoCentavos)}</span>
     <span class="est${baixo ? ' baixo' : ''}">${semEstoque ? 'Esgotado' : controlaEstoque(p) ? (baixo ? `⚠ só ${p.estoque} restantes` : `est. ${p.estoque}`) : 'serviço'}</span>
   </button>`;
 }
@@ -373,7 +1107,7 @@ function renderLancar(num) {
     <div id="lanc-corpo"></div>
     ${sel ? `<div id="barra-lancar" class="barra-lancar">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div><b>${sel.nome}</b> <span class="muted">${R$(sel.preco)} un.</span></div>
+        <div><b>${sel.nome}</b> <span class="muted">${R$(sel.precoCentavos)} un.</span></div>
         <button type="button" class="sec" style="min-height:40px;padding:6px 12px" onclick="lancSel=null;lancOpcao='';renderLancar(${num})">✕</button>
       </div>
       ${opcs.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${opcs.map(o => `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" onclick="escolherOpcao('${o.replace(/'/g, "\\'")}', ${num})">${o}</button>`).join('')}</div>` : ''}
@@ -386,7 +1120,7 @@ function renderLancar(num) {
         <input id="lc-obs" placeholder="Obs (opcional)" style="margin:0">
       </div>
       <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})" ${opcs.length && !lancOpcao ? 'disabled' : ''}>
-        ${opcs.length && !lancOpcao ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.preco * lancQtd)}`}
+        ${opcs.length && !lancOpcao ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.precoCentavos * lancQtd)}`}
       </button>
     </div>` : ''}`;
   renderCorpo(num);
@@ -431,7 +1165,7 @@ function mudarQtd(d, num) {
   const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
   if (b && sel) {
     const opcs = opcoesDoProduto(sel.id);
-    b.innerHTML = (opcs.length && !lancOpcao) ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.preco * lancQtd)}`;
+    b.innerHTML = (opcs.length && !lancOpcao) ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.precoCentavos * lancQtd)}`;
   }
 }
 function escolherProduto(id, num) {
@@ -459,16 +1193,48 @@ async function lancarAgora(num, produtoId, opcao) {
   const p = produtosCache.find(x => x.id === produtoId);
   if (!p) return;
   lancando = true;
-  try {
-    const obs = (document.getElementById('lc-obs')?.value || '').trim();
-    await api(`/api/comandas/${num}/itens`, { method: 'POST', body: JSON.stringify({ produtoId, qtd: lancQtd, obs, opcao: opcao || undefined }) });
+  const obs = (document.getElementById('lc-obs')?.value || '').trim();
+  const qtd = lancQtd;
+  // FASE 3: todo lançamento nasce com chave de idempotência (UUID do
+  // aparelho) — online ou offline é o MESMO caminho. Se a rede cair
+  // no meio (o servidor pode ter gravado e a resposta se perdeu), o
+  // lançamento entra na fila com a mesma chave e o reenvio é
+  // deduplicado no servidor: nunca duplica item nem estoque.
+  let pendente = null;
+  const concluirLocal = () => {
     recentes = [produtoId, ...recentes.filter(id => id !== produtoId)].slice(0, 12);
-    showMsg(`✓ ${lancQtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}`, true);
     lancQtd = 1; lancSel = null; lancOpcao = '';
+  };
+  try {
+    pendente = FilaOffline.criarLancamentoPendente({
+      comandaNumero: num, produtoId, produtoNome: p.nome, qtd,
+      opcao: opcao || '', obs, login: eu.login,
+    });
+    if (!navigator.onLine) { const e = new Error('offline'); e.rede = true; throw e; }
+    await api(`/api/comandas/${num}/itens`, {
+      method: 'POST', timeoutMs: 12000,
+      body: JSON.stringify({ produtoId, qtd, obs, opcao: opcao || undefined, chaveIdempotencia: pendente.chave }),
+    });
+    concluirLocal();
+    showMsg(`✓ ${qtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}`, true);
     await carregar(); // atualiza estoque e lista de comandas
     verComanda(num, false); // reabre o detalhe sem rolar a tela
-  } catch (e) { showMsg(erroAmigavel(e)); }
-  finally { lancando = false; }
+  } catch (e) {
+    if (e.rede && pendente) {
+      // Sem rede: guarda na fila persistente deste aparelho. A venda
+      // não se perde; a lista de pendências mostra o que aguarda.
+      await enfileirarLancamento(pendente);
+      concluirLocal();
+      servidorInalcancavel = true; atualizarBannerOffline();
+      showMsg(`📴 Sem conexão: ${qtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} guardado neste aparelho para a comanda #${num}. Será enviado ao reconectar.`);
+      renderLancar(num);
+    } else {
+      // Erro de negócio (sem estoque, comanda fechada, mistura
+      // inválida): mostra na hora, NÃO enfileira — quem lançou está
+      // aqui para corrigir.
+      showMsg(erroAmigavel(e));
+    }
+  } finally { lancando = false; }
 }
 function cancelarItem(id, num) {
   const motivos = ['Cliente desistiu', 'Pedido errado', 'Produto em falta', 'Erro de lançamento'];
@@ -520,21 +1286,14 @@ async function confirmarJuntar(num) {
   try { const j = await api(`/api/comandas/${num}/juntar`, { method: 'POST', body: JSON.stringify({ destinoNumero: dest }) }); fecharModal(); showMsg(`Juntada! ${j.movidos} ${j.movidos === 1 ? 'item' : 'itens'} foram para a #${dest}.`, true); document.getElementById('detalhe').classList.add('hidden'); carregar(); }
   catch (e) { showMsg(erroAmigavel(e)); }
 }
-function fecharForm() { document.getElementById('form-fechar').classList.toggle('hidden'); }
-async function fechar(num) {
-  try {
-    const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify({ usarTaxa: document.getElementById('fc-taxa').value === 's', desconto: Number(document.getElementById('fc-desc').value), formaPagamento: document.getElementById('fc-forma').value, recebido: Number(document.getElementById('fc-recebido').value) || undefined }) });
-    showMsg(`Comanda fechada! Total ${R$(j.total)}${j.troco ? ' • Troco ' + R$(j.troco) : ''}`, true); document.getElementById('detalhe').classList.add('hidden'); carregar();
-  } catch (e) { showMsg(erroAmigavel(e)); }
-}
 async function carregarVendas() {
   try {
     const v = await api('/api/minhas-vendas');
     document.getElementById('minhas-vendas').innerHTML = `<div class="card"><h2>MINHAS VENDAS — ${v.mes}</h2>
-      <p class="big">${R$(v.totalVendido)}</p><p class="muted">Comandas atendidas: ${v.comandasAtendidas} • Comissão ${v.taxaComissao}%: <b>${R$(v.comissao)}</b></p>
-      <p class="muted" style="margin-top:8px">Base: ${v.base}</p>
-      <h2 style="margin-top:14px">Por dia</h2>${Object.entries(v.vendasPorDia).map(([d, t]) => `<div class="item"><span>${d}</span><span>${R$(t)}</span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
-      <h2 style="margin-top:14px">Histórico</h2>${v.historico.map(c => `<div class="item"><span>#${c.numero} ${c.cliente}</span><span>seus itens ${R$(c.subtotalGarcom ?? c.totalFinal)} <small>(total ${R$(c.totalFinal)})</small></span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
+      <p class="big">${R$(v.totalVendidoCentavos)}</p><p class="muted">Comandas atendidas: ${v.comandasAtendidas} • Comissão ${v.taxaComissao}%: <b>${R$(v.comissaoCentavos)}</b></p>
+      <p class="muted" style="margin-top:8px">Base: ${esc(v.base)}</p>
+      <h2 style="margin-top:14px">Por dia</h2>${Object.entries(v.vendasPorDiaCentavos).map(([d, t]) => `<div class="item"><span>${d}</span><span>${R$(t)}</span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
+      <h2 style="margin-top:14px">Histórico</h2>${v.historico.map(c => `<div class="item"><span>#${c.numero} ${esc(c.cliente)}</span><span>seus itens ${R$(c.subtotalGarcomCentavos)} <small>(total ${R$(c.totalFinalCentavos)})</small></span></div>`).join('') || '<p class="muted">Sem vendas no mês.</p>'}
     </div>`;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
@@ -543,12 +1302,25 @@ async function carregarRelatorios() {
   el.innerHTML = `<div class="card"><h2>Relatórios</h2>
     <div class="row"><div><label>De</label><input id="rel-de" type="date"></div><div><label>Até</label><input id="rel-ate" type="date"></div></div>
     <label>Funcionário (login, vazio = todos)</label><input id="rel-func" placeholder="ex.: garcom">
-    <button class="wide" onclick="buscarRelatorios()">Buscar</button><div id="rel-res"></div></div>
+    <button class="wide" onclick="buscarRelatorios()">Buscar</button><div id="rel-res"></div>
+    <h2 style="margin-top:14px">Exportar CSV (Excel)</h2>
+    <div class="row"><button class="sec" onclick="baixarCsv('/api/export/comandas.csv','nox-aurea-comandas-fechadas.csv')">Comandas fechadas</button>
+    <button class="sec" onclick="baixarCsv('/api/export/funcionarios.csv','nox-aurea-funcionarios.csv')">Por funcionário</button></div>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="baixarCsv('/api/export/produtos.csv','nox-aurea-produtos-vendidos.csv')">Produtos vendidos</button>
+    <button class="sec" onclick="baixarCsv('/api/export/fiado.csv','nox-aurea-fiado-em-aberto.csv')">Fiado em aberto</button></div>
+    <p class="muted">Usa o período De/Até acima.</p></div>
   ${eu.perfil === 'ADMINISTRADOR' ? `<div class="card"><h2>Backup e restauração</h2>
     <p class="muted">O plano gratuito apaga os dados quando o serviço reinicia. Baixe o backup sempre que fechar o caixa.</p>
     <button class="wide" onclick="baixarBackup()">Baixar backup (tudo)</button>
     <label style="margin-top:10px">Restaurar de um arquivo de backup</label><input id="bk-arquivo" type="file" accept=".json,application/json">
-    <button class="wide sec" onclick="restaurarBackup()">Restaurar backup</button></div>` : ''}`;
+    <button class="wide sec" onclick="restaurarBackup()">Restaurar backup</button>
+    <div id="backup-status" class="muted" style="margin-top:10px"></div></div>` : ''}`;
+  if (eu.perfil === 'ADMINISTRADOR') api('/api/backup/status').then(st => {
+    const el = document.getElementById('backup-status');
+    if (el) el.innerHTML = st.ultimo
+      ? `Último backup: ${esc(st.ultimo.data)} por ${esc(st.ultimo.quem)} (${st.ultimo.tamanhoBytes} bytes) • ${st.totalBackups} registrado(s)${st.alerta ? ' • <b>⚠ mais de 7 dias!</b>' : ''}`
+      : 'Nenhum backup gerado ainda. ⚠';
+  }).catch(() => {});
   buscarRelatorios();
 }
 let backupPendente = null;
@@ -559,7 +1331,7 @@ async function baixarBackup() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
     URL.revokeObjectURL(url);
-    showMsg('Backup baixado: ' + nome, true);
+    showMsg('Backup baixado e registrado: ' + nome, true); checarBannerBackup(); carregarRelatorios();
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function restaurarBackup() {
@@ -582,20 +1354,84 @@ async function buscarRelatorios() {
     const q = new URLSearchParams({ de: document.getElementById('rel-de')?.value || '', ate: document.getElementById('rel-ate')?.value || '', funcionario: document.getElementById('rel-func')?.value || '' });
     const r = await api('/api/relatorios?' + q);
     document.getElementById('rel-res').innerHTML = `
-      <p style="margin-top:10px">Abertas: <b>${r.abertas.qtd}</b> • parcial ${R$(r.abertas.totalParcial)}</p>
-      <p>Fechadas: <b>${r.fechadas.qtd}</b> • total ${R$(r.fechadas.total)}</p>
-      ${Object.entries(r.fechadas.porForma).map(([f, t]) => `<div class="item"><span>${f}</span><span>${R$(t)}</span></div>`).join('')}
-      <p>Cancelados: <b>${r.cancelados.qtd}</b> itens • ${R$(r.cancelados.valor)}</p>
-      <p>Caixa (sem fiado): <b>${R$(r.caixa)}</b></p>`;
+      <p style="margin-top:10px">Abertas: <b>${r.abertas.qtd}</b> • parcial ${R$(r.abertas.totalParcialCentavos)}</p>
+      <p>Fechadas: <b>${r.fechadas.qtd}</b> • total ${R$(r.fechadas.totalCentavos)}</p>
+      ${Object.entries(r.fechadas.porFormaCentavos).map(([f, t]) => `<div class="item"><span>${esc(f)}</span><span>${R$(t)}</span></div>`).join('')}
+      <p>Cancelados: <b>${r.cancelados.qtd}</b> itens • ${R$(r.cancelados.valorCentavos)}</p>
+      <p>Caixa (sem fiado): <b>${R$(r.caixaCentavos)}</b></p>`;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarProdutos() {
   try {
     const ps = await api('/api/produtos');
+    produtosCache = ps;
     document.getElementById('produtos').innerHTML = `<div class="card"><h2>Produtos e estoque (ADMIN)</h2>
-      ${ps.map(p => `<div class="item"><span>${p.nome} <small>${p.categoria} • est. ${p.estoque}${p.estoque <= p.estoqueMinimo ? ' ⚠ BAIXO' : ''}</small></span><span>${R$(p.preco)}</span></div>`).join('')}
+      ${ps.map(p => `<div class="item"><span>${esc(p.nome)} <small>${esc(p.categoria)} • est. ${p.estoque}${p.estoqueBaixo ? ' <span class="baixo-estoque">⚠ BAIXO (mín. ' + p.estoqueMinimo + ')</span>' : ''}
+        ${p.precoCustoCentavos != null ? `<br>custo ${R$(p.precoCustoCentavos)} • margem ${R$(p.margemCentavos)} (${p.margemPercentual}%)` : '<br>sem custo cadastrado'}</small></span>
+        <span style="text-align:right">${R$(p.precoCentavos)}<br>
+        <button class="sec" style="min-height:36px;padding:6px 10px" onclick="editarProdutoForm(${p.id})">Editar</button></span></div>`).join('')}
       <label style="margin-top:10px">Entrada de estoque — ID do produto</label><input id="est-id" type="number"><label>Quantidade</label><input id="est-qtd" type="number">
-      <button class="wide" onclick="entradaEstoque()">Dar entrada</button></div>`;
+      <button class="wide" onclick="entradaEstoque()">Dar entrada</button></div>
+    <div class="card"><h2>Inventário rápido (contagem em lote)</h2>
+      <p class="muted">Confira a prateleira, ajuste os números e salve tudo de uma vez. As diferenças ficam no histórico.</p>
+      ${ps.filter(p => p.ativo).map(p => `<div class="item"><span>${esc(p.nome)} <small>atual ${p.estoque}</small></span>
+        <input class="inv-contagem" data-id="${p.id}" type="number" min="0" value="${p.estoque}" style="width:90px;margin:0"></div>`).join('')}
+      <button class="wide" onclick="salvarInventario()">Salvar contagem</button></div>
+    <div class="card"><h2>Margem dos produtos vendidos</h2>
+      <div class="row"><div><label>De</label><input id="mg-de" type="date"></div>
+      <div><label>Até</label><input id="mg-ate" type="date"></div></div>
+      <button class="wide" onclick="buscarMargem()">Ver margem</button><div id="mg-res"></div></div>`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+function editarProdutoForm(id) {
+  const p = produtosCache.find(x => x.id === id);
+  if (!p) return;
+  abrirModal(`<h3>Editar produto</h3>
+    <label>Nome</label><input id="md-pr-nome" value="${esc(p.nome)}">
+    <label>Categoria</label><input id="md-pr-cat" value="${esc(p.categoria)}">
+    <label>Preço de venda R$</label><input id="md-pr-preco" type="text" inputmode="decimal" value="${reaisTxt(p.precoCentavos)}">
+    <label>Preço de custo R$ (vazio = sem custo)</label><input id="md-pr-custo" type="text" inputmode="decimal" value="${p.precoCustoCentavos != null ? reaisTxt(p.precoCustoCentavos) : ''}">
+    <label>Estoque</label><input id="md-pr-est" type="number" min="0" value="${p.estoque}">
+    <label>Estoque mínimo</label><input id="md-pr-min" type="number" min="0" value="${p.estoqueMinimo}">
+    <label>Ativo?</label><select id="md-pr-ativo"><option value="1" ${p.ativo ? 'selected' : ''}>Sim</option><option value="0" ${!p.ativo ? 'selected' : ''}>Não</option></select>
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="salvarProduto(${id})">Salvar</button></div>`);
+}
+async function salvarProduto(id) {
+  const custoTxt = document.getElementById('md-pr-custo').value.trim();
+  try {
+    await api('/api/produtos/' + id, { method: 'PUT', body: JSON.stringify({
+      nome: document.getElementById('md-pr-nome').value,
+      categoria: document.getElementById('md-pr-cat').value,
+      precoCentavos: parseReais(document.getElementById('md-pr-preco').value),
+      precoCustoCentavos: custoTxt ? parseReais(custoTxt) : null,
+      estoque: Number(document.getElementById('md-pr-est').value),
+      estoqueMinimo: Number(document.getElementById('md-pr-min').value),
+      ativo: document.getElementById('md-pr-ativo').value === '1',
+    }) });
+    fecharModal(); showMsg('Produto salvo!', true); carregarProdutos();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function salvarInventario() {
+  const contagens = [...document.querySelectorAll('.inv-contagem')]
+    .map(el => ({ produtoId: Number(el.dataset.id), quantidade: Number(el.value) }));
+  try {
+    const j = await api('/api/produtos/inventario', { method: 'POST', body: JSON.stringify({ contagens }) });
+    const difs = j.diferencas.filter(d => d.diferenca !== 0);
+    showMsg(difs.length ? `Inventário salvo! ${difs.length} diferença(s) registrada(s).` : 'Inventário salvo! Nenhuma diferença.', true);
+    carregarProdutos();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function buscarMargem() {
+  try {
+    const q = new URLSearchParams({ de: document.getElementById('mg-de')?.value || '', ate: document.getElementById('mg-ate')?.value || '' });
+    const m = await api('/api/relatorios/margem?' + q);
+    document.getElementById('mg-res').innerHTML = `
+      <p style="margin-top:10px">Receita <b>${R$(m.totais.receitaCentavos)}</b> • Custo estimado ${R$(m.totais.custoCentavos)} •
+      Margem <b>${R$(m.totais.margemCentavos)}</b>${m.totais.produtosSemCusto ? ` • ${m.totais.produtosSemCusto} produto(s) sem custo` : ''}</p>
+      ${m.produtos.map(pr => `<div class="item"><span>${esc(pr.nome)} <small>${pr.qtd}x</small></span>
+        <span>${R$(pr.receitaCentavos)}${pr.semCusto ? ' <small>(sem custo)</small>' : ` • margem ${R$(pr.margemCentavos)} (${pr.margemPercentual}%)`}</span></div>`).join('')
+        || '<p class="muted">Nada vendido no período.</p>'}`;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function entradaEstoque() {
@@ -609,9 +1445,9 @@ async function carregarUsuarios() {
       ${us.map(u => `<div class="item"><span>${u.nome} (${u.login}) — ${u.perfil} ${u.bloqueado ? '<span class="badge red">BLOQUEADO</span>' : ''} ${u.ativo ? '' : '<span class="badge red">INATIVO</span>'}</span>
       <span>${u.bloqueado ? `<button class="sec" style="min-height:36px;padding:6px 10px" onclick="desbloquear(${u.id})">Desbloquear</button>` : ''}</span></div>`).join('')}
       <h2 style="margin-top:14px">Criar usuário</h2>
-      <label>Nome</label><input id="us-nome"><label>Login</label><input id="us-login">
+      <label>Nome</label><input id="us-nome"><label>Login</label><input id="us-login" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Perfil</label><select id="us-perfil"><option>GARCOM</option><option>CAIXA</option><option>ADMINISTRADOR</option><option>PORTARIA</option></select>
-      <label>Senha (mín. 4)</label><input id="us-senha" type="password">
+      <label>Senha (mín. 4; administrador mín. 8)</label><input id="us-senha" type="password">
       <button class="wide" onclick="criarUsuario()">Criar</button></div>`;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
@@ -620,6 +1456,367 @@ async function criarUsuario() {
   catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function desbloquear(id) { try { await api(`/api/usuarios/${id}/desbloquear`, { method: 'POST' }); showMsg('Desbloqueado!', true); carregarUsuarios(); } catch (e) { showMsg(erroAmigavel(e)); } }
+// ================= DASHBOARD (CAIXA/ADMIN) =================
+function barrasHtml(mapaCentavos) {
+  const entradas = Object.entries(mapaCentavos || {}).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...entradas.map(([, v]) => v));
+  return entradas.map(([rotulo, v]) => `<div class="barra-linha">
+    <div class="rotulo"><span>${esc(rotulo)}</span><b>${R$(v)}</b></div>
+    <div class="barra"><div style="width:${Math.round(v / max * 100)}%"></div></div></div>`).join('')
+    || '<p class="muted">Sem dados no período.</p>';
+}
+async function carregarDashboard() {
+  try {
+    const d = await api('/api/dashboard');
+    document.getElementById('dashboard').innerHTML = `
+    <div class="card"><h2>Dashboard</h2>
+      <div class="kpis">
+        <div class="kpi"><small>Vendas hoje (${d.hoje.comandas} comandas)</small><b>${R$(d.hoje.totalCentavos)}</b></div>
+        <div class="kpi"><small>Vendas na semana</small><b>${R$(d.semana.totalCentavos)}</b></div>
+        <div class="kpi"><small>Vendas no mês (${d.mes.comandas} comandas)</small><b>${R$(d.mes.totalCentavos)}</b></div>
+        <div class="kpi"><small>Ticket médio do mês</small><b>${R$(d.mes.ticketMedioCentavos)}</b></div>
+        <div class="kpi"><small>Comandas abertas (${d.abertas.qtd})</small><b>${R$(d.abertas.valorParcialCentavos)}</b></div>
+        <div class="kpi"><small>Fiado em aberto (${d.fiado.clientesDevendo} cliente(s))</small><b>${R$(d.fiado.abertoCentavos)}</b></div>
+        <div class="kpi"><small>Estoque baixo</small><b>${d.estoqueBaixo.qtd} produto(s)</b></div>
+        <div class="kpi"><small>Caixa acumulado (sem fiado)</small><b>${R$(d.caixaCentavos)}</b></div>
+      </div>
+      <p class="muted" style="margin-top:8px">Fiado conta como venda pelo total fechado e aparece separado: vendido no fiado no mês ${R$(d.fiado.vendidoNoMesCentavos)}.</p>
+    </div>
+    <div class="card"><h2>Vendas por forma de pagamento (mês)</h2>${barrasHtml(d.porFormaCentavos)}</div>
+    <div class="card"><h2>Top 5 produtos do mês</h2>
+      ${barrasHtml(Object.fromEntries(d.topProdutos.map(pr => [`${pr.nome} (${pr.qtd}x)`, pr.receitaCentavos])))}
+    </div>
+    <div class="card"><h2>Vendas e comissão por garçom (mês)</h2>
+      ${d.porGarcom.map(g => `<div class="item"><span>${esc(g.nome)} (${esc(g.login)})</span>
+        <span>${R$(g.vendasCentavos)} • comissão ${g.taxaComissao}%: <b>${R$(g.comissaoCentavos)}</b></span></div>`).join('')
+        || '<p class="muted">Sem vendas de garçom no mês.</p>'}
+    </div>
+    ${d.estoqueBaixo.qtd ? `<div class="card"><h2>⚠ Estoque mínimo</h2>
+      ${d.estoqueBaixo.produtos.map(pr => `<div class="item"><span>${esc(pr.nome)} <small>${esc(pr.categoria)}</small></span>
+        <span class="baixo-estoque">${pr.estoque} (mín. ${pr.estoqueMinimo})</span></div>`).join('')}</div>` : ''}`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// ================= CLIENTES E FIADO (CAIXA/ADMIN) =================
+async function carregarClientes() {
+  try {
+    clientesCache = await api('/api/clientes');
+    const fiado = await api('/api/fiado');
+    document.getElementById('clientes').innerHTML = `
+    <div class="card"><h2>Fiado em aberto: ${R$(fiado.totalAbertoCentavos)}</h2>
+      ${fiado.clientes.map(cl => `<div class="item"><span>${esc(cl.nome)} <small>${esc(cl.telefone || '')}</small></span>
+        <span><b>${R$(cl.saldoFiadoCentavos)}</b> / limite ${R$(cl.limiteFiadoCentavos)}</span></div>`).join('')
+        || '<p class="muted">Ninguém devendo. 🎉</p>'}
+    </div>
+    <div class="card"><h2>Clientes</h2>
+      ${clientesCache.map(cl => `<div class="item"><span>${esc(cl.nome)} ${cl.ativo ? '' : '<span class="badge red">INATIVO</span>'}
+        <small>${esc(cl.telefone || '')} • limite ${R$(cl.limiteFiadoCentavos)} • em aberto ${R$(cl.saldoFiadoCentavos)}</small></span>
+        <span style="display:flex;gap:6px">
+          <button class="sec" style="min-height:38px;padding:6px 11px" onclick="extratoCliente(${cl.id})">Extrato</button>
+          ${cl.saldoFiadoCentavos > 0 ? `<button style="min-height:38px;padding:6px 11px" onclick="baixaForm(${cl.id})">Baixa</button>` : ''}
+          <button class="sec" style="min-height:38px;padding:6px 11px" onclick="editarClienteForm(${cl.id})">Editar</button>
+        </span></div>`).join('') || '<p class="muted">Nenhum cliente cadastrado.</p>'}
+      <h2 style="margin-top:14px">Novo cliente</h2>
+      <label>Nome</label><input id="cl-nome">
+      <label>Telefone</label><input id="cl-telefone" inputmode="tel">
+      <label>Limite de fiado R$</label><input id="cl-limite" type="text" inputmode="decimal" placeholder="Ex.: 200,00">
+      <button class="wide" onclick="criarCliente()">Cadastrar cliente</button>
+    </div>`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function criarCliente() {
+  try {
+    await api('/api/clientes', { method: 'POST', body: JSON.stringify({
+      nome: document.getElementById('cl-nome').value,
+      telefone: document.getElementById('cl-telefone').value,
+      limiteFiadoCentavos: parseReais(document.getElementById('cl-limite').value),
+    }) });
+    showMsg('Cliente cadastrado!', true); carregarClientes();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+function editarClienteForm(id) {
+  const cl = clientesCache.find(x => x.id === id);
+  if (!cl) return;
+  abrirModal(`<h3>Editar cliente</h3>
+    <label>Nome</label><input id="md-cl-nome" value="${esc(cl.nome)}">
+    <label>Telefone</label><input id="md-cl-tel" value="${esc(cl.telefone || '')}">
+    <label>Limite de fiado R$</label><input id="md-cl-limite" type="text" inputmode="decimal" value="${reaisTxt(cl.limiteFiadoCentavos)}">
+    <label>Ativo?</label><select id="md-cl-ativo"><option value="1" ${cl.ativo ? 'selected' : ''}>Sim</option><option value="0" ${!cl.ativo ? 'selected' : ''}>Não</option></select>
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="salvarCliente(${id})">Salvar</button></div>`);
+}
+async function salvarCliente(id) {
+  try {
+    await api('/api/clientes/' + id, { method: 'PUT', body: JSON.stringify({
+      nome: document.getElementById('md-cl-nome').value,
+      telefone: document.getElementById('md-cl-tel').value,
+      limiteFiadoCentavos: parseReais(document.getElementById('md-cl-limite').value),
+      ativo: document.getElementById('md-cl-ativo').value === '1',
+    }) });
+    fecharModal(); showMsg('Cliente atualizado!', true); carregarClientes();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function extratoCliente(id) {
+  try {
+    const e = await api(`/api/clientes/${id}/extrato`);
+    abrirModal(`<h3>Extrato — ${esc(e.cliente.nome)}</h3>
+      <p style="margin-bottom:10px">Saldo em aberto: <b>${R$(e.saldoFiadoCentavos)}</b> (limite ${R$(e.cliente.limiteFiadoCentavos)})</p>
+      ${e.movimentos.map(m => `<div class="item"><span>${m.tipo === 'DEBITO' ? 'Débito' : 'Baixa ' + esc(m.forma || '')}
+        ${m.comanda_numero ? 'comanda #' + m.comanda_numero : ''}<br><small>${esc(m.data || '')} • ${esc(m.registradoPor || '')}</small></span>
+        <span>${m.tipo === 'DEBITO' ? '+' : '−'}${R$(m.valorCentavos)}<br><small>saldo ${R$(m.saldoAposCentavos)}</small></span></div>`).join('')
+        || '<p class="muted">Sem movimentos.</p>'}
+      <button class="wide" onclick="fecharModal()">Fechar</button>`);
+  } catch (err) { showMsg(erroAmigavel(err)); }
+}
+function baixaForm(id) {
+  const cl = clientesCache.find(x => x.id === id);
+  if (!cl) return;
+  abrirModal(`<h3>Baixa de fiado — ${esc(cl.nome)}</h3>
+    <p class="muted" style="margin-bottom:10px">Em aberto: <b>${R$(cl.saldoFiadoCentavos)}</b>. Baixa parcial ou total.</p>
+    <label>Valor pago R$</label><input id="md-baixa-valor" type="text" inputmode="decimal" value="${reaisTxt(cl.saldoFiadoCentavos)}">
+    <label>Forma</label><select id="md-baixa-forma"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option></select>
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="confirmarBaixa(${id})">Registrar baixa</button></div>`);
+}
+async function confirmarBaixa(id) {
+  try {
+    const j = await api(`/api/clientes/${id}/baixas`, { method: 'POST', body: JSON.stringify({
+      valorCentavos: parseReais(document.getElementById('md-baixa-valor').value),
+      forma: document.getElementById('md-baixa-forma').value,
+    }) });
+    fecharModal(); showMsg(`Baixa registrada! Saldo: ${R$(j.saldoFiadoCentavos)}`, true); carregarClientes();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// ================= CONFIGURAÇÕES DA CASA (ADMIN) =================
+async function carregarConfig() {
+  try {
+    const cfg = await api('/api/configuracoes');
+    const nfce = await api('/api/configuracoes/nfce').catch(() => null);
+    const estab = cfg.estabelecimento || {};
+    const linkCardapio = location.origin + (estab.cardapioPath || '/cardapio');
+    document.getElementById('configuracoes').innerHTML = `<div class="card"><h2>Configurações da casa</h2>
+      <label>Nome do bar (recibo e cardápio)</label><input id="cfg-nome" value="${esc(cfg.nomeBar)}">
+      <label>Taxa de serviço padrão %</label><input id="cfg-taxa" type="number" min="0" max="100" step="0.5" value="${cfg.taxaServicoPadraoPercentual}">
+      <label>Comissão padrão % (usuário novo sem taxa)</label><input id="cfg-comissao" type="number" min="0" max="100" step="0.5" value="${cfg.comissaoPadraoPercentual}">
+      <label>Texto do recibo</label><input id="cfg-texto" value="${esc(cfg.textoRecibo)}">
+      <label>Imprimir automaticamente ao fechar?</label>
+      <select id="cfg-imprimir"><option value="0" ${!cfg.imprimirAutomaticoAoFechar ? 'selected' : ''}>Não</option>
+      <option value="1" ${cfg.imprimirAutomaticoAoFechar ? 'selected' : ''}>Sim</option></select>
+      <button class="wide" onclick="salvarConfig()">Salvar configurações</button>
+      <p class="muted" style="margin-top:10px">Estabelecimento: <b>${esc(estab.nome || '')}</b>
+        ${estab.plano ? ' • plano ' + esc(estab.plano) : ''}
+        ${estab.trialAte ? ' • teste até ' + esc(String(estab.trialAte).slice(0, 10)) : ''}</p>
+    </div>
+    <div class="card"><h2>Cardápio público (QR da mesa)</h2>
+      <p class="muted" style="margin-bottom:8px">Link do cardápio do seu bar (sem login, só nome e preço).
+      Imprima o QR e cole na mesa.</p>
+      <p style="word-break:break-all"><a href="${esc(linkCardapio)}" target="_blank" style="color:var(--gold-soft)">${esc(linkCardapio)}</a></p>
+      <div id="cfg-qr" style="text-align:center;margin:10px 0"></div>
+      <div class="row"><button class="sec" onclick="copiarLinkCardapio('${esc(linkCardapio)}')">Copiar link</button>
+      <button class="sec" onclick="imprimirQrCardapio()">🖨 Imprimir QR</button></div>
+    </div>
+    <div class="card"><h2>NFC-e (nota fiscal do consumidor)</h2>
+      <p class="muted" style="margin-bottom:8px">Estrutura pronta, <b>desativada sem credenciais</b>.
+      Para emitir de verdade o bar precisa de contador, certificado digital A1, credenciamento
+      na SEFAZ do estado, CSC e conta num provedor (Focus NFe, PlugNotas ou outro).
+      Se a emissão falhar, a comanda fecha do mesmo jeito e dá para tentar de novo.</p>
+      <label>Ativar NFC-e?</label>
+      <select id="nfce-ativo"><option value="0" ${!nfce?.ativo ? 'selected' : ''}>Não</option>
+      <option value="1" ${nfce?.ativo ? 'selected' : ''}>Sim</option></select>
+      <label>Provedor</label>
+      <select id="nfce-provedor">
+        <option value="" ${!nfce?.provedor ? 'selected' : ''}>— escolher —</option>
+        <option value="focusnfe" ${nfce?.provedor === 'focusnfe' ? 'selected' : ''}>Focus NFe</option>
+        <option value="plugnotas" ${nfce?.provedor === 'plugnotas' ? 'selected' : ''}>PlugNotas</option>
+        <option value="outro" ${nfce?.provedor === 'outro' ? 'selected' : ''}>Outro (URL base)</option>
+      </select>
+      <label>URL base do provedor</label><input id="nfce-url" placeholder="https://..." value="${esc(nfce?.urlBase || '')}">
+      <label>Token da API ${nfce?.tokenConfigurado ? '(guardado: ' + esc(nfce.tokenMascarado) + ' — deixe vazio p/ manter)' : ''}</label>
+      <input id="nfce-token" type="password" autocomplete="off" placeholder="${nfce?.tokenConfigurado ? '••••••••' : 'cole o token do provedor'}">
+      <label>CSC ${nfce?.cscConfigurado ? '(guardado: ' + esc(nfce.cscMascarado) + ' — deixe vazio p/ manter)' : ''}</label>
+      <input id="nfce-csc" type="password" autocomplete="off" placeholder="código de segurança do contribuinte">
+      <label>ID do CSC</label><input id="nfce-idcsc" value="${esc(nfce?.idCsc || '')}">
+      <label>Série</label><input id="nfce-serie" type="number" min="1" max="999" value="${nfce?.serie || 1}">
+      <label>Ambiente</label>
+      <select id="nfce-ambiente">
+        <option value="homologacao" ${nfce?.ambiente !== 'producao' ? 'selected' : ''}>Homologação (teste)</option>
+        <option value="producao" ${nfce?.ambiente === 'producao' ? 'selected' : ''}>Produção (nota de verdade)</option>
+      </select>
+      <label>Emitir automaticamente ao fechar a comanda?</label>
+      <select id="nfce-auto"><option value="0" ${!nfce?.emitirAutomaticoAoFechar ? 'selected' : ''}>Não (só pelo botão)</option>
+      <option value="1" ${nfce?.emitirAutomaticoAoFechar ? 'selected' : ''}>Sim</option></select>
+      <button class="wide" onclick="salvarNfce()">Salvar NFC-e</button>
+    </div>
+    <div class="card"><h2>Dados de demonstração</h2>
+      <p class="muted" style="margin-bottom:8px">Cliente e comandas de exemplo, sempre marcados
+      [DEMONSTRAÇÃO]. Apagar devolve o estoque e tira o valor do caixa.</p>
+      <div class="row"><button class="sec" onclick="criarDemonstracao()">Criar demonstração</button>
+      <button class="danger" onclick="apagarDemonstracaoForm()">Apagar dados de demonstração</button></div>
+    </div>
+    <div class="card"><h2>Seus dados (LGPD)</h2>
+      <p class="muted" style="margin-bottom:8px">Exportação completa dos dados do seu estabelecimento
+      (JSON). Guarde o arquivo em lugar seguro: ele contém hashes de senha e segredos de configuração.</p>
+      <button class="wide sec" onclick="baixarExportacao()">⬇ Exportar todos os dados</button>
+      <p class="muted" style="margin-top:10px"><a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> •
+      <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Política de Privacidade</a></p>
+    </div>
+    <div class="card"><h2>Código de recuperação do admin</h2>
+      <p class="muted" style="margin-bottom:8px">Perdeu o papel com o código, ou o admin foi criado antes de existir código de recuperação? Gere um novo aqui, com a sua senha atual. O código anterior para de funcionar na hora e o novo aparece <b>uma única vez</b> — anote e guarde.</p>
+      <button class="wide sec" onclick="gerarNovoCodigoForm()">🔑 Gerar novo código de recuperação</button>
+    </div>`;
+    // QR do cardápio (SVG gerado no servidor, sem CDN).
+    try {
+      const qr = await api('/api/estabelecimento/cardapio-qr');
+      const el = document.getElementById('cfg-qr');
+      if (el && qr.qrSvg) el.innerHTML = `<div style="background:#fff;display:inline-block;padding:10px;border-radius:12px">${qr.qrSvg}</div>`;
+    } catch { /* sem QR, o link continua valendo */ }
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function copiarLinkCardapio(link) {
+  try { await navigator.clipboard.writeText(link); showMsg('Link do cardápio copiado!', true); }
+  catch { showMsg('Link do cardápio: ' + link); }
+}
+function imprimirQrCardapio() {
+  const qr = document.getElementById('cfg-qr')?.innerHTML || '';
+  imprimirHtml(`<h2>Cardápio</h2><p>Aponte a câmera do celular</p>${qr}`);
+}
+async function salvarNfce() {
+  try {
+    await api('/api/configuracoes/nfce', { method: 'PUT', body: JSON.stringify({
+      ativo: document.getElementById('nfce-ativo').value === '1',
+      provedor: document.getElementById('nfce-provedor').value,
+      urlBase: document.getElementById('nfce-url').value.trim(),
+      token: document.getElementById('nfce-token').value,
+      csc: document.getElementById('nfce-csc').value,
+      idCsc: document.getElementById('nfce-idcsc').value.trim(),
+      serie: Number(document.getElementById('nfce-serie').value),
+      ambiente: document.getElementById('nfce-ambiente').value,
+      emitirAutomaticoAoFechar: document.getElementById('nfce-auto').value === '1',
+    }) });
+    showMsg('Configuração de NFC-e salva!', true); carregarConfig();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function criarDemonstracao() {
+  try {
+    const j = await api('/api/demonstracao', { method: 'POST' });
+    showMsg(j.jaExistia ? 'Já existem dados de demonstração.' : 'Dados de demonstração criados (marcados [DEMONSTRAÇÃO]).', true);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+function apagarDemonstracaoForm() {
+  abrirModal(`<h3>Apagar dados de demonstração?</h3>
+    <p style="margin-bottom:12px">Apaga só o cliente e as comandas marcados [DEMONSTRAÇÃO],
+    devolve o estoque e tira o valor do caixa. Dados de verdade não são tocados.</p>
+    <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button class="danger" onclick="confirmarApagarDemonstracao()">Apagar demonstração</button></div>`);
+}
+async function confirmarApagarDemonstracao() {
+  try {
+    const j = await api('/api/demonstracao', { method: 'DELETE' });
+    fecharModal();
+    showMsg(`Demonstração apagada: ${j.apagados.comandas} comanda(s), ${j.apagados.clientes} cliente(s).`, true);
+    carregar();
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function baixarExportacao() {
+  try {
+    const r = await fetch('/api/estabelecimento/exportacao', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || 'Erro ' + r.status); }
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a'); a.href = url; a.download = 'nox-aurea-exportacao.json'; a.click();
+    URL.revokeObjectURL(url);
+    showMsg('Exportação baixada. Guarde o arquivo em lugar seguro.', true);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+async function salvarConfig() {
+  try {
+    await api('/api/configuracoes', { method: 'PUT', body: JSON.stringify({
+      nomeBar: document.getElementById('cfg-nome').value,
+      taxaServicoPadraoPercentual: Number(document.getElementById('cfg-taxa').value),
+      comissaoPadraoPercentual: Number(document.getElementById('cfg-comissao').value),
+      textoRecibo: document.getElementById('cfg-texto').value,
+      imprimirAutomaticoAoFechar: document.getElementById('cfg-imprimir').value === '1',
+    }) });
+    showMsg('Configurações salvas!', true);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// FASE 3: gerar novo código de recuperação logado como admin
+// (exige a senha atual no servidor; o código antigo morre na hora).
+function gerarNovoCodigoForm() {
+  abrirModal(`<h3>Gerar novo código de recuperação</h3>
+    <p class="muted" style="margin-bottom:10px">Confirme com a sua senha atual. O código anterior deixa de funcionar imediatamente e o novo aparece uma única vez.</p>
+    <label>Senha atual do admin</label><input id="md-novo-codigo-senha" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
+    <button onclick="confirmarNovoCodigo()">Gerar novo código</button></div>`);
+}
+async function confirmarNovoCodigo() {
+  const senhaAtual = document.getElementById('md-novo-codigo-senha')?.value || '';
+  if (!senhaAtual) { showMsg('Digite a senha atual do admin.'); return; }
+  try {
+    const j = await api('/api/me/codigo-recuperacao', { method: 'POST', body: JSON.stringify({ senhaAtual }) });
+    abrirModal(`<h3>Novo código de recuperação</h3>
+      <p style="margin-bottom:10px">Este é o seu <b>novo código de recuperação</b>. O anterior não funciona mais. Se esquecer a senha do admin ou bloquear a conta, é ele que destrava tudo.</p>
+      <p style="text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:14px 8px;margin:12px 0">${j.codigoRecuperacao}</p>
+      <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde em lugar seguro — ele não aparece de novo.</p>
+      <button class="wide" onclick="fecharModal()">Anotei</button>`);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// ================= AUDITORIA (ADMIN) =================
+let auditoriaPagina = 1;
+async function carregarAuditoria() {
+  const el = document.getElementById('auditoria');
+  if (!document.getElementById('aud-res')) {
+    el.innerHTML = `<div class="card"><h2>Auditoria / histórico</h2>
+      <div class="row"><div><label>De</label><input id="aud-de" type="date"></div>
+      <div><label>Até</label><input id="aud-ate" type="date"></div></div>
+      <label>Usuário (login no texto do evento)</label><input id="aud-usuario" placeholder="ex.: caixa">
+      <label>Texto do evento contém</label><input id="aud-texto" placeholder="ex.: FECHADA, fiado, cancelado">
+      <button class="wide" onclick="auditoriaPagina=1;buscarAuditoria()">Filtrar</button>
+      <div id="aud-res"></div></div>`;
+  }
+  buscarAuditoria();
+}
+async function buscarAuditoria() {
+  try {
+    const q = new URLSearchParams({
+      de: document.getElementById('aud-de')?.value || '', ate: document.getElementById('aud-ate')?.value || '',
+      usuario: document.getElementById('aud-usuario')?.value || '', texto: document.getElementById('aud-texto')?.value || '',
+      pagina: auditoriaPagina, porPagina: 30,
+    });
+    const a = await api('/api/auditoria?' + q);
+    document.getElementById('aud-res').innerHTML = `
+      <p class="muted" style="margin-top:10px">${a.total} evento(s) • página ${a.pagina} de ${a.totalPaginas}</p>
+      ${a.itens.map(e => `<div class="item"><span><small>${esc(e.data)}</small><br>${esc(e.texto)}</span></div>`).join('')
+        || '<p class="muted">Nenhum evento com esses filtros.</p>'}
+      <div class="row" style="margin-top:10px">
+        <button class="sec" ${a.pagina <= 1 ? 'disabled' : ''} onclick="auditoriaPagina--;buscarAuditoria()">← Anterior</button>
+        <button class="sec" ${a.pagina >= a.totalPaginas ? 'disabled' : ''} onclick="auditoriaPagina++;buscarAuditoria()">Próxima →</button>
+      </div>`;
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
+// ================= BANNER DE BACKUP (ADMIN) =================
+async function checarBannerBackup() {
+  try {
+    const st = await api('/api/backup/status');
+    const el = document.getElementById('banner-backup');
+    if (!el) return;
+    el.innerHTML = st.alerta
+      ? `<div class="alerta">⚠ ${st.ultimo ? `Último backup há ${st.diasDesdeUltimo} dia(s).` : 'Nenhum backup gerado ainda.'}
+         Baixe um backup na aba Relatórios para não perder os dados se o serviço reiniciar.</div>`
+      : '';
+  } catch { /* banner é só aviso; não trava o app */ }
+}
+// CSV com login: baixa via fetch autenticado e salva o arquivo.
+async function baixarCsv(rota, nome) {
+  try {
+    const de = document.getElementById('rel-de')?.value || '';
+    const ate = document.getElementById('rel-ate')?.value || '';
+    const r = await fetch(`${rota}?de=${de}&ate=${ate}`, { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || 'Erro ' + r.status); }
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+    URL.revokeObjectURL(url);
+    showMsg('CSV baixado: ' + nome, true);
+  } catch (e) { showMsg(erroAmigavel(e)); }
+}
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
 boot();
 </script>
