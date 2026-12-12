@@ -558,33 +558,39 @@ async function comandaFechada(req, token, produto, clienteNome) {
     srvLegado.proc.kill();
 
     // ===== 9) Cópia do banco real: migra, setup assume o legado =====
+    // Só no ambiente do dono: o banco real (data/nox-aurea.db) não é
+    // versionado e não existe no CI. Sem ele, pula com registro explícito.
     const dbReal = path.join(__dirname, 'data', 'nox-aurea.db');
-    const hashAntes = sha256(dbReal);
-    const copia = path.join(tmp, 'copia-real.db');
-    fs.copyFileSync(dbReal, copia);
-    const srvReal = await subirServidor(copia, { SUPER_ADMIN_TOKEN: SUPER });
-    servidores.push(srvReal);
-    const reqReal = reqDe(srvReal.base);
-    const setupReal = await reqReal('/api/setup', null, {
-      nomeBar: 'NOX AUREA', nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true,
-    });
-    const loginReal = await login(reqReal, 'admin', 'admin123');
-    const produtosReal = await reqReal('/api/produtos', loginReal.j.token, null, 'GET');
-    check('cópia do banco real: estabelecimento 1 legado, 52 produtos, setup assume sem duplicar',
-      setupReal.status === 201 && setupReal.j.estabelecimento.id === 1
-      && produtosReal.j.length === 52 && loginReal.j.estabelecimento.trialAte === null);
-    srvReal.proc.kill();
-    const dbCheck = new Database(dbReal, { readonly: true });
-    const contagens = {
-      produtos: dbCheck.prepare('SELECT count(*) c FROM produtos').get().c,
-      comandas: dbCheck.prepare('SELECT count(*) c FROM comandas').get().c,
-      usuarios: dbCheck.prepare('SELECT count(*) c FROM usuarios').get().c,
-    };
-    dbCheck.close();
-    check('banco real intocado (hash e contagens 52/0/0)',
-      sha256(dbReal) === hashAntes && contagens.produtos === 52
-      && contagens.comandas === 0 && contagens.usuarios === 0,
-      `sha256=${hashAntes} contagens=${contagens.produtos}/${contagens.comandas}/${contagens.usuarios}`);
+    if (!fs.existsSync(dbReal)) {
+      console.log('SKIP  cópia do banco real (data/nox-aurea.db não existe neste ambiente)');
+    } else {
+      const hashAntes = sha256(dbReal);
+      const copia = path.join(tmp, 'copia-real.db');
+      fs.copyFileSync(dbReal, copia);
+      const srvReal = await subirServidor(copia, { SUPER_ADMIN_TOKEN: SUPER });
+      servidores.push(srvReal);
+      const reqReal = reqDe(srvReal.base);
+      const setupReal = await reqReal('/api/setup', null, {
+        nomeBar: 'NOX AUREA', nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true,
+      });
+      const loginReal = await login(reqReal, 'admin', 'admin123');
+      const produtosReal = await reqReal('/api/produtos', loginReal.j.token, null, 'GET');
+      check('cópia do banco real: estabelecimento 1 legado, 52 produtos, setup assume sem duplicar',
+        setupReal.status === 201 && setupReal.j.estabelecimento.id === 1
+        && produtosReal.j.length === 52 && loginReal.j.estabelecimento.trialAte === null);
+      srvReal.proc.kill();
+      const dbCheck = new Database(dbReal, { readonly: true });
+      const contagens = {
+        produtos: dbCheck.prepare('SELECT count(*) c FROM produtos').get().c,
+        comandas: dbCheck.prepare('SELECT count(*) c FROM comandas').get().c,
+        usuarios: dbCheck.prepare('SELECT count(*) c FROM usuarios').get().c,
+      };
+      dbCheck.close();
+      check('banco real intocado (hash e contagens 52/0/0)',
+        sha256(dbReal) === hashAntes && contagens.produtos === 52
+        && contagens.comandas === 0 && contagens.usuarios === 0,
+        `sha256=${hashAntes} contagens=${contagens.produtos}/${contagens.comandas}/${contagens.usuarios}`);
+    }
   } finally {
     for (const s of servidores) { try { s.proc.kill(); } catch { /* já morreu */ } }
     if (fake) fake.close();

@@ -152,6 +152,8 @@ function clienteHttp(base) {
       const prodC = await reqC('/api/produtos', adminC, null, 'GET');
       check('cópia do banco real: catálogo continua com 52 produtos', prodC.j.length === 52, `qtd=${prodC.j.length}`);
       await pararServidor(srvCopia);
+    } else {
+      console.log('SKIP  cópia do banco real (data/nox-aurea.db não existe neste ambiente)');
     }
 
     // ============ 3) Idempotência + recuperação (banco novo) ============
@@ -381,6 +383,8 @@ function clienteHttp(base) {
       check('banco real intocado (hash e contagens 52/0/0)',
         sha256(bancoReal) === hashRealAntes && contagens === '52/0/0',
         `sha256=${sha256(bancoReal)} contagens=${contagens}`);
+    } else {
+      console.log('SKIP  banco real intocado (data/nox-aurea.db não existe neste ambiente)');
     }
   } finally {
     for (const s of servidores) { try { s.proc.kill('SIGKILL'); } catch { /* já morreu */ } }
