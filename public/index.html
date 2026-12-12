@@ -488,7 +488,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(201,162,39,.22
         <button type="button" class="sec" onclick="comGuard(this, entrarDemo)">▶ Testar demonstração (sem cadastro)</button>
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.0</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.1</p>
     </div>
   </section>
 
@@ -506,7 +506,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(201,162,39,.22
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
       <p class="muted" style="margin-top:12px;text-align:center"><a href="/termos" target="_blank">Termos de Uso</a> • <a href="/privacidade" target="_blank">Privacidade</a></p>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.0</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.1</p>
     </div>
   </section>
 
@@ -1187,7 +1187,7 @@ async function setup() {
     if (!document.getElementById('setup-criar-' + rotulo).checked) continue;
     const loginU = document.getElementById('setup-' + rotulo + '-login').value.trim();
     const senhaU = document.getElementById('setup-' + rotulo + '-senha').value;
-    if (senhaU.length < 4) { showMsg(`A senha do usuário ${loginU || rotulo} precisa de no mínimo 4 caracteres.`); return; }
+    if (senhaU.length < 8) { showMsg(`A senha do usuário ${loginU || rotulo} precisa de no mínimo 8 caracteres.`); return; }
     usuariosPadrao.push({ perfil, nome: rotulo[0].toUpperCase() + rotulo.slice(1), login: loginU, senha: senhaU });
   }
   try {
@@ -2180,15 +2180,28 @@ async function confirmarPagarSelecao(num, totalCentavos) {
   }
   try {
     const j = await api(`/api/comandas/${num}/pagamento-parcial`, { method: 'POST', body: JSON.stringify({
+      chaveIdempotencia: chaveOperacao('parcial', num),
       itemIds: window._parcialItemIds, formaPagamento: forma,
       ...(forma === 'DINHEIRO' ? { recebidoCentavos: recebido } : {}),
       ...(forma === 'FIADO' ? { clienteId: Number(document.getElementById('md-parcial-cliente').value) || undefined } : {}),
     }) });
+    limparChaveOperacao('parcial', num);
     fecharModal();
     showMsg(`Pagamento parcial registrado: ${R$(j.totalCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}`, true);
     await carregar(); verComanda(num, false);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
+// v3.1.1: chave de idempotência por confirmação de pagamento.
+// Se a resposta se perder (internet caiu), repetir a MESMA
+// confirmação devolve o resultado original sem cobrar de novo.
+const _chavesOperacao = {};
+function chaveOperacao(tipo, num) {
+  const k = tipo + ':' + num;
+  if (!_chavesOperacao[k])
+    _chavesOperacao[k] = (crypto.randomUUID ? crypto.randomUUID() : 'op-' + Date.now() + '-' + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9_-]/g, '');
+  return _chavesOperacao[k];
+}
+function limparChaveOperacao(tipo, num) { delete _chavesOperacao[tipo + ':' + num]; }
 async function fechar(num) {
   const misto = document.getElementById('fc-modo').value === 'misto';
   const corpo = {
@@ -2236,7 +2249,9 @@ async function fechar(num) {
   const clienteId = Number(document.getElementById('fc-cliente')?.value);
   if (clienteId) corpo.clienteId = clienteId;
   try {
+    corpo.chaveIdempotencia = chaveOperacao('fechar', num);
     const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify(corpo) });
+    limparChaveOperacao('fechar', num);
     showMsg(`Comanda fechada! Total ${R$(j.totalGeralCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}`, true);
     fecharDetalhe();
     carregar();
