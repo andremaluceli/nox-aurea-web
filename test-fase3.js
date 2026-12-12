@@ -146,7 +146,7 @@ function clienteHttp(base) {
       const srvCopia = await subirServidor(copia); servidores.push(srvCopia);
       const reqC = clienteHttp(srvCopia.base);
       const health = await reqC('/api/health', null, null, 'GET');
-      check('cópia do banco real: servidor sobe na v3.0.1', health.j.versao === '3.0.1', JSON.stringify(health.j));
+      check('cópia do banco real: servidor sobe na v3.1.0', health.j.versao === '3.1.0', JSON.stringify(health.j));
       await reqC('/api/setup', null, { nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true });
       const adminC = await reqC.login('admin', 'admin123');
       const prodC = await reqC('/api/produtos', adminC, null, 'GET');
@@ -287,7 +287,9 @@ function clienteHttp(base) {
       && backup.j.lancamentosIdempotentes.some(l => l.chave === K1 && l.usuario_login === 'garcom'));
     const restore = await req('/api/restore', admin, backup.j);
     const garcom2 = await req.login('garcom', 'garcom123');
-    const l1posRestore = await req(`/api/comandas/${cmd2.numero}/itens`, garcom2,
+    // v3.1.0: reenvio é p/ a MESMA comanda/produto do lançamento
+    // original (reuso em outra comanda virou 409 — ver test-refino).
+    const l1posRestore = await req(`/api/comandas/${cmd1.numero}/itens`, garcom2,
       { produtoId: heiniken.id, qtd: 2, chaveIdempotencia: K1 });
     check('backup: após restaurar, reenvio continua deduplicado (não duplica)',
       restore.status === 200 && l1posRestore.status === 200 && l1posRestore.j.duplicado === true
@@ -337,10 +339,10 @@ function clienteHttp(base) {
       && home.texto.includes('chaveIdempotencia')
       && home.texto.includes('/fila-offline.js')
       && home.texto.includes('Gerar novo código de recuperação')
-      && home.texto.includes('NOX AUREA v3.0.1'));
+      && home.texto.includes('NOX AUREA v3.1.0'));
     const sw = await req('/sw.js', null, null, 'GET');
     check('offline: service worker v7, rede primeiro, API fora do cache, casca com a fila',
-      sw.status === 200 && sw.texto.includes("nox-aurea-v8")
+      sw.status === 200 && sw.texto.includes("nox-aurea-v9")
       && sw.texto.includes('/fila-offline.js')
       && (sw.texto.includes("includes('/api/')") || sw.texto.includes("startsWith('/api/')"))
       && /REDE PRIMEIRO|rede primeiro/i.test(sw.texto));

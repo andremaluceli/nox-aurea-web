@@ -114,7 +114,7 @@ async function portaLivre() {
     // ---- Bloqueio com prazo (15 min) + desbloqueio automático ----
     await login('garcom1', 'errada');
     const t2 = await login('garcom1', 'errada');
-    check('2ª senha errada -> 401 com "Tentativa 2 de 3"', t2.status === 401 && t2.j.erro.includes('Tentativa 2 de 3'), t2.j.erro);
+    check('2ª senha errada -> 401 genérico (não enumera login/tentativas)', t2.status === 401 && t2.j.erro === 'Login ou senha inválidos.', t2.j.erro);
     const t3 = await login('garcom1', 'errada');
     check('3ª senha errada -> 403 informando 15 minutos', t3.status === 403 && t3.j.erro.includes('15 minutos'), t3.j.erro);
     const certaBloqueado = await login('garcom1', '1234');
@@ -130,8 +130,8 @@ async function portaLivre() {
     const aposPrazo = await login('garcom1', '1234');
     check('após o prazo, login volta sozinho (desbloqueio automático)', aposPrazo.status === 200 && !!aposPrazo.j.token);
     const erradaDepois = await login('garcom1', 'errada');
-    check('tentativas resetadas após desbloqueio automático ("Tentativa 1 de 3")',
-      erradaDepois.status === 401 && erradaDepois.j.erro.includes('Tentativa 1 de 3'), erradaDepois.j.erro);
+    check('tentativas resetadas após desbloqueio automático (401 genérico, sem bloquear)',
+      erradaDepois.status === 401 && erradaDepois.j.erro === 'Login ou senha inválidos.', erradaDepois.j.erro);
     await login('garcom1', '1234'); // limpa a tentativa
 
     // ---- Recuperação do admin: desbloqueia, redefine e rotaciona ----

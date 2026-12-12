@@ -7,7 +7,7 @@
 // dinheiro sem quebra, cabeçalhos sem login), (2) modelo aritmético
 // das larguras 320/360/390/430px, (3) API/páginas públicas do
 // servidor temporário (responsavelNome, limites de campo, cardápio/
-// conheca/termos anti-overflow, dinheiro com milhar, health 3.0.1).
+// conheca/termos anti-overflow, dinheiro com milhar, health atual).
 // Banco TEMPORÁRIO; banco real intocado. Sem navegador real: o que é
 // visual de verdade (voz, vibração, teclado, modo avião) continua
 // sendo validação no celular do dono.
@@ -110,7 +110,7 @@ async function subirServidor(dbPath) {
       .every(sel => regra(sel).includes('safe-area-inset')));
   check('media 380/340 depois das regras-base (vence a cascata)',
     css.indexOf('@media (max-width:380px){\n  .card') > css.indexOf('.prod{width:100%'));
-  check('versão 3.0.1 no frontend', html.includes('NOX AUREA v3.0.1') && !html.includes('NOX AUREA v3.0.0'));
+  check('versão 3.1.0 no frontend', html.includes('NOX AUREA v3.1.0') && !html.includes('NOX AUREA v3.0.1'));
   check('abas do garçom na ordem e sem lista enorme (regressão de regra)',
     html.includes("'Coquetel Tropical'") || html.includes('Coquetel Tropical'));
 
@@ -150,7 +150,7 @@ async function subirServidor(dbPath) {
       return { status: r.status, j, texto };
     };
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.0.1', health.status === 200 && health.j.versao === '3.0.1', JSON.stringify(health.j));
+    check('health v3.1.0', health.status === 200 && health.j.versao === '3.1.0', JSON.stringify(health.j));
 
     const nomeBarLongo = 'Bar ' + 'NomeMuitoLongoSemEspaco'.repeat(2); // 52 chars
     const setup = await req('/api/setup', null, {
@@ -232,8 +232,8 @@ async function subirServidor(dbPath) {
       ajuda.status === 200 && ajuda.texto.includes('ol{padding-left:22px}')
       && ajuda.texto.includes('overflow-wrap:anywhere'));
     const home = await req('/', null, null, 'GET');
-    check('home serve v3.0.1 sem translateX(-50%)',
-      home.status === 200 && home.texto.includes('NOX AUREA v3.0.1')
+    check('home serve v3.1.0 sem translateX(-50%)',
+      home.status === 200 && home.texto.includes('NOX AUREA v3.1.0')
       && !home.texto.includes('translateX(-50%)') && home.texto.includes('surgir-barra'));
   } finally {
     for (const srv of servidores) { try { srv.proc.kill(); } catch { /* já morreu */ } }

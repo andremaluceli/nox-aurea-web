@@ -1,4 +1,4 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v3.0.1)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.1.0)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
@@ -9,7 +9,11 @@ de casa noturna, lançador do garçom ultra-rápido, página de vendas
 `/conheca`, demonstração um-clique isolada e ajuda/tour no app. A
 **v3.0.1** corrige o layout no celular após teste real do dono: painel
 de confirmação inteiro na tela, sem overflow horizontal, nomes de
-pessoas no lugar de logins longos e valores monetários sem quebra.
+pessoas no lugar de logins longos e valores monetários sem quebra. A
+**v3.1.0** é o refinamento "noite dourada": identidade tinta/dourado/
+serifa no app, páginas públicas e PWA (ícones PNG p/ iOS), tema claro
+quente, e auditoria completa de bugs (frontend + backend) com
+correções e regressões — ver seção própria abaixo.
 Manual da equipe: `MANUAL.md`. Como vender e implantar num bar novo:
 `VENDA.md`.
 
@@ -326,6 +330,51 @@ centralização horizontal da barra fixa. A barra agora é contida por
   modelo aritmético de 320/360/390/430px e API/páginas em servidor
   temporário. Total da suíte: **387 checks**.
 
+## Refinamento "noite dourada" — v3.1.0 (12/12/2026)
+
+Identidade: fundo tinta profundo com brilhos radiais dourado/azul,
+dourado como ação/destaque, títulos em serifa, assinatura "— noite
+dourada —", tema claro quente (marfim + dourado), `/conheca`, cardápio,
+ajuda e termos/privacidade na mesma paleta, ícones PWA em PNG
+(192/512/maskable) e cache do service worker `nox-aurea-v9`.
+
+Auditoria de bugs com reprodução (29 no frontend, 24 no backend) —
+correções principais, sem mudar regra de negócio:
+
+- **Dinheiro/comissão:** cancelar item de comanda já fechada bloqueado
+  (quebrava caixa/comissão/estoque/fiado); comissão casa só pelo login
+  (nome igual ao login de outro não credita); `taxaComissao` validada
+  0–100 (0% agora vale); quantidade inteira 1–1000; relatórios,
+  dashboard e comissão no **fuso do bar** (`NOX_FUSO_HORAS`, padrão -3)
+  — venda das 21h–23h59 não cai mais no dia/mês seguinte; relatório
+  por período conta fechada só pelo fechamento e cancelado pela data
+  do cancelamento; CSV neutraliza fórmula (`=`, `+`, `-`, `@`).
+- **Segurança:** `trust proxy` só com `NOX_TRUST_PROXY=1` (Render e
+  Oracle/Caddy já configurados) — X-Forwarded-For forjado não fura
+  mais throttle/limite da demo; admin da demonstração não cria
+  usuários (não reserva login global nem trava o setup) nem configura
+  NFC-e; NFC-e só aceita URL https pública (anti-SSRF; exceção local
+  só com `NOX_NFCE_URL_LOCAL=1` p/ testes) e tem trava anti dupla
+  emissão; redefinir/trocar senha encerra as outras sessões; login com
+  mensagem genérica; throttle por IP na recuperação e no super-admin;
+  portaria não vê valores de comandas fechadas.
+- **Operação:** opção da mistura preservada em transferência/junção
+  (repetir rodada volta a funcionar); estoque devolvido pela flag do
+  item (trocar categoria não cria/some estoque); idempotência confere
+  comanda/produto e item desfeito (reuso = 409, não "sucesso" vazio);
+  comanda vazia/zero fecha como `SEM_PAGAMENTO`; tetos de parcelas
+  (20), textos e valores; tipos errados viram 400 (não 500); PUT de
+  produto aceita `opcoes`; restore malformado = 400.
+- **Frontend:** corrida ao trocar de comanda, estado offline chaveado
+  por login (não vaza entre usuários/bares), guard anti duplo-toque,
+  `parseReais` brasileiro (`2.000` = R$ 2.000,00), fila offline com
+  retry automático/backoff e merge entre abas, toast acima do modal
+  sem apagar o Desfazer, modal obrigatório não fecha tocando fora,
+  XSS por nome de mistura fechado, busca sem acento, quantidade
+  limitada ao estoque, Confirmar fixo dentro da barra, rótulos
+  associados e alvos de toque ≥44px.
+- Nova suíte `test-refino.js` (73 checks). Total: **460 checks**.
+
 ## Catálogo v2 (07/12/2026) — preços novos do dono, 52 produtos
 
 - **COQUETEL** = preço que o cliente paga para as garotas beberem.
@@ -412,6 +461,7 @@ Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
+npm run test:refino       # v3.1.0 refinamento noite dourada (73 checks: frontend + backend)
 npm run test:layout       # v3.0.1 layout celular (40 checks: CSS, larguras, nomes, páginas)
 npm run test:final        # v3.0.0 final (80 checks: atalhos, rodada, desfazer, demo, ajuda, /conheca)
 npm run test:fase4        # FASE 4 multi-estabelecimento (50 checks, servidores próprios)
@@ -422,8 +472,8 @@ DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
-Total: **387 checks** (55 + 40 + 82 + 40 + 50 + 80 + 40), todos em bancos
-temporários — nunca no banco entregue/real.
+Total: **460 checks** (55 + 40 + 82 + 40 + 50 + 80 + 40 + 73), todos em
+bancos temporários — nunca no banco entregue/real.
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
 (52 produtos, todos os preços, opções e o Coquetel Crystal ausente),
@@ -444,15 +494,16 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 ## Arquivos principais
 
 - `server.js` — API REST + SQLite (todas as regras e permissões;
-  3.768 linhas na v3.0.1)
-- `public/index.html` — frontend mobile-first/PWA (203.198 bytes:
-  design escuro/claro, lançador ultra-rápido, abertura rápida, caixa
-  guiado, dashboard, ajuda/tour, demo)
-- `public/manifest.json` (886 bytes) + `public/sw.js` (2.542 bytes,
-  cache `nox-aurea-v8`) — PWA com casca offline (rede primeiro, API
-  fora do cache)
-- `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` —
-  ícones do PWA (952 bytes cada; 192/512/maskable no manifest)
+  4.005 linhas na v3.1.0)
+- `public/index.html` — frontend mobile-first/PWA (223.669 bytes:
+  identidade noite dourada escura/clara, lançador ultra-rápido,
+  abertura rápida, caixa guiado, dashboard, ajuda/tour, demo)
+- `public/manifest.json` (883 bytes) + `public/sw.js` (2.952 bytes,
+  cache `nox-aurea-v9`) — PWA com casca offline (rede primeiro com
+  timeout, só a casca entra no cache, API fora do cache)
+- `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` +
+  `public/icon-192.png`, `public/icon-512.png`,
+  `public/icon-maskable-512.png` — ícones do PWA (PNG p/ iOS)
 - `public/fila-offline.js` — lógica pura da fila offline de
   lançamentos (navegador + testes em Node)
 - `test-api.js` — teste automatizado da API (55 checks)
@@ -462,6 +513,7 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 - `test-fase4.js` — teste da FASE 4 multi-estabelecimento (50 checks)
 - `test-final.js` — teste da v3.0.0 (80 checks)
 - `test-layout.js` — regressão de layout da v3.0.1 (40 checks)
+- `test-refino.js` — refinamento v3.1.0 (73 checks)
 - `estudo/` — servidor e interface comentados linha de estudo
   (`[ESTUDO]`), guia de leitura no `estudo/README.md`
 - `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)

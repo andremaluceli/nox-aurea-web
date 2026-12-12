@@ -1,6 +1,6 @@
 # NOX AUREA — Guia de venda e implantação
 
-Como transformar o NOX AUREA (v3.0.1, multi-estabelecimento) num produto
+Como transformar o NOX AUREA (v3.1.0, multi-estabelecimento) num produto
 vendável: implantar num bar novo, custos, preço sugerido, piloto e o
 checklist do que só o dono faz. Valores de mercado consultados em
 dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
@@ -35,6 +35,11 @@ dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
 - **v3.0.1 — correção de layout no celular:** painel de confirmação
   inteiro na tela, sem corte/overflow em telas estreitas, nomes de
   pessoas em vez de logins longos e valores sem quebra de linha.
+- **v3.1.0 — refinamento "noite dourada":** identidade visual premium
+  (tinta + dourado + serifa) no app, `/conheca`, cardápio e PWA, tema
+  claro quente e auditoria completa de bugs com correções (dinheiro,
+  comissão no fuso do bar, segurança da demo/NFC-e, offline mais
+  robusto). Suíte com 460 checks verdes.
 - **Funil de venda pronto:** página pública **`/conheca`** (sem login,
   sem assets externos: benefícios por perfil, recursos, preço piloto,
   FAQ) com botão para a **demonstração um-clique** — cria um bar de

@@ -46,6 +46,11 @@ services:
         value: production
       - key: DB_PATH
         value: /var/data/nox-aurea.db
+      # Atrás do proxy do Render (1 salto): req.ip = IP real p/ os
+      # limites por IP. Sem isto o servidor NÃO confia em
+      # X-Forwarded-For (deploy direto/Oracle sem proxy).
+      - key: NOX_TRUST_PROXY
+        value: "1"
     # Descomente as 3 linhas abaixo SOMENTE junto com `plan: starter`
     # (disco persistente não funciona no plano free):
     # disk:

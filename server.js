@@ -55,6 +55,19 @@
 // (LGPD) com aceite registrado, exportação completa, exclusão do
 // estabelecimento e estrutura de NFC-e desativada sem credenciais
 // (falha de emissão nunca impede o fechamento). Ver MANUAL.md/VENDA.md.
+// v3.1.0 — refinamento "noite dourada" (12/12/2026): identidade visual
+// tinta/dourado/serifa no app, páginas públicas e PWA (ícones PNG), e
+// auditoria completa de bugs (frontend + backend) com correções e
+// testes de regressão — destaques: cancelar item de comanda fechada
+// bloqueado, demo não cria usuários nem configura NFC-e, trust proxy
+// só com NOX_TRUST_PROXY=1, comissão só pelo login (nome igual ao login
+// de outro não credita), relatórios/dashboard/comissão no fuso local
+// (NOX_FUSO_HORAS, padrão -3), quantidade inteira com teto, opção da
+// mistura preservada em transferência/junção, estoque devolvido pela
+// flag do item, CSV sem injeção de fórmula, sessões encerradas ao
+// redefinir senha, NFC-e com trava anti dupla emissão e URL só https
+// pública, portaria sem valores de fechadas, idempotência confere
+// comanda/produto. Regras de negócio preservadas.
 // v3.0.1 — correção de layout no celular (11/12/2026, print do dono):
 // painel de confirmação cortado (animação apagava o translateX(-50%)),
 // auditoria anti-overflow em todas as telas/páginas públicas e nome do
@@ -75,7 +88,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const VERSAO = '3.0.1';
+const VERSAO = '3.1.0';
 const INICIO = Date.now(); // para o uptime do /api/health
 const PORT = process.env.PORT || 3000;
 let DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
@@ -115,6 +128,23 @@ const contextoEstab = new AsyncLocalStorage();
 const estabAtual = () => contextoEstab.getStore()?.estabelecimentoId ?? null;
 const comEstabelecimento = (id, fn) => contextoEstab.run({ estabelecimentoId: id }, fn);
 const agora = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
+// v3.1.0: os instantes são gravados em UTC, mas dia/mês de relatório,
+// dashboard e comissão são os do RELÓGIO DO BAR (padrão America/
+// Sao_Paulo = UTC-3, sem horário de verão desde 2019). Antes, venda
+// das 21h-23h59 de Curitiba caía no dia/mês seguinte. Ajustável por
+// NOX_FUSO_HORAS (inteiro de -12 a 14) p/ bar em outro fuso.
+const FUSO_HORAS = (() => {
+  const v = parseInt(process.env.NOX_FUSO_HORAS ?? '-3', 10);
+  return Number.isInteger(v) && v >= -12 && v <= 14 ? v : -3;
+})();
+const FUSO_SQL = `${FUSO_HORAS >= 0 ? '+' : ''}${FUSO_HORAS} hours`; // p/ datetime(x, ?)
+const dataLocalDe = (dataHoraUtc) => {
+  const t = new Date(String(dataHoraUtc || '').replace(' ', 'T') + 'Z').getTime();
+  if (!t) return '';
+  return new Date(t + FUSO_HORAS * 3600000).toISOString().slice(0, 10);
+};
+const hojeLocal = () => dataLocalDe(agora());
+const mesLocalAtual = () => hojeLocal().slice(0, 7);
 
 // No plano gratuito do Render não há disco em /var/data: a pasta não
 // existe e o processo não tem permissão para criá-la (EACCES). Nesse
@@ -219,6 +249,23 @@ const loginValido = (login) => /^[a-z0-9._-]{1,30}$/.test(login);
 // Se dois logins colidirem ao normalizar (ex.: "Admin" e "admin" já
 // existiam), NÃO quebra a subida do servidor: mantém o original e
 // registra aviso no log. Também roda após restaurar backup.
+// v3.1.0: lancadoPor é LOGIN, sempre. Legado com NOME no campo vira o
+// login do dono do nome (só quando o nome é único no bar e nenhum
+// login é igual a ele) — antes, garçom com nome igual ao login de
+// outro recebia a comissão dele (casamento IN (login, nome)).
+function migrarLancadoPorParaLogin() {
+  const usuarios = db.prepare('SELECT login, nome, estabelecimento_id FROM usuarios').all();
+  for (const u of usuarios) {
+    if (!u.nome || u.nome === u.login) continue;
+    const mesmoNome = usuarios.filter(x => x.nome === u.nome && x.estabelecimento_id === u.estabelecimento_id);
+    const loginIgual = usuarios.some(x => x.login === u.nome && x.estabelecimento_id === u.estabelecimento_id);
+    if (mesmoNome.length !== 1 || loginIgual) continue;
+    try {
+      db.prepare('UPDATE itens SET lancadoPor=? WHERE lancadoPor=? AND estabelecimento_id=?')
+        .run(u.login, u.nome, u.estabelecimento_id);
+    } catch { /* tabela itens pode não existir em banco muito antigo */ }
+  }
+}
 function normalizarLoginsExistentes() {
   const usuarios = db.prepare('SELECT id, login FROM usuarios').all();
   for (const u of usuarios) {
@@ -302,6 +349,18 @@ garantirColuna('clientes', 'demonstracao', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('clientes', 'cpf', 'TEXT');
 // v3: rodada nos itens e tenant de demonstração com expiração.
 garantirColuna('itens', 'rodada_id', 'TEXT');
+// v3.1.0: flag de baixa de estoque NO ITEM (trocar a categoria do
+// produto depois não cria nem some estoque no cancelamento), data do
+// cancelamento (relatório por período) e grupo do pagamento (taxa/
+// desconto de parciais idênticos no mesmo segundo somam certo).
+garantirColuna('itens', 'baixou_estoque', 'INTEGER');
+garantirColuna('itens', 'cancelado_em', 'TEXT');
+garantirColuna('pagamentos', 'grupo_id', 'TEXT');
+garantirColuna('comandas', 'nfce_tentativa_em', 'TEXT');
+db.exec(`UPDATE itens SET baixou_estoque = CASE WHEN EXISTS (
+    SELECT 1 FROM produtos p WHERE p.id=itens.produto_id
+      AND p.categoria IN ('QUARTO','SERVICO')) THEN 0 ELSE 1 END
+  WHERE baixou_estoque IS NULL`);
 garantirColuna('estabelecimentos', 'demo', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('estabelecimentos', 'demo_expira_em', 'TEXT');
 // config antiga (chave PRIMARY KEY) -> chave composta por estabelecimento.
@@ -356,6 +415,7 @@ function migrarMultiEstabelecimento() {
     db.prepare(`UPDATE ${tabela} SET estabelecimento_id=? WHERE estabelecimento_id IS NULL`).run(primeiro);
 }
 migrarMultiEstabelecimento();
+migrarLancadoPorParaLogin();
 
 // Config POR ESTABELECIMENTO. Sem estabelecimento no contexto (ex.:
 // boot, super-admin), getConfig devolve null e setConfig não grava —
@@ -467,12 +527,17 @@ const fmtCentavos = (c) => {
 };
 const centavosDeReais = (v) => Math.round((Number(v) || 0) * 100);
 const percentualEmCentavos = (baseCentavos, percentual) => Math.round(baseCentavos * percentual / 100);
+const CENTAVOS_MAX = 10000000000; // R$ 100 milhões: teto anti-overflow
 const ehCentavosValido = (v, { permitirZero = true } = {}) =>
-  Number.isInteger(v) && (permitirZero ? v >= 0 : v > 0);
+  Number.isInteger(v) && v <= CENTAVOS_MAX && (permitirZero ? v >= 0 : v > 0);
+const taxaComissaoValida = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+const taxaDoUsuario = (u) => taxaComissaoValida(u?.taxaComissao)
+  ? u.taxaComissao : configCasa().comissaoPadraoPercentual;
 // v3.0.1: teto generoso p/ texto que vira tela (nome/obs/motivo sem
 // limite viravam token gigante e cortavam o layout no celular).
 // Dado legado maior continua exibido com defesa no CSS do frontend.
-const textoCurto = (v, max) => v === undefined || v === null || String(v).length <= max;
+const textoCurto = (v, max) => v === undefined || v === null
+  || (typeof v === 'string' && v.length <= max);
 function erroHttp(status, mensagem) { const e = new Error(mensagem); e.status = status; return e; }
 // Configurações vigentes da casa (defaults seguros se algo faltar).
 function configCasa(estabelecimentoId = estabAtual()) {
@@ -489,14 +554,19 @@ function configCasa(estabelecimentoId = estabAtual()) {
 const FORMAS_PAGAMENTO = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'FIADO'];
 // Período yyyy-MM-dd validado (de/ate opcionais). Lança erroHttp 400.
 function validarPeriodo(de, ate) {
-  const okData = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
+  const okData = (d) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const [a, m, dia] = d.split('-').map(Number);
+    const dt = new Date(Date.UTC(a, m - 1, dia)); // 2026-02-30 rola p/ março: rejeita
+    return dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === dia;
+  };
   if (de && !okData(de)) throw erroHttp(400, 'Data inicial inválida: use o formato AAAA-MM-DD.');
   if (ate && !okData(ate)) throw erroHttp(400, 'Data final inválida: use o formato AAAA-MM-DD.');
   if (de && ate && de > ate) throw erroHttp(400, 'Período inválido: a data inicial é depois da final.');
   return { de: de || null, ate: ate || null };
 }
 const noPeriodo = (dataHora, de, ate) => {
-  const dia = String(dataHora || '').slice(0, 10);
+  const dia = dataLocalDe(dataHora); // dia do relógio do bar, não UTC
   if (!dia) return false;
   if (de && dia < de) return false;
   if (ate && dia > ate) return false;
@@ -694,7 +764,13 @@ function publico(u) {
 
 // ---------------- App / auth ----------------
 const app = express();
-app.set('trust proxy', 1); // atrás do proxy do Render: req.ip = IP real (p/ throttle)
+// Só confia em X-Forwarded-For quando o deploy está atrás de UM proxy
+// conhecido (Render: NOX_TRUST_PROXY=1 no render.yaml; Oracle: Caddy
+// local, no unit do systemd). Sem isso, qualquer um forjaria o IP e
+// anularia throttle de login e limite da demonstração.
+// RENDER=true é definido pela própria plataforma (proxy de 1 salto).
+if (process.env.NOX_TRUST_PROXY === '1' || process.env.RENDER === 'true')
+  app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // Headers de segurança em toda resposta (API e páginas). Sem CSP por
 // enquanto: o frontend usa JS inline e uma CSP errada quebraria a tela.
@@ -813,21 +889,23 @@ function criarDadosDemonstracao(estabelecimentoId, loginAdmin) {
      totalFinalCentavos, clienteId, estabelecimento_id, demonstracao)
     VALUES ('MESA', ?, ?, '[DEMONSTRAÇÃO] Pode apagar em Configurações.', ?, 'ABERTA', 0, '', 0, ?, ?, 1)`);
   const insItem = db.prepare(`INSERT INTO itens
-    (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id)
-    VALUES (?,?,1,?,'[DEMONSTRAÇÃO]','ATIVO',?,?,?)`);
+    (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, baixou_estoque)
+    VALUES (?,?,1,?,'[DEMONSTRAÇÃO]','ATIVO',?,?,?,?)`);
   const aberta = insComanda.run('[DEMONSTRAÇÃO] Mesa exemplo', loginAdmin, agora(), clienteId, estabelecimentoId);
   let subtotalFechada = 0;
   for (const pr of produtos) {
     if (pr.categoria !== 'QUARTO' && pr.categoria !== 'SERVICO' && pr.estoque > 0)
       db.prepare('UPDATE produtos SET estoque=estoque-1 WHERE id=?').run(pr.id);
-    insItem.run(Number(aberta.lastInsertRowid), pr.id, pr.precoCentavos, loginAdmin, agora(), estabelecimentoId);
+    insItem.run(Number(aberta.lastInsertRowid), pr.id, pr.precoCentavos, loginAdmin, agora(), estabelecimentoId,
+      pr.categoria !== 'QUARTO' && pr.categoria !== 'SERVICO' && pr.estoque > 0 ? 1 : 0);
   }
   const fechada = insComanda.run('[DEMONSTRAÇÃO] Conta exemplo', loginAdmin, agora(), clienteId, estabelecimentoId);
   const numeroFechada = Number(fechada.lastInsertRowid);
   for (const pr of produtos) {
     if (pr.categoria !== 'QUARTO' && pr.categoria !== 'SERVICO' && pr.estoque > 1)
       db.prepare('UPDATE produtos SET estoque=estoque-1 WHERE id=?').run(pr.id);
-    insItem.run(numeroFechada, pr.id, pr.precoCentavos, loginAdmin, agora(), estabelecimentoId);
+    insItem.run(numeroFechada, pr.id, pr.precoCentavos, loginAdmin, agora(), estabelecimentoId,
+      pr.categoria !== 'QUARTO' && pr.categoria !== 'SERVICO' && pr.estoque > 1 ? 1 : 0);
     subtotalFechada += pr.precoCentavos;
   }
   const taxa = percentualEmCentavos(subtotalFechada, configCasa(estabelecimentoId).taxaServicoPadraoPercentual);
@@ -860,7 +938,7 @@ function apagarDadosDemonstracao(estabelecimentoId) {
       WHERE i.estabelecimento_id=? AND i.comanda_numero IN (${comandas.map(() => '?').join(',') || 'NULL'})
         AND i.status='ATIVO'`).all(estabelecimentoId, ...comandas);
     for (const i of itens)
-      if (i.categoria !== 'QUARTO' && i.categoria !== 'SERVICO')
+      if (i.baixou_estoque === 1 || (i.baixou_estoque == null && i.categoria !== 'QUARTO' && i.categoria !== 'SERVICO'))
         db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?')
           .run(i.qtd, i.produto_id, estabelecimentoId);
     const pagoDemo = comandas.length ? db.prepare(`SELECT COALESCE(SUM(valorCentavos),0) s FROM pagamentos
@@ -928,6 +1006,9 @@ app.post('/api/setup', (req, res) => {
       return res.status(400).json({ erro: `Senha do usuário ${l} precisa de no mínimo ${senhaMinima(u.perfil)} caracteres.` });
     loginsVistos.add(l);
   }
+  for (const l of loginsVistos)
+    if (db.prepare('SELECT id FROM usuarios WHERE login=?').get(l))
+      return res.status(409).json({ erro: `O login "${l}" já está em uso (pode ser de uma demonstração temporária). Escolha outro login ou tente de novo em até 2 horas.` });
   let resultado;
   try {
     resultado = db.transaction(() => {
@@ -1008,7 +1089,7 @@ app.post('/api/login', (req, res) => {
   limparDemosExpiradas();
   if (!u || !u.ativo) {
     registrarFalhaLogin(ip);
-    return res.status(401).json({ erro: 'Login ou senha inválidos, ou conta inativa.' });
+    return res.status(401).json({ erro: 'Login ou senha inválidos.' }); // idem p/ inexistente/inativo
   }
   desbloquearSeExpirou(u); // prazo passou: desbloqueia sozinho e zera tentativas
   if (estaBloqueado(u)) {
@@ -1017,7 +1098,7 @@ app.post('/api/login', (req, res) => {
       return res.status(403).json({ erro: `Conta bloqueada após 3 tentativas. Tente de novo em ${minutosRestantes(u.bloqueado_ate)} minuto(s) ou peça ao admin para desbloquear.` });
     return res.status(403).json({ erro: 'Conta bloqueada. Peça ao admin para desbloquear.' });
   }
-  if (!senha || !verificarSenha(senha, u.salt, u.senhaHash)) {
+  if (typeof senha !== 'string' || !senha || !verificarSenha(senha, u.salt, u.senhaHash)) {
     registrarFalhaLogin(ip);
     const tent = (u.tentativas || 0) + 1;
     if (tent >= 3) {
@@ -1027,7 +1108,8 @@ app.post('/api/login', (req, res) => {
       return res.status(403).json({ erro: `Conta bloqueada após 3 tentativas. Tente de novo em ${BLOQUEIO_MINUTOS} minutos ou peça ao admin para desbloquear.` });
     }
     db.prepare('UPDATE usuarios SET tentativas=? WHERE id=?').run(tent, u.id);
-    return res.status(401).json({ erro: `Login ou senha inválidos. Tentativa ${tent} de 3.` });
+    // Mensagem única (não revela se o login existe nem quantas faltam).
+    return res.status(401).json({ erro: 'Login ou senha inválidos.' });
   }
   // Senha certa, mas o bar está vencido/desativado: bloqueia com
   // mensagem clara, sem apagar dado nenhum (super-admin reativa).
@@ -1055,7 +1137,17 @@ app.post('/api/login', (req, res) => {
 // código (código do bar A nunca redefine o admin do bar B). Sem login,
 // só funciona se houver um único bar com admin (compatível v1.x).
 // Limite rígido: 3 códigos errados bloqueiam a recuperação por 1 hora.
+const falhasRecuperacaoPorIp = new Map(); // ip -> [instantes]
+function recuperacaoThrottled(ip) {
+  const corte = Date.now() - 60 * 60 * 1000;
+  const lista = (falhasRecuperacaoPorIp.get(ip) || []).filter(t => t > corte);
+  if (lista.length) falhasRecuperacaoPorIp.set(ip, lista); else falhasRecuperacaoPorIp.delete(ip);
+  return lista.length >= 10;
+}
 app.post('/api/recuperar-admin', (req, res) => {
+  const ipRec = req.ip || 'desconhecido';
+  if (recuperacaoThrottled(ipRec))
+    return res.status(429).json({ erro: 'Muitas tentativas de recuperação a partir deste endereço. Aguarde e tente de novo.' });
   const loginAdmin = normalizarLogin(req.body?.login);
   let admin = null;
   if (loginAdmin) {
@@ -1084,6 +1176,9 @@ app.post('/api/recuperar-admin', (req, res) => {
     return res.status(400).json({ erro: `A nova senha do administrador precisa de no mínimo ${SENHA_MIN_ADMIN} caracteres.` });
   const codigo = normalizarCodigo(req.body?.codigo);
   if (!codigo || !verificarSenha(codigo, saltSalvo, hashSalvo)) {
+    const listaRec = falhasRecuperacaoPorIp.get(ipRec) || [];
+    listaRec.push(Date.now());
+    falhasRecuperacaoPorIp.set(ipRec, listaRec);
     const tent = (parseInt(getConfig('recuperacaoTentativas', estabId) || '0', 10) || 0) + 1;
     if (tent >= RECUPERACAO_MAX_ERROS) {
       setConfig('recuperacaoTentativas', '0', estabId);
@@ -1115,10 +1210,13 @@ app.post('/api/me/senha', auth, (req, res) => {
   const { senhaAtual, novaSenha } = req.body || {};
   if (!senhaValida(novaSenha, req.usuario.perfil))
     return res.status(400).json({ erro: `Nova senha precisa de no mínimo ${senhaMinima(req.usuario.perfil)} caracteres.` });
-  if (!verificarSenha(senhaAtual || '', req.usuario.salt, req.usuario.senhaHash))
+  if (typeof senhaAtual !== 'string' || !verificarSenha(senhaAtual, req.usuario.salt, req.usuario.senhaHash))
     return res.status(401).json({ erro: 'Senha atual incorreta.' });
   const { salt, hash } = criarHash(novaSenha);
   db.prepare('UPDATE usuarios SET senhaHash=?, salt=?, trocarSenha=0 WHERE id=?').run(hash, salt, req.usuario.id);
+  // Outras sessões do usuário morrem (a atual continua).
+  const tokenAtual = (req.headers.authorization || '').replace(/^Bearer /, '');
+  db.prepare('DELETE FROM sessoes WHERE usuario_id=? AND token<>?').run(req.usuario.id, tokenAtual);
   registrar(`Senha alterada: ${req.usuario.login}`);
   res.json({ ok: true });
 });
@@ -1131,7 +1229,7 @@ app.post('/api/me/senha', auth, (req, res) => {
 app.post('/api/me/codigo-recuperacao', auth, exigir('ADMINISTRADOR'), (req, res) => {
   if (req.estabelecimento.demo)
     return res.status(403).json({ erro: 'Demonstração não gera código de recuperação.' });
-  if (!verificarSenha(req.body?.senhaAtual || '', req.usuario.salt, req.usuario.senhaHash)) {
+  if (typeof req.body?.senhaAtual !== 'string' || !verificarSenha(req.body.senhaAtual, req.usuario.salt, req.usuario.senhaHash)) {
     registrar(`Tentativa de gerar código de recuperação com senha atual errada: ${req.usuario.login}`);
     return res.status(401).json({ erro: 'Senha atual incorreta. O código de recuperação não foi alterado.' });
   }
@@ -1156,7 +1254,7 @@ function produtoPublico(prod, usuario) {
     estoqueBaixo: prod.categoria !== 'QUARTO' && prod.categoria !== 'SERVICO' && prod.estoque <= prod.estoqueMinimo,
   };
 }
-const estoqueValido = (v) => Number.isInteger(v) && v >= 0;
+const estoqueValido = (v) => Number.isInteger(v) && v >= 0 && v <= 1000000;
 
 app.get('/api/produtos', auth, (req, res) => {
   res.json(db.prepare('SELECT * FROM produtos WHERE estabelecimento_id=? ORDER BY id')
@@ -1165,8 +1263,9 @@ app.get('/api/produtos', auth, (req, res) => {
 
 app.post('/api/produtos', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const { nome, categoria, precoCentavos, precoCustoCentavos, estoque, estoqueMinimo, opcoes } = req.body || {};
-  if (!nome || !textoCurto(nome, 80) || !textoCurto(categoria, 40)
-      || (Array.isArray(opcoes) && (opcoes.length > 12 || opcoes.some(o => !textoCurto(o, 60))))
+  if (!nome || typeof nome !== 'string' || !textoCurto(nome, 80) || !textoCurto(categoria, 40)
+      || (opcoes !== undefined && opcoes !== null && !Array.isArray(opcoes))
+      || (Array.isArray(opcoes) && (opcoes.length > 12 || opcoes.some(o => typeof o !== 'string' || !o.trim() || !textoCurto(o, 60))))
       || !ehCentavosValido(precoCentavos) || !estoqueValido(estoque ?? 0) || !estoqueValido(estoqueMinimo ?? 0)
       || (precoCustoCentavos !== undefined && precoCustoCentavos !== null && !ehCentavosValido(precoCustoCentavos)))
     return res.status(400).json({ erro: 'Valores inválidos: preço e custo em centavos inteiros, estoque inteiro, nada negativo.' });
@@ -1217,19 +1316,26 @@ app.post('/api/produtos/inventario', auth, exigir('ADMINISTRADOR'), (req, res) =
 app.put('/api/produtos/:id', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const prod = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(req.params.id, estabAtual());
   if (!prod) return res.status(404).json({ erro: 'Produto não encontrado.' });
-  const { nome, categoria, precoCentavos, precoCustoCentavos, estoque, estoqueMinimo, ativo } = req.body || {};
-  if (!textoCurto(nome, 80) || !textoCurto(categoria, 40)
+  const { nome, categoria, precoCentavos, precoCustoCentavos, estoque, estoqueMinimo, ativo, opcoes } = req.body || {};
+  if (!textoCurto(nome, 80) || (nome !== undefined && (typeof nome !== 'string' || !nome.trim()))
+      || !textoCurto(categoria, 40)
+      || (opcoes !== undefined && opcoes !== null
+        && (!Array.isArray(opcoes) || opcoes.length > 12
+          || opcoes.some(o => typeof o !== 'string' || !o.trim() || !textoCurto(o, 60))))
       || (precoCentavos !== undefined && !ehCentavosValido(precoCentavos))
       || (precoCustoCentavos !== undefined && precoCustoCentavos !== null && !ehCentavosValido(precoCustoCentavos))
       || (estoque !== undefined && !estoqueValido(estoque))
       || (estoqueMinimo !== undefined && !estoqueValido(estoqueMinimo)))
     return res.status(400).json({ erro: 'Valores inválidos: preço e custo em centavos inteiros, estoque inteiro, nada negativo.' });
-  db.prepare('UPDATE produtos SET nome=?, categoria=?, precoCentavos=?, precoCustoCentavos=?, estoque=?, estoqueMinimo=?, ativo=? WHERE id=? AND estabelecimento_id=?')
+  db.prepare('UPDATE produtos SET nome=?, categoria=?, precoCentavos=?, precoCustoCentavos=?, estoque=?, estoqueMinimo=?, ativo=?, opcoes=? WHERE id=? AND estabelecimento_id=?')
     .run(nome ?? prod.nome, (categoria ?? prod.categoria).toUpperCase(),
       precoCentavos ?? prod.precoCentavos,
       precoCustoCentavos === undefined ? prod.precoCustoCentavos : precoCustoCentavos,
       estoque ?? prod.estoque, estoqueMinimo ?? prod.estoqueMinimo,
-      ativo === undefined ? prod.ativo : (ativo ? 1 : 0), prod.id, estabAtual());
+      ativo === undefined ? prod.ativo : (ativo ? 1 : 0),
+      opcoes === undefined ? prod.opcoes
+        : (Array.isArray(opcoes) && opcoes.length ? JSON.stringify(opcoes) : null),
+      prod.id, estabAtual());
   res.json(produtoPublico(db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(prod.id, estabAtual()), req.usuario));
 });
 
@@ -1237,7 +1343,7 @@ app.post('/api/produtos/:id/entrada', auth, exigir('ADMINISTRADOR'), (req, res) 
   const prod = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(req.params.id, estabAtual());
   if (!prod) return res.status(404).json({ erro: 'Produto não encontrado.' });
   const qtd = Number(req.body?.qtd);
-  if (!qtd || qtd <= 0 || !Number.isInteger(qtd)) return res.status(400).json({ erro: 'Quantidade deve ser um inteiro maior que zero.' });
+  if (!qtd || qtd <= 0 || !Number.isInteger(qtd) || qtd > 1000000) return res.status(400).json({ erro: 'Quantidade deve ser um inteiro maior que zero.' });
   db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?').run(qtd, prod.id, estabAtual());
   registrar(`Entrada estoque: +${qtd}x ${prod.nome} por ${req.usuario.login}`);
   res.json(produtoPublico(db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(prod.id, estabAtual()), req.usuario));
@@ -1329,6 +1435,10 @@ function validarFiado(clienteId, valorFiadoCentavos) {
 // com valorCentavos = valor APLICADO ao total.
 function processarParcelas(body, totalCentavos) {
   const clienteIdPadrao = body?.clienteId ?? null;
+  if (clienteIdPadrao !== null && !Number.isInteger(clienteIdPadrao))
+    throw erroHttp(400, 'clienteId inválido.');
+  if (Array.isArray(body?.parcelas) && body.parcelas.length > 20)
+    throw erroHttp(400, 'Máximo de 20 parcelas por pagamento.');
   if (totalCentavos === 0) {
     if (Array.isArray(body?.parcelas) && body.parcelas.length)
       throw erroHttp(400, 'Total zerado não aceita parcelas de pagamento.');
@@ -1363,6 +1473,13 @@ function processarParcelas(body, totalCentavos) {
       throw erroHttp(400, 'recebidoCentavos precisa ser inteiro maior ou igual a zero.');
     if (pg.recebidoCentavos !== null && pg.forma !== 'DINHEIRO')
       throw erroHttp(400, 'Valor recebido/troco só faz sentido em parcela DINHEIRO.');
+    if (pg.clienteId !== null && pg.clienteId !== undefined && !Number.isInteger(pg.clienteId))
+      throw erroHttp(400, 'clienteId da parcela inválido.');
+    // Cliente vinculado em qualquer parcela precisa ser DESTE bar
+    // (antes, parcela PIX aceitava cliente de outro tenant/inexistente).
+    if (pg.clienteId && !db.prepare('SELECT id FROM clientes WHERE id=? AND estabelecimento_id=?')
+        .get(pg.clienteId, estabAtual()))
+      throw erroHttp(400, 'Cliente vinculado não encontrado neste estabelecimento.');
   }
   const soma = brutas.reduce((s2, pg) => s2 + pg.valorCentavos, 0);
   let trocoCentavos = 0;
@@ -1409,14 +1526,15 @@ function processarParcelas(body, totalCentavos) {
 function gravarParcelas(numero, parcelas, tipo, extras, login) {
   const ins = db.prepare(`INSERT INTO pagamentos
     (comanda_numero, cliente_id, forma, valorCentavos, recebidoCentavos, trocoCentavos,
-     tipo, subtotalCentavos, taxaServicoCentavos, descontoCentavos, registradoPor, data, estabelecimento_id)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+     tipo, subtotalCentavos, taxaServicoCentavos, descontoCentavos, registradoPor, data, estabelecimento_id, grupo_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const grupoId = crypto.randomUUID(); // um ato de pagamento = um grupo
   const ids = [];
   for (const pg of parcelas) {
     const r = ins.run(numero, pg.clienteId ?? null, pg.forma, pg.valorCentavos,
       pg.recebidoCentavos ?? null, pg.trocoCentavos || 0, tipo,
       extras.subtotalCentavos ?? null, extras.taxaServicoCentavos ?? null,
-      extras.descontoCentavos ?? null, login, agora(), estabAtual());
+      extras.descontoCentavos ?? null, login, agora(), estabAtual(), grupoId);
     ids.push(Number(r.lastInsertRowid));
   }
   const noCaixa = parcelas.filter(pg => pg.forma !== 'FIADO').reduce((s2, pg) => s2 + pg.valorCentavos, 0);
@@ -1431,6 +1549,8 @@ function calcularTaxa(body, subtotalCentavos) {
   if (body?.taxaServicoCentavos !== undefined && body?.taxaServicoCentavos !== null) {
     if (!ehCentavosValido(body.taxaServicoCentavos))
       throw erroHttp(400, 'taxaServicoCentavos precisa ser inteiro maior ou igual a zero.');
+    if (body.taxaServicoCentavos > subtotalCentavos)
+      throw erroHttp(400, `Taxa de serviço fixa (${fmtCentavos(body.taxaServicoCentavos)}) maior que o subtotal (${fmtCentavos(subtotalCentavos)}).`);
     return { taxaCentavos: body.taxaServicoCentavos, percentual: null };
   }
   const percentual = body?.taxaServicoPercentual ?? configCasa().taxaServicoPadraoPercentual;
@@ -1447,15 +1567,18 @@ function descontoValido(body, maximoCentavos) {
 
 app.get('/api/comandas', auth, (req, res) => {
   const status = req.query.status || 'ABERTA';
+  // Portaria abre/consulta ABERTAS; valores de fechadas são do caixa.
+  if (req.usuario.perfil === 'PORTARIA' && status !== 'ABERTA')
+    return res.status(403).json({ erro: 'Acesso negado: a portaria consulta apenas comandas abertas.' });
   let lista = db.prepare('SELECT * FROM comandas WHERE status=? AND estabelecimento_id=? ORDER BY numero').all(status, estabAtual());
   // Garçom consulta abertas de todos (precisa trabalhar); fechadas só as dele.
   // "Dele" = abriu OU lançou item nela — depois da regra da portaria o
   // responsável da abertura é a portaria, não o garçom.
   if (ehGarcom(req.usuario) && status === 'FECHADA') {
     const minhas = new Set(db.prepare(
-      `SELECT DISTINCT comanda_numero FROM itens WHERE estabelecimento_id=? AND lancadoPor IN (?,?)`)
-      .all(estabAtual(), req.usuario.login, req.usuario.nome).map(r => r.comanda_numero));
-    lista = lista.filter(c => c.responsavel === req.usuario.login || c.responsavel === req.usuario.nome || minhas.has(c.numero));
+      `SELECT DISTINCT comanda_numero FROM itens WHERE estabelecimento_id=? AND lancadoPor=?`)
+      .all(estabAtual(), req.usuario.login).map(r => r.comanda_numero));
+    lista = lista.filter(c => c.responsavel === req.usuario.login || minhas.has(c.numero));
   }
   res.json(lista.map(c => comandaComItens(c.numero)));
 });
@@ -1463,9 +1586,11 @@ app.get('/api/comandas', auth, (req, res) => {
 app.get('/api/comandas/:numero', auth, (req, res) => {
   const c = comandaComItens(Number(req.params.numero));
   if (!c) return res.status(404).json({ erro: 'Comanda não encontrada.' });
+  if (req.usuario.perfil === 'PORTARIA' && c.status !== 'ABERTA')
+    return res.status(403).json({ erro: 'Acesso negado: a portaria consulta apenas comandas abertas.' });
   if (ehGarcom(req.usuario) && c.status === 'FECHADA') {
-    const lancei = db.prepare('SELECT count(*) n FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND lancadoPor IN (?,?)').get(c.numero, estabAtual(), req.usuario.login, req.usuario.nome).n > 0;
-    if (c.responsavel !== req.usuario.login && c.responsavel !== req.usuario.nome && !lancei)
+    const lancei = db.prepare('SELECT count(*) n FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND lancadoPor=?').get(c.numero, estabAtual(), req.usuario.login).n > 0;
+    if (c.responsavel !== req.usuario.login && !lancei)
       return res.status(403).json({ erro: 'Acesso negado: essa comanda fechada não é sua.' });
   }
   res.json(c);
@@ -1473,6 +1598,10 @@ app.get('/api/comandas/:numero', auth, (req, res) => {
 
 app.post('/api/comandas', auth, exigir('PORTARIA', 'CAIXA', 'ADMINISTRADOR'), (req, res) => {
   const { tipo, cliente, obs, clienteId } = req.body || {};
+  if (tipo !== undefined && tipo !== null && typeof tipo !== 'string')
+    return res.status(400).json({ erro: 'Tipo de comanda inválido.' });
+  if (clienteId !== undefined && clienteId !== null && !Number.isInteger(clienteId))
+    return res.status(400).json({ erro: 'clienteId inválido.' });
   if (!textoCurto(cliente, 80) || !textoCurto(obs, 200))
     return res.status(400).json({ erro: 'Nome/identificação até 80 caracteres e observação até 200.' });
   if (clienteId !== undefined && clienteId !== null
@@ -1546,14 +1675,25 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
     return res.status(400).json({ erro: 'rodadaId inválido.' });
   if (chave) {
     // Dedupe ANTES das validações de negócio: o lançamento já entrou;
-    // o reenvio é só a confirmação que se perdeu no caminho.
+    // o reenvio é só a confirmação que se perdeu no caminho. Mas a
+    // chave precisa ser DO MESMO lançamento: reuso em outra comanda/
+    // produto é erro claro (409), não "sucesso" sem lançar nada; e
+    // item já desfeito/cancelado não volta como sucesso.
     const ja = db.prepare('SELECT * FROM lancamentos_idempotentes WHERE usuario_login=? AND chave=? AND estabelecimento_id=?')
       .get(req.usuario.login, chave, estabAtual());
-    if (ja)
+    if (ja) {
+      if (ja.comanda_numero !== Number(req.params.numero)
+          || (Number.isInteger(req.body?.produtoId) && ja.produto_id !== req.body.produtoId))
+        return res.status(409).json({ erro: 'Chave de idempotência já usada em outro lançamento. Gere uma nova chave.' });
+      const itemJa = db.prepare('SELECT status FROM itens WHERE id=? AND estabelecimento_id=?')
+        .get(ja.item_id, estabAtual());
+      if (!itemJa || itemJa.status !== 'ATIVO')
+        return res.status(409).json({ erro: 'Este lançamento já foi desfeito ou cancelado.' });
       return res.status(200).json({
         ok: true, duplicado: true, itemId: ja.item_id,
         comanda: comandaComItens(ja.comanda_numero),
       });
+    }
   }
   const c = db.prepare('SELECT * FROM comandas WHERE numero=? AND status=? AND estabelecimento_id=?').get(req.params.numero, 'ABERTA', estabAtual());
   if (!c) {
@@ -1568,7 +1708,11 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
   const p = db.prepare('SELECT * FROM produtos WHERE id=? AND ativo=1 AND estabelecimento_id=?').get(req.body?.produtoId, estabAtual());
   if (!p) return res.status(404).json({ erro: 'Produto inválido ou inativo.' });
   const qtd = Number(req.body?.qtd);
-  if (!qtd || qtd <= 0) return res.status(400).json({ erro: 'Quantidade inválida.' });
+  if (!Number.isInteger(qtd) || qtd < 1 || qtd > 1000)
+    return res.status(400).json({ erro: 'Quantidade inválida: inteiro de 1 a 1000.' });
+  if ((req.body?.opcao !== undefined && req.body?.opcao !== null && typeof req.body.opcao !== 'string')
+      || (req.body?.obs !== undefined && req.body?.obs !== null && typeof req.body.obs !== 'string'))
+    return res.status(400).json({ erro: 'Opção e observação precisam ser texto.' });
   const opcoes = opcoesDe(p);
   const opcao = (req.body?.opcao || '').trim();
   if (opcoes.length > 0 && !opcoes.includes(opcao))
@@ -1589,8 +1733,8 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
       }
       if (controlaEstoque(p)) db.prepare('UPDATE produtos SET estoque=estoque-? WHERE id=? AND estabelecimento_id=?').run(qtd, p.id, estabAtual());
       const r = db.prepare(`INSERT INTO itens
-        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id)
-        VALUES (?,?,?,?,?,'ATIVO',?,?,?,?)`).run(c.numero, p.id, qtd, p.precoCentavos, obs, req.usuario.login, agora(), estabAtual(), rodadaId);
+        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id, baixou_estoque)
+        VALUES (?,?,?,?,?,'ATIVO',?,?,?,?,?)`).run(c.numero, p.id, qtd, p.precoCentavos, obs, req.usuario.login, agora(), estabAtual(), rodadaId, controlaEstoque(p) ? 1 : 0);
       const itemId = Number(r.lastInsertRowid);
       gravarUltimaOpcao(req.usuario.id, estabAtual(), p.id, opcao);
       if (chave)
@@ -1616,14 +1760,23 @@ app.post('/api/itens/:id/cancelar', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req
   const item = db.prepare('SELECT * FROM itens WHERE id=? AND status=? AND estabelecimento_id=?').get(req.params.id, 'ATIVO', estabAtual());
   if (!item) return res.status(404).json({ erro: 'Item não encontrado ou já cancelado.' });
   if (item.pago) return res.status(400).json({ erro: 'Item já pago em pagamento parcial não pode ser cancelado.' });
+  // Venda FECHADA não se cancela por aqui: mexeria em caixa, comissão,
+  // estoque e fiado sem ajustar nenhum deles. Estorno é fluxo próprio.
+  const comandaItem = db.prepare('SELECT status FROM comandas WHERE numero=? AND estabelecimento_id=?')
+    .get(item.comanda_numero, estabAtual());
+  if (!comandaItem || comandaItem.status !== 'ABERTA')
+    return res.status(409).json({ erro: 'A comanda já está fechada e o item não pode ser cancelado.' });
+  if (req.body?.motivo !== undefined && req.body?.motivo !== null && typeof req.body.motivo !== 'string')
+    return res.status(400).json({ erro: 'Motivo do cancelamento precisa ser texto.' });
   const motivo = (req.body?.motivo || '').trim();
   if (!motivo) return res.status(400).json({ erro: 'Motivo do cancelamento é obrigatório.' });
   if (motivo.length > 200) return res.status(400).json({ erro: 'Motivo do cancelamento até 200 caracteres.' });
   const p = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(item.produto_id, estabAtual());
   try {
     db.transaction(() => {
-      if (controlaEstoque(p)) db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?').run(item.qtd, p.id, estabAtual());
-      db.prepare("UPDATE itens SET status='CANCELADO' WHERE id=? AND estabelecimento_id=?").run(item.id, estabAtual());
+      if (item.baixou_estoque === 1 || (item.baixou_estoque == null && p && controlaEstoque(p)))
+        db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?').run(item.qtd, p.id, estabAtual());
+      db.prepare("UPDATE itens SET status='CANCELADO', cancelado_em=? WHERE id=? AND estabelecimento_id=?").run(agora(), item.id, estabAtual());
       registrar(`Item #${item.id} ${item.qtd}x ${p.nome} CANCELADO na comanda #${item.comanda_numero} | Motivo: ${motivo} | Por: ${req.usuario.login}`);
     })();
     res.json({ ok: true });
@@ -1748,8 +1901,12 @@ app.post('/api/comandas/:numero/repetir-rodada', auth, exigir('GARCOM', 'ADMINIS
   const ja = db.prepare('SELECT * FROM lancamentos_idempotentes WHERE usuario_login=? AND chave=? AND estabelecimento_id=?')
     .get(req.usuario.login, chave, estabAtual());
   if (ja) {
+    if (ja.comanda_numero !== numero)
+      return res.status(409).json({ erro: 'Chave de idempotência já usada em outra comanda. Gere uma nova chave.' });
     const primeiro = db.prepare('SELECT * FROM itens WHERE id=? AND estabelecimento_id=?')
       .get(ja.item_id, estabAtual());
+    if (!primeiro || primeiro.status !== 'ATIVO')
+      return res.status(409).json({ erro: 'Esta rodada já foi desfeita ou cancelada.' });
     const itensRodada = primeiro && primeiro.rodada_id
       ? db.prepare(`SELECT * FROM itens WHERE rodada_id=? AND lancadoPor=? AND estabelecimento_id=? ORDER BY id`)
           .all(primeiro.rodada_id, req.usuario.login, estabAtual())
@@ -1799,9 +1956,10 @@ app.post('/api/comandas/:numero/repetir-rodada', auth, exigir('GARCOM', 'ADMINIS
             .run(a.qtd, a.produtoId, estabAtual());
         const obs = a.opcao ? `Opção: ${a.opcao}` : '';
         const r = db.prepare(`INSERT INTO itens
-          (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id)
-          VALUES (?,?,?,?,?,'ATIVO',?,?,?,?)`)
-          .run(numero, a.produtoId, a.qtd, a.precoUnitCentavos, obs, req.usuario.login, agora(), estabAtual(), novoRodadaId);
+          (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id, baixou_estoque)
+          VALUES (?,?,?,?,?,'ATIVO',?,?,?,?,?)`)
+          .run(numero, a.produtoId, a.qtd, a.precoUnitCentavos, obs, req.usuario.login, agora(), estabAtual(), novoRodadaId,
+            a.categoria !== 'QUARTO' && a.categoria !== 'SERVICO' ? 1 : 0);
         lancados.push({ itemId: Number(r.lastInsertRowid), produtoId: a.produtoId, qtd: a.qtd, opcao: a.opcao });
         gravarUltimaOpcao(req.usuario.id, estabAtual(), a.produtoId, a.opcao);
       }
@@ -1860,12 +2018,12 @@ app.post('/api/itens/:id/desfazer', auth, exigir('GARCOM', 'ADMINISTRADOR'), (re
     .get(item.produto_id, estabAtual());
   try {
     db.transaction(() => {
-      const upd = db.prepare(`UPDATE itens SET status='CANCELADO',
-          obs=COALESCE(obs,'') || ' (desfeito pelo autor em até 30s)'
+      const upd = db.prepare(`UPDATE itens SET status='CANCELADO', cancelado_em=?,
+          obs=COALESCE(obs,'') || ' | desfeito pelo autor em até 30s'
         WHERE id=? AND estabelecimento_id=? AND status='ATIVO' AND pago=0`)
-        .run(item.id, estabAtual());
+        .run(agora(), item.id, estabAtual());
       if (upd.changes === 0) throw erroHttp(409, 'Este item não pode mais ser desfeito.');
-      if (p && controlaEstoque(p))
+      if (p && (item.baixou_estoque === 1 || (item.baixou_estoque == null && controlaEstoque(p))))
         db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?')
           .run(item.qtd, p.id, estabAtual());
       registrar(`Item #${item.id} ${item.qtd}x ${p ? p.nome : 'produto ' + item.produto_id} DESFEITO na comanda #${item.comanda_numero} por ${req.usuario.login} (janela de 30s, estoque devolvido)`);
@@ -1888,15 +2046,17 @@ app.post('/api/comandas/:numero/transferir', auth, exigir('CAIXA', 'ADMINISTRADO
   if (!item) return res.status(404).json({ erro: 'Item inválido.' });
   if (item.pago) return res.status(400).json({ erro: 'Item já pago em pagamento parcial não pode ser transferido.' });
   const qtd = Number(req.body?.qtd);
-  if (!qtd || qtd <= 0 || qtd > item.qtd) return res.status(400).json({ erro: 'Quantidade inválida.' });
+  if (!Number.isInteger(qtd) || qtd < 1 || qtd > item.qtd) return res.status(400).json({ erro: 'Quantidade inválida.' });
   try {
     db.transaction(() => {
       if (qtd === item.qtd) db.prepare("UPDATE itens SET status='TRANSFERIDO' WHERE id=? AND estabelecimento_id=?").run(item.id, estabAtual());
       else db.prepare('UPDATE itens SET qtd=qtd-? WHERE id=? AND estabelecimento_id=?').run(qtd, item.id, estabAtual());
       db.prepare(`INSERT INTO itens
-        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id)
-        VALUES (?,?,?,?,?,'ATIVO',?,?,?)`).run(dest.numero, item.produto_id, qtd, item.precoUnitCentavos,
-          (item.obs || '') + ` (transferido da #${origem.numero})`, req.usuario.login, agora(), estabAtual());
+        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, baixou_estoque)
+        VALUES (?,?,?,?,?,'ATIVO',?,?,?,?)`).run(dest.numero, item.produto_id, qtd, item.precoUnitCentavos,
+          // " | " separa da opção: opcaoDoItem lê "Opção: X" limpo.
+          (item.obs ? item.obs + ' | ' : '') + `transferido da #${origem.numero}`,
+          req.usuario.login, agora(), estabAtual(), item.baixou_estoque);
       registrar(`Transferência: ${qtd}x da comanda #${origem.numero} para #${dest.numero} por ${req.usuario.login}`);
     })();
     res.json({ ok: true, destino: comandaComItens(dest.numero) });
@@ -1920,9 +2080,10 @@ app.post('/api/comandas/:numero/juntar', auth, exigir('CAIXA', 'ADMINISTRADOR'),
       for (const i of ativos) {
         db.prepare("UPDATE itens SET status='TRANSFERIDO' WHERE id=? AND estabelecimento_id=?").run(i.id, estabAtual());
         db.prepare(`INSERT INTO itens
-          (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id)
-          VALUES (?,?,?,?,?,'ATIVO',?,?,?)`).run(dest.numero, i.produto_id, i.qtd, i.precoUnitCentavos,
-            (i.obs || '') + ` (juntado da #${origem.numero})`, i.lancadoPor, agora(), estabAtual());
+          (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, baixou_estoque, rodada_id)
+          VALUES (?,?,?,?,?,'ATIVO',?,?,?,?,?)`).run(dest.numero, i.produto_id, i.qtd, i.precoUnitCentavos,
+            (i.obs ? i.obs + ' | ' : '') + `juntado da #${origem.numero}`,
+            i.lancadoPor, agora(), estabAtual(), i.baixou_estoque, i.rodada_id);
       }
       db.prepare("UPDATE comandas SET status='FECHADA', fechamento=?, formaPagamento=?, totalFinalCentavos=0 WHERE numero=? AND estabelecimento_id=?")
         .run(agora(), `JUNTADA A #${dest.numero}`, origem.numero, estabAtual());
@@ -2034,7 +2195,8 @@ app.post('/api/comandas/:numero/pagamento-parcial', auth, exigir('CAIXA', 'ADMIN
 app.post('/api/comandas/:numero/fechar', auth, exigir('CAIXA', 'ADMINISTRADOR'), async (req, res) => {
   const c = comandaComItens(Number(req.params.numero));
   if (!c || c.status !== 'ABERTA') return res.status(404).json({ erro: 'Comanda não encontrada ou fechada.' });
-  if (c.subtotalCentavos === 0) return res.status(400).json({ erro: 'Comanda vazia, nada a fechar.' });
+  // Comanda vazia (aberta por engano) ou só com itens de preço zero
+  // fecha como SEM_PAGAMENTO total 0 — antes ficava presa para sempre.
   try {
     const subRestante = c.subtotalRestanteCentavos;
     const { taxaCentavos, percentual } = calcularTaxa(req.body, subRestante);
@@ -2078,16 +2240,13 @@ app.post('/api/comandas/:numero/fechar', auth, exigir('CAIXA', 'ADMINISTRADOR'),
   }
 });
 // Taxa/desconto de um pagamento parcial são gravados em cada parcela
-// dele; para somar sem duplicar, agrupa por (data, subtotal, taxa,
-// desconto) — parcelas do mesmo ato compartilham esses valores.
-// (Pagamentos parciais distintos no mesmo segundo com valores iguais
-// somariam uma vez só neste total informativo da comanda; o valor
-// cobrado de verdade está nas parcelas e no totalFinal.)
+// dele; para somar sem duplicar, agrupa pelo grupo_id do ato (v3.1.0;
+// legado sem grupo cai no agrupamento por data/valores).
 function somaDistintaParciais(c, campo) {
   const vistos = new Set();
   let soma = 0;
   for (const pg of c.pagamentos.filter(x => x.tipo === 'PARCIAL_SELECAO')) {
-    const chave = [pg.data, pg.subtotalCentavos, pg.taxaServicoCentavos, pg.descontoCentavos].join('|');
+    const chave = pg.grupo_id || [pg.data, pg.subtotalCentavos, pg.taxaServicoCentavos, pg.descontoCentavos].join('|');
     if (vistos.has(chave)) continue;
     vistos.add(chave);
     soma += pg[campo] ?? 0;
@@ -2112,8 +2271,8 @@ function somaDistintaParciais(c, campo) {
 // o subtotal dos itens dele e o total final da comanda.
 app.get('/api/minhas-vendas', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
   const u = req.usuario;
-  const taxa = u.taxaComissao || configCasa().comissaoPadraoPercentual;
-  const mes = new Date().toISOString().slice(0, 7); // yyyy-MM
+  const taxa = taxaDoUsuario(u);
+  const mes = mesLocalAtual(); // mês do relógio do bar
   // Exclui JUNTADA e qualquer comanda com parcela FIADO (mesmo mista):
   // decisão FASE 2 — se parte foi fiado, a comanda inteira sai da base.
   const fechadas = db.prepare(`
@@ -2121,19 +2280,19 @@ app.get('/api/minhas-vendas', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res
     AND formaPagamento NOT LIKE 'JUNTADA%' AND formaPagamento <> 'FIADO'
     AND NOT EXISTS (SELECT 1 FROM pagamentos pg WHERE pg.comanda_numero=comandas.numero
       AND pg.estabelecimento_id=comandas.estabelecimento_id AND pg.forma='FIADO')
-    AND substr(fechamento,1,7)=?
-    ORDER BY fechamento`).all(estabAtual(), mes);
+    AND substr(datetime(fechamento, ?),1,7)=?
+    ORDER BY fechamento`).all(estabAtual(), FUSO_SQL, mes);
   const historico = [];
   let totalCentavos = 0;
   const porDia = {};
   for (const c of fechadas) {
     const sub = db.prepare(`
       SELECT COALESCE(SUM(qtd * precoUnitCentavos), 0) AS sub
-      FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND status='ATIVO' AND lancadoPor IN (?,?)`)
-      .get(c.numero, estabAtual(), u.login, u.nome).sub;
+      FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND status='ATIVO' AND lancadoPor=?`)
+      .get(c.numero, estabAtual(), u.login).sub;
     if (!sub || sub <= 0) continue;
     totalCentavos += sub;
-    const dia = (c.fechamento || '').slice(0, 10);
+    const dia = dataLocalDe(c.fechamento);
     porDia[dia] = (porDia[dia] || 0) + sub;
     historico.push({ ...c, subtotalGarcomCentavos: sub });
   }
@@ -2153,11 +2312,15 @@ app.get('/api/relatorios', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req, res) =>
   catch (e) { return res.status(e.status).json({ erro: e.message }); }
   const funcionario = req.query.funcionario;
   let comandas = db.prepare('SELECT * FROM comandas WHERE estabelecimento_id=? ORDER BY numero').all(estabAtual());
-  if (periodo.de || periodo.ate)
-    comandas = comandas.filter(c => noPeriodo(c.abertura, periodo.de, periodo.ate) || noPeriodo(c.fechamento, periodo.de, periodo.ate));
   if (funcionario) comandas = comandas.filter(c => c.responsavel === funcionario);
-  const abertas = comandas.filter(c => c.status === 'ABERTA');
-  const fechadas = comandas.filter(c => c.status === 'FECHADA' && !String(c.formaPagamento || '').startsWith('JUNTADA'));
+  // Período (dias locais do bar): abertas pela abertura, fechadas SÓ
+  // pelo fechamento — somar dias não dobra a receita.
+  const temPeriodo = periodo.de || periodo.ate;
+  const abertas = comandas.filter(c => c.status === 'ABERTA'
+    && (!temPeriodo || noPeriodo(c.abertura, periodo.de, periodo.ate)));
+  const fechadas = comandas.filter(c => c.status === 'FECHADA'
+    && !String(c.formaPagamento || '').startsWith('JUNTADA')
+    && (!temPeriodo || noPeriodo(c.fechamento, periodo.de, periodo.ate)));
   // Por forma: soma das PARCELAS (pagamento misto entra dividido).
   // Comanda antiga sem parcelas (migrada) usa forma/total da comanda.
   const porFormaCentavos = {};
@@ -2173,6 +2336,7 @@ app.get('/api/relatorios', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req, res) =>
     JOIN produtos p ON p.id=i.produto_id AND p.estabelecimento_id=i.estabelecimento_id
     WHERE i.status='CANCELADO' AND i.estabelecimento_id=?`).all(estabAtual())
     .filter(i => !funcionario || i.lancadoPor === funcionario)
+    .filter(i => !temPeriodo || noPeriodo(i.cancelado_em, periodo.de, periodo.ate))
     .map(i => ({ ...i, pago: !!i.pago, subtotalCentavos: i.qtd * i.precoUnitCentavos }));
   res.json({
     abertas: { qtd: abertas.length, totalParcialCentavos: abertas.reduce((s2, c) => s2 + comandaComItens(c.numero).subtotalRestanteCentavos, 0) },
@@ -2192,7 +2356,15 @@ app.get('/api/usuarios', auth, exigir('ADMINISTRADOR'), (req, res) => {
 });
 
 app.post('/api/usuarios', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  // Login é único global: admin de demonstração não pode reservar
+  // logins (nem travar o setup do dono) — a demo já tem os 4 perfis.
+  if (req.estabelecimento.demo)
+    return res.status(403).json({ erro: 'Demonstração não cria usuários. Entre com os perfis de demonstração.' });
   const { nome, senha, perfil, taxaComissao } = req.body || {};
+  if (!textoCurto(nome, 80) || (nome !== undefined && nome !== null && typeof nome !== 'string'))
+    return res.status(400).json({ erro: 'Nome do usuário até 80 caracteres.' });
+  if (taxaComissao !== undefined && taxaComissao !== null && !taxaComissaoValida(taxaComissao))
+    return res.status(400).json({ erro: 'taxaComissao inválida: percentual entre 0 e 100.' });
   const login = normalizarLogin(req.body?.login);
   if (!['GARCOM', 'CAIXA', 'ADMINISTRADOR', 'PORTARIA'].includes(perfil)) return res.status(400).json({ erro: 'Perfil inválido.' });
   if (!loginValido(login))
@@ -2201,7 +2373,7 @@ app.post('/api/usuarios', auth, exigir('ADMINISTRADOR'), (req, res) => {
     return res.status(400).json({ erro: `Senha precisa de no mínimo ${senhaMinima(perfil)} caracteres para o perfil ${perfil}.` });
   if (db.prepare('SELECT * FROM usuarios WHERE login=?').get(login)) return res.status(409).json({ erro: 'Login já existe.' });
   const { salt, hash } = criarHash(senha);
-  const taxa = taxaComissao || configCasa().comissaoPadraoPercentual;
+  const taxa = taxaComissao ?? configCasa().comissaoPadraoPercentual; // 0% é válido
   const r = db.prepare(`INSERT INTO usuarios
     (nome, login, senhaHash, salt, perfil, ativo, taxaComissao, trocarSenha, estabelecimento_id)
     VALUES (?,?,?,?,?,1,?,1,?)`)
@@ -2236,6 +2408,7 @@ app.post('/api/usuarios/:id/redefinir-senha', auth, exigir('ADMINISTRADOR'), (re
     return res.status(400).json({ erro: `Nova senha precisa de no mínimo ${senhaMinima(u.perfil)} caracteres para o perfil ${u.perfil}.` });
   const { salt, hash } = criarHash(nova);
   db.prepare('UPDATE usuarios SET senhaHash=?, salt=?, tentativas=0, bloqueado=0, bloqueado_ate=NULL, trocarSenha=1 WHERE id=?').run(hash, salt, u.id);
+  db.prepare('DELETE FROM sessoes WHERE usuario_id=?').run(u.id); // expulsa sessão antiga
   registrar(`Senha redefinida: ${u.login} por ${req.usuario.login} — deve trocar a senha no primeiro acesso`);
   res.json({ ok: true });
 });
@@ -2341,6 +2514,8 @@ app.post('/api/clientes/:id/baixas', auth, exigir('ADMINISTRADOR', 'CAIXA'), (re
   const cl = db.prepare('SELECT * FROM clientes WHERE id=? AND estabelecimento_id=?').get(req.params.id, estabAtual());
   if (!cl) return res.status(404).json({ erro: 'Cliente não encontrado.' });
   const { valorCentavos, comandaNumero, obs } = req.body || {};
+  if (!textoCurto(obs, 200))
+    return res.status(400).json({ erro: 'Observação da baixa até 200 caracteres.' });
   const forma = String(req.body?.forma || '').toUpperCase();
   if (!FORMAS_PAGAMENTO.includes(forma) || forma === 'FIADO')
     return res.status(400).json({ erro: 'Forma da baixa inválida: use DINHEIRO, PIX, DEBITO ou CREDITO.' });
@@ -2392,7 +2567,7 @@ function vendasNoPeriodo(de, ate) {
   };
 }
 app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeLocal(); // dia do relógio do bar
   const dHoje = new Date(hoje + 'T00:00:00Z');
   const diaSemana = (dHoje.getUTCDay() + 6) % 7; // segunda = 0
   const segunda = new Date(dHoje.getTime() - diaSemana * 86400000).toISOString().slice(0, 10);
@@ -2410,8 +2585,8 @@ app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => 
     FROM itens i JOIN produtos p ON p.id=i.produto_id AND p.estabelecimento_id=i.estabelecimento_id
     JOIN comandas c ON c.numero=i.comanda_numero AND c.estabelecimento_id=i.estabelecimento_id
     WHERE i.status='ATIVO' AND i.estabelecimento_id=? AND c.status='FECHADA'
-      AND c.formaPagamento NOT LIKE 'JUNTADA%' AND substr(c.fechamento,1,7)=?
-    GROUP BY p.id ORDER BY receitaCentavos DESC LIMIT 5`).all(estabAtual(), mes);
+      AND c.formaPagamento NOT LIKE 'JUNTADA%' AND substr(datetime(c.fechamento, ?),1,7)=?
+    GROUP BY p.id ORDER BY receitaCentavos DESC LIMIT 5`).all(estabAtual(), FUSO_SQL, mes);
   // Vendas por forma no mês, das parcelas (misto dividido).
   const porFormaCentavos = {};
   for (const c of vMes.lista) {
@@ -2426,13 +2601,13 @@ app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => 
     const baseCentavos = db.prepare(`
       SELECT COALESCE(SUM(i.qtd * i.precoUnitCentavos),0) AS s
       FROM itens i JOIN comandas c ON c.numero=i.comanda_numero AND c.estabelecimento_id=i.estabelecimento_id
-      WHERE i.status='ATIVO' AND i.estabelecimento_id=? AND i.lancadoPor IN (?,?)
+      WHERE i.status='ATIVO' AND i.estabelecimento_id=? AND i.lancadoPor=?
         AND c.status='FECHADA' AND c.formaPagamento NOT LIKE 'JUNTADA%'
         AND c.formaPagamento <> 'FIADO'
         AND NOT EXISTS (SELECT 1 FROM pagamentos pg WHERE pg.comanda_numero=c.numero
           AND pg.estabelecimento_id=c.estabelecimento_id AND pg.forma='FIADO')
-        AND substr(c.fechamento,1,7)=?`).get(estabAtual(), g.login, g.nome, mes).s;
-    const taxa = g.taxaComissao || configCasa().comissaoPadraoPercentual;
+        AND substr(datetime(c.fechamento, ?),1,7)=?`).get(estabAtual(), g.login, FUSO_SQL, mes).s;
+    const taxa = taxaDoUsuario(g);
     return {
       login: g.login, nome: g.nome, vendasCentavos: baseCentavos,
       taxaComissao: taxa, comissaoCentavos: percentualEmCentavos(baseCentavos, taxa),
@@ -2441,11 +2616,11 @@ app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => 
   // v3: série diária dos últimos 7 dias (hoje incluso) p/ o gráfico.
   const vendasUltimos7Dias = [];
   {
-    const porDia = new Map(db.prepare(`SELECT substr(fechamento,1,10) AS dia,
+    const porDia = new Map(db.prepare(`SELECT substr(datetime(fechamento, ?),1,10) AS dia,
         COALESCE(SUM(totalFinalCentavos),0) AS totalCentavos
       FROM comandas WHERE status='FECHADA' AND estabelecimento_id=?
-        AND formaPagamento NOT LIKE 'JUNTADA%' AND substr(fechamento,1,10)>=?
-      GROUP BY dia`).all(estabAtual(),
+        AND formaPagamento NOT LIKE 'JUNTADA%' AND substr(datetime(fechamento, ?),1,10)>=?
+      GROUP BY dia`).all(FUSO_SQL, estabAtual(), FUSO_SQL,
         new Date(dHoje.getTime() - 6 * 86400000).toISOString().slice(0, 10))
       .map(r => [r.dia, r.totalCentavos]));
     for (let i = 6; i >= 0; i--) {
@@ -2527,8 +2702,10 @@ app.get('/api/relatorios/margem', auth, exigir('ADMINISTRADOR'), (req, res) => {
 // Separador ; e BOM UTF-8 para abrir certo no Excel pt-BR. Valores
 // em reais com vírgula decimal + coluna em centavos para conferência.
 const csvCelula = (v) => {
-  const t = String(v ?? '');
-  return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  let t = String(v ?? '');
+  // Nome começando com = + - @ viraria fórmula no Excel/LibreOffice.
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
 };
 const csvReais = (centavos) => (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
 function enviarCsv(res, nomeArquivo, cabecalho, linhas) {
@@ -2562,14 +2739,14 @@ app.get('/api/export/funcionarios.csv', auth, exigir('ADMINISTRADOR', 'CAIXA'), 
     const itens = db.prepare(`
       SELECT i.qtd, i.precoUnitCentavos, c.fechamento, c.formaPagamento, c.numero
       FROM itens i JOIN comandas c ON c.numero=i.comanda_numero AND c.estabelecimento_id=i.estabelecimento_id
-      WHERE i.status='ATIVO' AND i.estabelecimento_id=? AND i.lancadoPor IN (?,?)
+      WHERE i.status='ATIVO' AND i.estabelecimento_id=? AND i.lancadoPor=?
         AND c.status='FECHADA' AND c.formaPagamento NOT LIKE 'JUNTADA%'
         AND c.formaPagamento <> 'FIADO'
         AND NOT EXISTS (SELECT 1 FROM pagamentos pg WHERE pg.comanda_numero=c.numero
-          AND pg.estabelecimento_id=c.estabelecimento_id AND pg.forma='FIADO')`).all(estabAtual(), u.login, u.nome)
+          AND pg.estabelecimento_id=c.estabelecimento_id AND pg.forma='FIADO')`).all(estabAtual(), u.login)
       .filter(l => noPeriodo(l.fechamento, periodo.de, periodo.ate));
     const vendasCentavos = itens.reduce((s2, l) => s2 + l.qtd * l.precoUnitCentavos, 0);
-    const taxa = u.taxaComissao || configCasa().comissaoPadraoPercentual;
+    const taxa = taxaDoUsuario(u);
     return [u.login, u.nome, u.perfil, new Set(itens.map(l => l.numero)).size,
       csvReais(vendasCentavos), vendasCentavos, taxa,
       csvReais(percentualEmCentavos(vendasCentavos, taxa))];
@@ -2637,10 +2814,11 @@ app.get('/api/auditoria', auth, exigir('ADMINISTRADOR'), (req, res) => {
 // Impressora térmica de rede/USB direta fica para a implantação com
 // hardware — ver README.
 function podeVerComanda(usuario, c) {
+  if (usuario.perfil === 'PORTARIA') return c.status === 'ABERTA';
   if (!(ehGarcom(usuario) && c.status === 'FECHADA')) return true;
-  const lancei = db.prepare('SELECT count(*) n FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND lancadoPor IN (?,?)')
-    .get(c.numero, estabAtual(), usuario.login, usuario.nome).n > 0;
-  return c.responsavel === usuario.login || c.responsavel === usuario.nome || lancei;
+  const lancei = db.prepare('SELECT count(*) n FROM itens WHERE comanda_numero=? AND estabelecimento_id=? AND lancadoPor=?')
+    .get(c.numero, estabAtual(), usuario.login).n > 0;
+  return c.responsavel === usuario.login || lancei;
 }
 app.get('/api/comandas/:numero/recibo', auth, (req, res) => {
   const c = comandaComItens(Number(req.params.numero));
@@ -2732,14 +2910,33 @@ function configNfcePublica(estabelecimentoId = estabAtual()) {
 app.get('/api/configuracoes/nfce', auth, exigir('ADMINISTRADOR'), (req, res) => {
   res.json(configNfcePublica());
 });
+function urlNfceSegura(u) {
+  // Sem SSRF: só https e host público. http/endereço interno só com
+  // NOX_NFCE_URL_LOCAL=1 (testes com provedor fake local).
+  if (process.env.NOX_NFCE_URL_LOCAL === '1') return ['http:', 'https:'].includes(u.protocol);
+  if (u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false;
+  if (host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) return false;
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+        || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127))
+      return false;
+  }
+  return true;
+}
 app.put('/api/configuracoes/nfce', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  if (req.estabelecimento.demo)
+    return res.status(403).json({ erro: 'Demonstração não configura NFC-e.' });
   const b = req.body || {};
   if (b.provedor !== undefined && !['', 'focusnfe', 'plugnotas', 'outro'].includes(String(b.provedor).toLowerCase()))
     return res.status(400).json({ erro: 'Provedor de NFC-e inválido: use focusnfe, plugnotas ou outro.' });
   if (b.urlBase !== undefined && b.urlBase !== '') {
     let u; try { u = new URL(String(b.urlBase)); } catch { u = null; }
-    if (!u || !['http:', 'https:'].includes(u.protocol))
-      return res.status(400).json({ erro: 'URL base do provedor de NFC-e inválida (use http:// ou https://).' });
+    if (!u || !urlNfceSegura(u))
+      return res.status(400).json({ erro: 'URL base do provedor de NFC-e inválida: use https:// público do provedor.' });
   }
   if (b.ambiente !== undefined && !['homologacao', 'producao'].includes(b.ambiente))
     return res.status(400).json({ erro: 'Ambiente de NFC-e inválido: homologacao ou producao.' });
@@ -2805,8 +3002,22 @@ async function tentarEmitirNfce(numero, estabelecimentoId, login) {
     })),
     cliente: cliente ? { nome: cliente.nome, telefone: cliente.telefone, cpf: cliente.cpf || null } : null,
   };
-  db.prepare("UPDATE comandas SET nfce_status='pendente', nfce_erro=NULL WHERE numero=? AND estabelecimento_id=?")
-    .run(numero, estabelecimentoId);
+  // Trava atômica anti dupla emissão: só quem muda o status para
+  // 'pendente' chama o provedor. 'pendente' velho (>60s, processo
+  // morreu no meio) pode ser retomado.
+  const limitePendente = new Date(Date.now() - 60000).toISOString().slice(0, 19).replace('T', ' ');
+  const trava = db.prepare(`UPDATE comandas SET nfce_status='pendente', nfce_erro=NULL, nfce_tentativa_em=?
+    WHERE numero=? AND estabelecimento_id=?
+      AND (nfce_status IS NULL OR nfce_status='erro'
+        OR (nfce_status='pendente' AND (nfce_tentativa_em IS NULL OR nfce_tentativa_em<?)))`)
+    .run(agora(), numero, estabelecimentoId, limitePendente);
+  if (trava.changes === 0) {
+    const atual = db.prepare('SELECT nfce_status, nfce_chave, nfce_protocolo, nfce_url FROM comandas WHERE numero=? AND estabelecimento_id=?')
+      .get(numero, estabelecimentoId);
+    return { tentou: false, status: atual ? atual.nfce_status : null,
+      chave: atual?.nfce_chave || null, protocolo: atual?.nfce_protocolo || null, url: atual?.nfce_url || null,
+      erro: 'Emissão de NFC-e já em andamento ou concluída.' };
+  }
   try {
     const controle = new AbortController();
     const timer = setTimeout(() => controle.abort(), 8000);
@@ -2900,7 +3111,7 @@ function paginaCardapio(req, res) {
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cardápio indisponível</title>
-<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:40px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;overflow-wrap:anywhere}h1{font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0;padding:40px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;overflow-wrap:anywhere}h1{font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}</style>
 </head><body><h1>Cardápio indisponível</h1><p>Este cardápio não está disponível no momento.</p></body></html>`);
   const cardapio = cardapioPublico(estab);
   const secoes = cardapio.abas.map(aba => `
@@ -2910,13 +3121,13 @@ function paginaCardapio(req, res) {
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cardápio — ${escHtml(cardapio.nomeBar)}</title>
-<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-width:640px;width:100%}
-h1{color:#c9a227;letter-spacing:2px;text-align:center;font-size:clamp(22px,6vw,32px);overflow-wrap:anywhere}h2{color:#e8c95a;margin:26px 0 8px;font-size:18px;overflow-wrap:anywhere}
-.item{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #34345a}
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-width:640px;width:100%}
+h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;letter-spacing:2px;text-align:center;font-size:clamp(22px,6vw,32px);overflow-wrap:anywhere}h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin:26px 0 8px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}
+.item{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #2e2f55}
 .item span{min-width:0;overflow-wrap:anywhere}
-.item b{color:#e8c95a;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}footer{text-align:center;color:#a9a9c4;margin-top:30px;font-size:13px}</style>
+.item b{color:#e8c95a;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}footer{text-align:center;color:#a7a8c8;margin-top:30px;font-size:13px}</style>
 </head><body><h1>${escHtml(cardapio.nomeBar)}</h1>${secoes}
-<footer>Preços sujeitos a alteração.</footer></body></html>`);
+<footer>Preços sujeitos a alteração.<br><span style="color:#c9a227;letter-spacing:2px">NOX AUREA — noite dourada</span></footer></body></html>`);
 }
 app.get('/cardapio/:slug', paginaCardapio);
 app.get('/cardapio', paginaCardapio);
@@ -2930,9 +3141,9 @@ function paginaLegal(titulo, corpoHtml) {
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escHtml(titulo)} — NOX AUREA</title>
-<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
-h1{color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere}a{color:#e8c95a;overflow-wrap:anywhere}
-.preencher{background:#3a2f10;border:1px dashed #c9a227;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}a{color:#e8c95a;overflow-wrap:anywhere}
+.preencher{background:#2a2008;border:1px dashed #c9a227;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}</style>
 </head><body><h1>${escHtml(titulo)}</h1>
 <p><small>Versão ${TERMOS_VERSAO} — NOX AUREA, sistema de comandas para bares e casas noturnas.</small></p>
 ${corpoHtml}
@@ -3157,8 +3368,8 @@ app.get('/ajuda', (req, res) => {
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ajuda — NOX AUREA</title>
-<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
-h1{color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere}a{color:#e8c95a;overflow-wrap:anywhere}ol{padding-left:22px}li{margin:6px 0;overflow-wrap:anywhere}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}a{color:#e8c95a;overflow-wrap:anywhere}ol{padding-left:22px}li{margin:6px 0;overflow-wrap:anywhere}</style>
 </head><body><h1>Ajuda — NOX AUREA</h1>
 <p>Guia rápido por perfil. Dentro do sistema, a ajuda mostra só o seu perfil.</p>
 ${secoes}
@@ -3176,56 +3387,57 @@ app.get('/conheca', (req, res) => {
 <title>NOX AUREA — sistema de comandas para bares e casas noturnas</title>
 <meta name="description" content="Comandas, lançamento rápido do garçom, caixa, fiado, estoque e relatórios. Teste a demonstração em um clique.">
 <style>
-*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,-apple-system,sans-serif;background:#0d0d18;color:#f2ecd9;margin:0;line-height:1.55;overflow-wrap:break-word}img,svg{max-width:100%;height:auto}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(900px 480px at 85% -10%,rgba(201,162,39,.16),transparent 60%),radial-gradient(800px 500px at -10% 30%,rgba(64,72,180,.18),transparent 60%),#070812;background-attachment:fixed;color:#f2ecd9;margin:0;line-height:1.55;overflow-wrap:break-word}img,svg{max-width:100%;height:auto}
 a{color:#e8c95a;overflow-wrap:anywhere}.wrap{max-width:1080px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));width:100%}
 header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.logo{font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800;min-width:0;overflow-wrap:anywhere}
+.logo{font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800;min-width:0;overflow-wrap:anywhere}
 nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
-.logo small{display:block;letter-spacing:2px;font-size:11px;color:#a9a9c4;font-weight:400}
+.logo small{display:block;letter-spacing:2px;font-size:11px;color:#a7a8c8;font-weight:400}
 .btn{display:inline-block;background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;
  border:0;border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
 .btn.secundario{background:transparent;color:#e8c95a;border:1px solid #c9a227}
 .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;padding:36px 0 56px;align-items:center}
 .hero>*{min-width:0}
 @media(min-width:860px){.hero{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
-h1{font-size:clamp(30px,8vw,52px);line-height:1.08;margin:0 0 16px;overflow-wrap:anywhere}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,8vw,52px);line-height:1.08;margin:0 0 16px;overflow-wrap:anywhere}
+.assinatura{color:#c9a227;letter-spacing:3px;font-size:13px;text-transform:uppercase;margin:0 0 14px}
 h1 em{color:#e8c95a;font-style:normal}
 .sub{color:#cfc9b8;font-size:18px;margin:0 0 26px}
 .ctas{display:flex;gap:12px;flex-wrap:wrap}.ctas>*{min-width:0}
-.nota{color:#a9a9c4;font-size:14px;margin-top:12px}
-.fone{background:#17172a;border:1px solid #34345a;border-radius:28px;padding:16px;max-width:360px;margin:0 auto;width:100%;
+.nota{color:#a7a8c8;font-size:14px;margin-top:12px}
+.fone{background:linear-gradient(180deg,#171836,#0b0c1d);border:1px solid rgba(201,162,39,.45);border-radius:28px;padding:16px;max-width:360px;margin:0 auto;width:100%;
  box-shadow:0 24px 60px rgba(0,0,0,.55)}
-.fone .topo{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#a9a9c4;font-size:12px;margin-bottom:12px}
-.fone .comanda{background:#1f1f38;border:1px solid #34345a;border-radius:14px;padding:12px;margin-bottom:12px}
+.fone .topo{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#a7a8c8;font-size:12px;margin-bottom:12px}
+.fone .comanda{background:#171836;border:1px solid #2e2f55;border-radius:14px;padding:12px;margin-bottom:12px}
 .fone .comanda b{color:#e8c95a}
 .abas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.aba{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #34345a;color:#cfc9b8}
+.aba{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #2e2f55;color:#cfc9b8}
 .aba.ativa{background:#c9a227;color:#1a1607;font-weight:700;border-color:#c9a227}
 .grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
-.prod{background:#1f1f38;border:1px solid #34345a;border-radius:12px;padding:10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.prod{background:#171836;border:1px solid #2e2f55;border-radius:12px;padding:10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
 .prod b{display:block;color:#e8c95a;margin-top:2px}
 .barra-fixa{background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;border-radius:12px;
  padding:13px;text-align:center}
 section{padding:44px 0}
-h2{font-size:clamp(24px,6vw,34px);margin:0 0 10px;color:#f2ecd9;overflow-wrap:anywhere}
+h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(24px,6vw,34px);margin:0 0 10px;color:#f2ecd9;overflow-wrap:anywhere}
 h2 em{color:#e8c95a;font-style:normal}
 .lead{color:#cfc9b8;margin:0 0 26px;max-width:720px}
 .cartoes{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 @media(min-width:700px){.cartoes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(min-width:1000px){.cartoes.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.cartao{background:#17172a;border:1px solid #34345a;border-radius:16px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.cartao{background:linear-gradient(180deg,#171836,#11122a);border:1px solid #2e2f55;border-top:2px solid rgba(201,162,39,.55);border-radius:16px;padding:20px;min-width:0;overflow-wrap:anywhere}
 .cartao h3{margin:0 0 8px;color:#e8c95a;font-size:18px}
 .cartao p{margin:0;color:#cfc9b8}
 ul.recursos{columns:1;list-style:none;padding:0;margin:0}
 @media(min-width:700px){ul.recursos{columns:2}}
 ul.recursos li{padding:8px 0 8px 26px;position:relative;color:#cfc9b8;break-inside:avoid}
 ul.recursos li:before{content:"✓";position:absolute;left:0;color:#c9a227;font-weight:800}
-.preco{background:#17172a;border:1px solid #c9a227;border-radius:20px;padding:30px 16px;text-align:center;min-width:0}
+.preco{background:#11122a;border:1px solid #c9a227;border-radius:20px;padding:30px 16px;text-align:center;min-width:0}
 .preco .valor{font-size:clamp(24px,7.5vw,44px);font-weight:800;color:#e8c95a;overflow-wrap:anywhere}
-details{background:#17172a;border:1px solid #34345a;border-radius:14px;padding:16px 20px;margin-bottom:10px}
+details{background:#11122a;border:1px solid #2e2f55;border-radius:14px;padding:16px 20px;margin-bottom:10px}
 summary{cursor:pointer;font-weight:700;color:#f2ecd9}
 details p{color:#cfc9b8;margin:10px 0 0}
-footer{border-top:1px solid #34345a;padding:28px 0 calc(40px + env(safe-area-inset-bottom));color:#a9a9c4;font-size:14px;overflow-wrap:anywhere}
+footer{border-top:1px solid #2e2f55;padding:28px 0 calc(40px + env(safe-area-inset-bottom));color:#a7a8c8;font-size:14px;overflow-wrap:anywhere}
 #erro-demo{color:#ff9d9d;min-height:20px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -3235,6 +3447,7 @@ footer{border-top:1px solid #34345a;padding:28px 0 calc(40px + env(safe-area-ins
 </header>
 <div class="hero">
   <div>
+    <p class="assinatura">— noite dourada —</p>
     <h1>A comanda da noite, <em>sem fila e sem papel perdido.</em></h1>
     <p class="sub">Lançamento do garçom em segundos, caixa que fecha sem confusão, fiado sob controle e o dono enxergando a noite inteira — no celular da equipe, mesmo quando a internet cai.</p>
     <div class="ctas">
@@ -3246,7 +3459,7 @@ footer{border-top:1px solid #34345a;padding:28px 0 calc(40px + env(safe-area-ins
   </div>
   <div class="fone" aria-hidden="true">
     <div class="topo"><span>NOX AUREA</span><span>Garçom</span></div>
-    <div class="comanda"><b>Comanda #12</b> · Mesa exemplo<br><span style="color:#a9a9c4">Subtotal R$ 160,00</span></div>
+    <div class="comanda"><b>Comanda #12</b> · Mesa exemplo<br><span style="color:#a7a8c8">Subtotal R$ 160,00</span></div>
     <div class="abas"><span class="aba ativa">Coquetel Tropical</span><span class="aba">Brasil</span><span class="aba">Sunset</span><span class="aba">Cervejas</span><span class="aba">Doses</span></div>
     <div class="grade">
       <div class="prod">Gin<b>R$ 80,00</b></div><div class="prod">Whisky<b>R$ 80,00</b></div>
@@ -3385,13 +3598,22 @@ app.delete('/api/demonstracao', auth, exigir('ADMINISTRADOR'), (req, res) => {
 // como se não existissem. Com token (header X-Super-Admin-Token,
 // comparação em tempo constante): provisionar/listar/ativar/desativar/
 // estender trial/excluir estabelecimentos. O token nunca é registrado.
+const falhasSuperPorIp = new Map(); // ip -> [instantes]
 function superAuth(req, res, next) {
   if (!SUPER_ADMIN_ATIVO) return res.status(404).json({ erro: 'Rota não encontrada.' });
+  const ip = req.ip || 'desconhecido';
+  const corte = Date.now() - 10 * 60 * 1000;
+  const falhas = (falhasSuperPorIp.get(ip) || []).filter(t => t > corte);
+  if (falhas.length >= 20)
+    return res.status(429).json({ erro: 'Muitas tentativas de super-admin. Aguarde alguns minutos.' });
   const enviado = String(req.headers['x-super-admin-token'] || '');
   const a = crypto.createHash('sha256').update(enviado).digest();
   const b = crypto.createHash('sha256').update(SUPER_ADMIN_TOKEN).digest();
-  if (!enviado || !crypto.timingSafeEqual(a, b))
+  if (!enviado || !crypto.timingSafeEqual(a, b)) {
+    falhas.push(Date.now());
+    falhasSuperPorIp.set(ip, falhas);
     return res.status(401).json({ erro: 'Token de super-admin inválido.' });
+  }
   next();
 }
 app.post('/api/super/estabelecimentos', superAuth, (req, res) => {
@@ -3568,6 +3790,18 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const b = req.body || {};
   if (b.app !== 'NOX AUREA' || !Array.isArray(b.produtos) || !Array.isArray(b.comandas) || !Array.isArray(b.itens) || !Array.isArray(b.usuarios))
     return res.status(400).json({ erro: 'Arquivo de backup inválido.' });
+  for (const campo of ['clientes', 'pagamentos', 'fiadoBaixas', 'historico', 'config',
+      'backups', 'lancamentosIdempotentes', 'preferenciasGarcom'])
+    if (b[campo] !== undefined && b[campo] !== null && !Array.isArray(b[campo]))
+      return res.status(400).json({ erro: `Arquivo de backup inválido: ${campo} precisa ser uma lista.` });
+  if (Array.isArray(b.config)) {
+    const chaves = new Set();
+    for (const cf of b.config) {
+      if (!cf || typeof cf.chave !== 'string' || chaves.has(cf.chave))
+        return res.status(400).json({ erro: 'Arquivo de backup inválido: config com chave repetida ou inválida.' });
+      chaves.add(cf.chave);
+    }
+  }
   const estabId = estabAtual();
   const tokenAtual = (req.headers.authorization || '').replace(/^Bearer /, '');
   const emCentavos = (obj, campoCentavos, campoReais) =>
@@ -3629,8 +3863,8 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
       }
       const insPagamento = db.prepare(`INSERT INTO pagamentos
         (id, comanda_numero, cliente_id, forma, valorCentavos, recebidoCentavos, trocoCentavos,
-         tipo, subtotalCentavos, taxaServicoCentavos, descontoCentavos, registradoPor, data, estabelecimento_id)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+         tipo, subtotalCentavos, taxaServicoCentavos, descontoCentavos, registradoPor, data, estabelecimento_id, grupo_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
       for (const pg of (b.pagamentos || [])) {
         if (!mapaComandas.has(pg.comanda_numero)) continue;
         const r = insPagamento.run(livre('pagamentos', 'id', pg.id) ? pg.id : null,
@@ -3638,19 +3872,22 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
           pg.cliente_id != null ? (mapaClientes.get(pg.cliente_id) ?? null) : null, pg.forma,
           pg.valorCentavos, pg.recebidoCentavos ?? null, pg.trocoCentavos ?? 0, pg.tipo || 'FECHAMENTO',
           pg.subtotalCentavos ?? null, pg.taxaServicoCentavos ?? null, pg.descontoCentavos ?? null,
-          pg.registradoPor ?? null, pg.data ?? null, estabId);
+          pg.registradoPor ?? null, pg.data ?? null, estabId,
+          typeof pg.grupo_id === 'string' ? pg.grupo_id : null);
         mapaPagamentos.set(pg.id, Number(r.lastInsertRowid));
       }
       const insItem = db.prepare(`INSERT INTO itens
-        (id, comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, pago, pagamentoId, estabelecimento_id, rodada_id)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+        (id, comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, pago, pagamentoId, estabelecimento_id, rodada_id, baixou_estoque, cancelado_em)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
       for (const i of b.itens) {
         if (!mapaComandas.has(i.comanda_numero) || !mapaProdutos.has(i.produto_id)) continue;
         const r = insItem.run(livre('itens', 'id', i.id) ? i.id : null,
           mapaComandas.get(i.comanda_numero), mapaProdutos.get(i.produto_id), i.qtd,
           emCentavos(i, 'precoUnitCentavos', 'precoUnit'), i.obs, i.status, i.lancadoPor, i.hora,
           i.pago ? 1 : 0, i.pagamentoId != null ? (mapaPagamentos.get(i.pagamentoId) ?? null) : null, estabId,
-          typeof i.rodada_id === 'string' ? i.rodada_id : null);
+          typeof i.rodada_id === 'string' ? i.rodada_id : null,
+          i.baixou_estoque === 0 || i.baixou_estoque === 1 ? i.baixou_estoque : null,
+          typeof i.cancelado_em === 'string' ? i.cancelado_em : null);
         mapaItens.set(i.id, Number(r.lastInsertRowid));
       }
       const insBaixa = db.prepare(`INSERT INTO fiado_baixas

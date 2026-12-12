@@ -84,7 +84,7 @@ function clienteHttp(base) {
       const srv = await subirServidor(copia); servidores.push(srv);
       const req = clienteHttp(srv.base);
       const health = await req('/api/health', null, null, 'GET');
-      check('cópia do banco real: servidor sobe na v3.0.1', health.j.versao === '3.0.1', JSON.stringify(health.j));
+      check('cópia do banco real: servidor sobe na v3.1.0', health.j.versao === '3.1.0', JSON.stringify(health.j));
       await req('/api/setup', null, { nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true });
       const admin = await req.login('admin', 'admin123');
       const prod = await req('/api/produtos', admin, null, 'GET');
