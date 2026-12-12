@@ -1,4 +1,4 @@
-// PWA + offline de verdade (v3.0.0).
+// PWA + offline de verdade (v3.0.1).
 //
 // Estratégia — nunca servir versão velha para sempre:
 // - Navegação (abrir o app) e arquivos da casca (/, fila-offline.js,
@@ -6,7 +6,7 @@
 //   do servidor (e a cópia do cache é atualizada). Sem rede, cai
 //   para a última cópia guardada — o app abre offline e o index
 //   mostra o último estado conhecido e a fila de pendências.
-// - Cache VERSIONADO (nox-aurea-v7): a cada versão nova do sistema o
+// - Cache VERSIONADO (nox-aurea-v8): a cada versão nova do sistema o
 //   nome muda e a ativação apaga os caches antigos na hora
 //   (skipWaiting + clients.claim: a versão nova assume sem esperar
 //   fechar todas as abas).
@@ -17,7 +17,7 @@
 // - Páginas do servidor (/conheca, /ajuda, /termos...): rede
 //   primeiro com cópia de reserva; offline sem cópia, o navegador
 //   mostra o erro dele (não fingimos que é o app).
-const CACHE = 'nox-aurea-v7';
+const CACHE = 'nox-aurea-v8';
 const CASCA = ['/', '/manifest.json', '/icon.svg', '/icon-192.svg', '/icon-512.svg', '/fila-offline.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting()));

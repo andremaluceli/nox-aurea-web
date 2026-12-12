@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#14142a">
 <meta name="description" content="NOX AUREA — sistema de comandas para bar e casa noturna">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,7 +28,7 @@
    da marca); tema claro via [data-theme="light"]. Fonte escala por
    --escala (A-/A/A+). Alvos de atendimento >= 56px. */
 :root{
-  --escala:1; --header-h:74px; --nav-h:68px;
+  --escala:1; --header-h:74px; --nav-h:68px; --barra-h:0px;
   --gold:#c9a227; --gold-soft:#e8c95a; --gold-ink:#191304;
   --bg:#0d0d1a; --bg2:#14142a; --card:#1b1b31; --card2:#23233f; --card3:#2b2b4d;
   --line:#38385e; --txt:#f5efdc; --muted:#b8b8d0; --faint:#8f8fb0;
@@ -50,17 +50,23 @@ html[data-theme="light"]{
   --shadow:0 4px 16px rgba(80,64,10,.16); --shadow-up:0 -8px 24px rgba(80,64,10,.22);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{font-size:calc(16px * var(--escala,1))}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);min-height:100dvh;line-height:1.4}
+/* v3.0.1 anti-corte: nada estoura a largura do celular. overflow-x:clip
+   no html/body é rede de segurança; a causa-raiz de cada corte é
+   corrigida no componente (minmax(0,1fr), min-width:0, wrap). */
+html{font-size:calc(16px * var(--escala,1));overflow-x:clip;max-width:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);min-height:100dvh;line-height:1.4;width:100%;max-width:100%;overflow-x:clip}
+img,svg,video,canvas{max-width:100%;height:auto}
+.dinheiro{white-space:nowrap;font-variant-numeric:tabular-nums}
+.trunca{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button{font:inherit}
 :focus-visible{outline:3px solid var(--gold-soft);outline-offset:2px;border-radius:6px}
 a{color:var(--gold-soft)}
 /* ---- Header ---- */
-header{background:var(--header-bg);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:30;border-bottom:2px solid var(--gold)}
-.header-linha{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
-.logo{font-size:1.3rem;letter-spacing:.22em;color:var(--gold);font-weight:800;white-space:nowrap}
+header{background:var(--header-bg);padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));position:sticky;top:0;z-index:30;border-bottom:2px solid var(--gold)}
+.header-linha{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;min-width:0}
+.logo{font-size:1.3rem;letter-spacing:.22em;color:var(--gold);font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .logo .diamante{color:var(--gold-soft);font-size:.8em;vertical-align:.18em}
-.header-dir{margin-left:auto;display:flex;align-items:center;gap:8px}
+.header-dir{margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 0 auto}
 #quem{display:block;max-width:760px;margin:2px auto 0;color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status-pill{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;padding:6px 10px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--card2);color:var(--muted);white-space:nowrap}
 .status-pill .ponto{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:0 0 auto}
@@ -73,52 +79,58 @@ header{background:var(--header-bg);padding:calc(10px + env(safe-area-inset-top))
   .status-pill{font-size:.68rem;padding:5px 8px}
   .btn-icone{min-width:40px;min-height:40px}
 }
-main{padding:14px;max-width:760px;margin:0 auto;padding-bottom:calc(var(--nav-h) + 130px + env(safe-area-inset-bottom))}
-.card{background:var(--card);border-radius:var(--r);padding:15px;margin-bottom:12px;border:1px solid var(--line);box-shadow:var(--shadow)}
+main{width:100%;padding:14px max(14px,env(safe-area-inset-right)) calc(var(--nav-h) + var(--barra-h) + 28px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));max-width:760px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--r);padding:15px;margin-bottom:12px;border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;overflow-wrap:anywhere}
 .card h2{font-size:1.05rem;margin-bottom:10px;color:var(--gold)}
 .card h3{font-size:.98rem;margin:14px 0 4px}
-button{background:var(--gold);color:var(--gold-ink);border:none;border-radius:12px;padding:14px 18px;font-size:1rem;font-weight:700;cursor:pointer;min-height:52px;transition:transform .08s ease,background .15s ease,border-color .15s ease}
+button{background:var(--gold);color:var(--gold-ink);border:none;border-radius:12px;padding:14px 18px;font-size:1rem;font-weight:700;cursor:pointer;min-height:52px;max-width:100%;line-height:1.25;overflow-wrap:anywhere;transition:transform .08s ease,background .15s ease,border-color .15s ease}
 button:active{transform:scale(.97)}
 button.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
 button.danger{background:var(--red);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.wide{width:100%;margin-top:8px;min-height:var(--tap)}
-input,select,textarea{width:100%;padding:13px;font-size:max(16px,1rem);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--input-bg);color:var(--txt);margin:6px 0;min-height:52px}
+input,select,textarea{width:100%;max-width:100%;min-width:0;padding:13px;font-size:max(16px,1rem);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--input-bg);color:var(--txt);margin:6px 0;min-height:52px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 label{font-size:.82rem;color:var(--muted);display:block;margin-top:6px}
 label.check{display:flex;gap:10px;align-items:center;min-height:48px;color:var(--txt);font-size:.95rem}
 label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .comanda{cursor:pointer}
 .comanda strong{font-size:1.05rem}
-.comanda .total{font-size:1.15rem;color:var(--ok);font-weight:800}
-.item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.comanda .total{display:block;margin-top:4px;font-size:1.15rem;color:var(--ok);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.comanda strong{display:block;overflow-wrap:anywhere}
+.item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.item>*{min-width:0}
+.item .item-nome{flex:1 1 150px;overflow-wrap:anywhere}
+.item .item-valor{flex:0 1 auto;text-align:right;overflow-wrap:anywhere}
+.item b{font-variant-numeric:tabular-nums}
+.item .item-acoes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:0 1 auto}
 .item small{color:var(--muted)}
 .item .cancelado{text-decoration:line-through;opacity:.6}
 .item.otimista{opacity:.85;border:1px dashed var(--warn);border-radius:var(--r-sm);padding:10px;margin:6px 0;background:var(--warn-bg)}
-.badge{display:inline-block;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:700}
+.badge{display:inline-block;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .badge.red{background:var(--red);color:#fff}
 .badge.green{background:var(--ok-bg);color:var(--ok)}
 .badge.warn{background:var(--warn-bg);color:var(--warn)}
 /* ---- Navegação inferior ---- */
-.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg2);border-top:2px solid var(--gold);z-index:35;overflow-x:auto;scrollbar-width:none;padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;bottom:0;left:0;right:0;width:100%;max-width:100%;display:flex;overscroll-behavior-x:contain;background:var(--bg2);border-top:2px solid var(--gold);z-index:35;overflow-x:auto;scrollbar-width:none;padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:1 0 auto;min-width:64px;min-height:var(--nav-h);border-radius:0;background:transparent;color:var(--muted);font-size:.72rem;font-weight:600;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-top:3px solid transparent}
 .tabs button .nav-ico{font-size:1.25rem;line-height:1}
 .tabs button.on{color:var(--gold);background:var(--card2);border-top-color:var(--gold)}
 /* ---- Toast ---- */
-#msg{position:fixed;left:14px;right:14px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));z-index:60;padding:13px 15px;border-radius:12px;font-size:.95rem;font-weight:600;display:none;box-shadow:var(--shadow);align-items:center;gap:12px;max-width:732px;margin:0 auto}
+#msg{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(var(--nav-h) + var(--barra-h) + 10px + env(safe-area-inset-bottom));z-index:60;padding:10px 12px;border-radius:12px;font-size:.92rem;font-weight:600;display:none;box-shadow:var(--shadow);align-items:center;gap:10px;width:auto;max-width:min(732px,calc(100% - 20px));margin:0 auto;max-height:34dvh;overflow-y:auto;overscroll-behavior:contain}
 #msg.err{display:flex;background:var(--err-bg);border:1px solid var(--err);color:var(--txt)}
 #msg.ok{display:flex;background:var(--ok-bg);border:1px solid var(--ok);color:var(--txt)}
-#msg .msg-txt{flex:1}
-#msg .msg-acao{min-height:var(--tap);padding:10px 18px;background:var(--gold);color:var(--gold-ink);border-radius:var(--r-pill);font-weight:800;flex:0 0 auto}
+#msg .msg-txt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+#msg .msg-acao{min-height:var(--tap);padding:10px 16px;white-space:nowrap;background:var(--gold);color:var(--gold-ink);border-radius:var(--r-pill);font-weight:800;flex:0 0 auto}
 .hidden{display:none !important}
 .big{font-size:1.65rem;font-weight:800}
 .muted{color:var(--muted);font-size:.85rem}
-.row{display:flex;gap:8px}
-.row>*{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 0;min-width:min(132px,100%)}
 .toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;flex-wrap:wrap}
-.toolbar button{min-height:48px;padding:8px 14px;font-size:.88rem}
+.toolbar button{min-height:48px;padding:8px 14px;font-size:.88rem;max-width:100%}
 .vazio{text-align:center;color:var(--muted);padding:26px 14px;border:1px dashed var(--line);border-radius:var(--r);margin:10px 0}
 .vazio b{display:block;color:var(--txt);font-size:1.05rem;margin-bottom:4px}
 .skeleton{border-radius:var(--r);background:linear-gradient(100deg,var(--card2) 40%,var(--card3) 50%,var(--card2) 60%);background-size:200% 100%;animation:brilho 1.2s infinite;min-height:76px;margin-bottom:10px}
@@ -127,7 +139,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
 .surge{animation:surgir .22s ease both}
 /* ---- Login / setup / mercado ---- */
 .auth-hero{text-align:center;padding:26px 10px 6px}
-.auth-logo{font-size:2rem;letter-spacing:.24em;color:var(--gold);font-weight:800}
+.auth-logo{font-size:clamp(1.45rem,8vw,2rem);letter-spacing:.16em;color:var(--gold);font-weight:800;overflow-wrap:anywhere}
 .auth-sub{color:var(--muted);margin-top:4px}
 .cta-mercado{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .cta-mercado a,.cta-mercado button{display:flex;align-items:center;justify-content:center;min-height:var(--tap);border-radius:12px;font-weight:700;text-decoration:none;padding:12px}
@@ -135,110 +147,141 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
 #banner-demo{background:var(--info-bg);border:1px solid var(--gold);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 #banner-demo b{color:var(--gold-soft)}
 .demo-perfis{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
-.demo-perfis button{min-height:48px;padding:8px 14px;font-size:.9rem}
+.demo-perfis button{min-height:48px;padding:8px 14px;font-size:.9rem;max-width:100%}
 .demo-perfis button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 /* ---- Lançador (garçom) ---- */
-.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips{display:flex;gap:7px;overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;padding:2px 2px 10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:0 0 auto;min-height:48px;padding:9px 14px;font-size:.9rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
+.chip{flex:0 0 auto;max-width:100%;min-height:48px;padding:9px 14px;font-size:.9rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
 .chip.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-.busca-linha{display:flex;gap:8px;align-items:stretch;margin-bottom:4px}
-.busca-linha .busca{flex:1;margin:0;min-height:var(--tap)}
-.btn-voz{min-width:var(--tap);min-height:var(--tap);padding:0;font-size:1.3rem;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.busca-linha{display:flex;gap:8px;align-items:stretch;margin-bottom:4px;min-width:0}
+.busca-linha .busca{flex:1 1 auto;min-width:0;margin:0;min-height:var(--tap)}
+.btn-voz{flex:0 0 auto;min-width:var(--tap);min-height:var(--tap);padding:0;font-size:1.3rem;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
 .btn-voz.ouvindo{background:var(--red);color:#fff;border-color:var(--red)}
-.prod-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-@media (min-width:560px){.prod-grid{grid-template-columns:1fr 1fr 1fr}}
-.prod-wrap{position:relative}
-.prod{width:100%;height:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:12px 52px 12px 11px;min-height:84px;text-align:left;color:var(--txt);display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-.prod b{font-size:.95rem;line-height:1.2}
-.prod .preco{color:var(--gold-soft);font-size:1rem;font-weight:800}
-.prod .est{font-size:.75rem;color:var(--muted)}
+.prod-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+@media (min-width:560px){.prod-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.prod-wrap{position:relative;min-width:0}
+.prod{width:100%;max-width:100%;min-width:0;height:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:12px 52px 12px 11px;min-height:84px;text-align:left;color:var(--txt);display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.prod b{font-size:.95rem;line-height:1.2;overflow-wrap:anywhere}
+.prod .preco{color:var(--gold-soft);font-size:1rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prod .est{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
 .prod .est.baixo{color:var(--warn);font-weight:700}
 .prod.sel{border-color:var(--gold);background:var(--card3);box-shadow:0 0 0 1px var(--gold)}
 .prod.off{opacity:.45}
 .prod.off .preco{color:var(--muted)}
 .btn-estrela{position:absolute;top:2px;right:2px;width:52px;height:52px;min-height:52px;padding:0;background:transparent;color:var(--faint);font-size:1.5rem;border:none;border-radius:12px}
 .btn-estrela.on{color:var(--gold-soft)}
-.fileira{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.fileira{display:flex;gap:8px;overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;padding:2px 2px 10px;scrollbar-width:none}
 .fileira::-webkit-scrollbar{display:none}
-.atalho{flex:0 0 auto;width:132px;min-height:72px;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:10px;text-align:left;color:var(--txt);display:flex;flex-direction:column;gap:2px}
-.atalho b{font-size:.88rem;line-height:1.15}
-.atalho small{color:var(--muted);font-size:.75rem}
-.atalho .preco{color:var(--gold-soft);font-weight:800;font-size:.9rem}
+.atalho{flex:0 0 auto;width:min(132px,44vw);max-width:100%;min-height:72px;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:10px;text-align:left;color:var(--txt);display:flex;flex-direction:column;gap:2px}
+.atalho b{font-size:.88rem;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.atalho small{color:var(--muted);font-size:.75rem;overflow-wrap:anywhere}
+.atalho .preco{color:var(--gold-soft);font-weight:800;font-size:.9rem;white-space:nowrap}
 .atalho.sel{border-color:var(--gold);background:var(--card3)}
 .sec-titulo{font-size:.8rem;color:var(--muted);margin:14px 0 8px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
-.opcao-chip{min-height:var(--tap);padding:10px 16px;font-size:.95rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-weight:600}
+.opcao-chip{max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;min-height:var(--tap);padding:10px 16px;font-size:.95rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-weight:600}
 .opcao-chip.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-.stepper{display:flex;align-items:center;gap:8px}
-.stepper button{width:var(--tap);min-height:var(--tap);font-size:1.5rem;padding:0}
-.stepper .qtd{flex:1;text-align:center;font-size:1.35rem;font-weight:800;min-width:52px}
+.stepper{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.stepper button{flex:0 0 auto;width:var(--tap);min-height:var(--tap);font-size:1.5rem;padding:0}
+.stepper .qtd{flex:1;text-align:center;font-size:1.35rem;font-weight:800;min-width:52px;white-space:nowrap}
 .preset-qtd{display:flex;gap:7px;margin-top:10px}
-.preset-qtd button{flex:1;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
+.preset-qtd button{flex:1 1 0;min-width:0;padding-inline:4px;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
 .preset-qtd button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-.btn-lancar{font-size:1.12rem;padding:16px;min-height:var(--tap-lg)}
+.btn-lancar{width:100%;font-size:1.12rem;padding:14px 12px;min-height:var(--tap-lg);white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .btn-lancar small{display:block;font-size:.82rem;font-weight:600;opacity:.8;margin-top:2px}
 .aviso-mistura{color:var(--warn);font-weight:700;margin-top:8px;font-size:.92rem}
 /* Abas de categoria: linha grande, toca e ENTRA; voltar = lista das abas */
-.aba-btn{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:15px 14px;margin-bottom:9px;min-height:var(--tap-lg);text-align:left;color:var(--txt)}
-.aba-btn b{display:block;font-size:1.05rem}
+.aba-btn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;max-width:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:15px 14px;margin-bottom:9px;min-height:var(--tap-lg);text-align:left;color:var(--txt)}
+.aba-btn>span:first-child{min-width:0}
+.aba-btn b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
 .aba-btn small{color:var(--muted);font-size:.8rem}
-.aba-seta{color:var(--gold);font-size:1.6rem;font-weight:800}
+.aba-seta{flex:0 0 auto;color:var(--gold);font-size:1.6rem;font-weight:800}
 .btn-voltar{min-height:var(--tap);padding:10px 18px}
 /* Barra fixa de confirmação: mistura + qtd + confirmar, sempre visível */
-.barra-lancar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));width:min(760px,100%);max-height:62dvh;overflow-y:auto;background:var(--bg2);border:1px solid var(--gold);border-bottom:none;border-radius:16px 16px 0 0;padding:14px 14px 16px;z-index:40;box-shadow:var(--shadow-up);animation:surgir .18s ease both}
+/* CAUSA-RAIZ do corte (print 22:35): a animação "surgir" com fill both
+   terminava em transform:none e APAGAVA o translateX de -50% — o painel
+   nascia no meio da tela e estourava pra direita. Agora ele é contido
+   por left:0/right:0 + margin auto (sem transform) e a animação própria
+   só mexe no eixo Y. */
+@keyframes surgir-barra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.barra-lancar{position:fixed;left:0;right:0;margin-inline:auto;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));width:min(760px,100%);max-width:100%;max-height:min(68dvh,calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - 8px));overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--bg2);border:1px solid var(--gold);border-bottom:none;border-radius:16px 16px 0 0;padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left));z-index:40;box-shadow:var(--shadow-up);animation:surgir-barra .18s ease both;overflow-wrap:anywhere}
+.barra-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.barra-nome{min-width:0;overflow-wrap:anywhere}
+.barra-nome b{overflow-wrap:anywhere}
+.barra-preco-un{white-space:nowrap;font-variant-numeric:tabular-nums}
+.barra-misturas{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.barra-qtd-obs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;min-width:0}
+.barra-qtd-obs .stepper{flex:0 1 auto}
+.barra-qtd-obs input{flex:1 1 170px;min-width:0;margin:0}
 .troca-rapida{margin-bottom:4px}
 .troca-rapida input{min-height:52px;margin:0 0 8px}
-.chip-comanda{flex:0 0 auto;min-height:var(--tap);padding:8px 14px;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:700;text-align:left}
-.chip-comanda small{display:block;color:var(--muted);font-weight:500;font-size:.72rem}
+.chip-comanda{flex:0 0 auto;max-width:min(240px,82vw);overflow-wrap:anywhere;min-height:var(--tap);padding:8px 14px;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:700;text-align:left}
+.chip-comanda small{display:block;color:var(--muted);font-weight:500;font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip-comanda.atual{border-color:var(--gold);color:var(--gold-soft)}
-.btn-repetir{width:100%;min-height:var(--tap);margin:8px 0 2px;background:var(--card3);color:var(--txt);border:1px solid var(--gold);font-size:1rem}
+.btn-repetir{width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:var(--tap);margin:8px 0 2px;background:var(--card3);color:var(--txt);border:1px solid var(--gold);font-size:1rem}
 /* ---- Detalhe da comanda ---- */
-.detalhe-head{position:sticky;top:var(--header-h);z-index:20;background:var(--card);border:1px solid var(--gold);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
-.detalhe-head .linha1{display:flex;align-items:center;gap:10px}
-.detalhe-head .num{font-size:1.35rem;font-weight:800;color:var(--gold-soft)}
-.detalhe-head .total{margin-left:auto;text-align:right}
-.detalhe-head .total b{font-size:1.4rem;color:var(--ok)}
-.detalhe-head .total small{display:block;color:var(--muted);font-size:.72rem}
+.detalhe-head{position:sticky;top:var(--header-h);z-index:20;background:var(--card);border:1px solid var(--gold);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);min-width:0;overflow-wrap:anywhere}
+.detalhe-head .linha1{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:10px;min-width:0}
+.detalhe-info{min-width:0}
+.detalhe-titulo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.detalhe-head .num{font-size:1.35rem;font-weight:800;color:var(--gold-soft);white-space:nowrap}
+.detalhe-meta{display:flex;flex-wrap:wrap;gap:2px 8px;color:var(--muted);font-size:.85rem;min-width:0}
+.detalhe-meta .meta-item{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detalhe-head .total{text-align:right;min-width:0}
+.detalhe-head .total b{font-size:clamp(1.05rem,6vw,1.4rem);color:var(--ok);white-space:nowrap;font-variant-numeric:tabular-nums}
+.detalhe-head .total small{display:block;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}
+@media (max-width:480px){
+  .detalhe-head .linha1{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"voltar info" "voltar total"}
+  .btn-fechar-detalhe{grid-area:voltar}
+  .detalhe-info{grid-area:info}
+  .detalhe-head .total{grid-area:total;text-align:left;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .detalhe-head .total small{display:inline}
+}
 .btn-fechar-detalhe{min-width:56px;min-height:56px;padding:0;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-size:1.1rem}
 /* ---- Abrir comanda rápido ---- */
-.tipo-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.tipo-chips button{min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1rem}
+.tipo-chips{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0}
+.tipo-chips button{min-width:0;padding-inline:6px;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1rem}
 .tipo-chips button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-.mesas-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
-.mesas-grid button{min-height:var(--tap);padding:6px 2px;background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
+.mesas-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0}
+.mesas-grid button{min-width:0;min-height:var(--tap);padding:6px 2px;background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
 .mesas-grid button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .mesas-grid button.ocupada{opacity:.45;border-style:dashed}
 /* ---- Fechamento (caixa) ---- */
 .resumo-fechar{background:var(--card2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0}
-.resumo-fechar .linha{display:flex;justify-content:space-between;padding:3px 0}
-.resumo-fechar .total-linha{border-top:1px dashed var(--line);margin-top:8px;padding-top:10px;font-size:1.1rem}
-.troco-vivo{font-size:1.15rem;font-weight:800;color:var(--ok);min-height:1.4em;margin-top:6px}
+.resumo-fechar .linha{display:flex;justify-content:space-between;gap:12px;padding:3px 0;min-width:0}
+.resumo-fechar .linha>*{min-width:0}
+.resumo-fechar .linha b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.resumo-fechar .total-linha{border-top:1px dashed var(--line);margin-top:8px;padding-top:10px;font-size:1.1rem;align-items:baseline;flex-wrap:wrap}
+.resumo-fechar .big{font-size:clamp(1.2rem,7vw,1.65rem);white-space:nowrap}
+.troco-vivo{font-size:1.15rem;font-weight:800;color:var(--ok);min-height:1.4em;margin-top:6px;overflow-wrap:anywhere}
 .troco-vivo.falta{color:var(--err)}
-.recebido-presets{display:flex;gap:7px;margin:6px 0}
-.recebido-presets button{flex:1;min-height:56px;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.recebido-presets{display:flex;gap:7px;margin:6px 0;flex-wrap:wrap}
+.recebido-presets button{flex:1 1 64px;min-width:0;padding-inline:4px;white-space:nowrap;min-height:56px;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
 /* ---- Modal ---- */
 #modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:70;display:flex;align-items:flex-end;justify-content:center}
-#modal{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;animation:surgir .2s ease both}
-#modal h3{color:var(--gold);font-size:1.08rem;margin-bottom:12px}
+#modal{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));width:min(560px,100%);max-width:100%;max-height:92dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;animation:surgir .2s ease both;overflow-wrap:anywhere}
+#modal h3{color:var(--gold);font-size:1.08rem;margin-bottom:12px;overflow-wrap:anywhere}
 .motivos{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}
 .motivos .chip{min-height:52px}
 /* ---- Mapa de comandas ---- */
-.mapa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (min-width:560px){.mapa{grid-template-columns:1fr 1fr 1fr}}
-.mapa .comanda{margin-bottom:0;border-left:8px solid var(--ok);min-height:104px}
+.mapa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media (min-width:560px){.mapa{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mapa .comanda{margin-bottom:0;border-left:8px solid var(--ok);min-height:104px;min-width:0}
 .mapa .comanda.tempo-amarelo{border-left-color:var(--warn)}
 .mapa .comanda.tempo-vermelho{border-left-color:var(--err)}
 .mapa .tempo{font-size:.78rem;color:var(--muted)}
 /* ---- Dashboard ---- */
 .barra-linha{margin:8px 0}
-.barra-linha .rotulo{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:3px;gap:8px}
+.barra-linha .rotulo{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:3px;gap:8px;min-width:0}
+.barra-linha .rotulo span{min-width:0;overflow-wrap:anywhere}
+.barra-linha .rotulo b{flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .barra{height:14px;background:var(--card2);border-radius:7px;overflow:hidden}
 .barra>div{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:7px;transition:width .4s ease}
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
 .kpi small{color:var(--muted);display:block;font-size:.8rem}
-.kpi b{font-size:1.25rem;color:var(--gold-soft)}
-.grafico7{width:100%;height:auto;display:block}
+.kpi b{font-size:clamp(1rem,5.2vw,1.25rem);color:var(--gold-soft);overflow-wrap:anywhere}
+.grafico7{width:100%;max-width:100%;height:auto;display:block}
 .grafico7 .barra-svg{fill:var(--gold)}
 .grafico7 .barra-svg.hoje{fill:var(--gold-soft)}
 .grafico7 text{fill:var(--muted);font-size:11px}
@@ -253,19 +296,39 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
 .fila-acoes button{min-height:56px;padding:8px 14px;font-size:.9rem}
 .baixo-estoque{color:var(--warn);font-weight:700}
 /* ---- Busca/ordenação (admin) ---- */
-.lista-controles{display:flex;gap:8px;margin-bottom:10px}
-.lista-controles input{flex:2;margin:0;min-height:52px}
-.lista-controles select{flex:1;margin:0;min-height:52px;width:auto}
+.lista-controles{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;min-width:0}
+.lista-controles input{flex:2 1 160px;min-width:0;margin:0;min-height:52px}
+.lista-controles select{flex:1 1 120px;min-width:0;max-width:100%;margin:0;min-height:52px;width:auto}
 /* ---- Ajuda / tour ---- */
-.ajuda-passo{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ajuda-passo{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
+.ajuda-passo>div{min-width:0;overflow-wrap:anywhere}
 .ajuda-passo .n{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--gold);color:var(--gold-ink);font-weight:800;display:flex;align-items:center;justify-content:center}
 .fonte-controles{display:flex;gap:8px}
 .fonte-controles button{flex:1;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line)}
 .fonte-controles button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-#tour{position:fixed;left:14px;right:14px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));z-index:80;max-width:560px;margin:0 auto;background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:16px;box-shadow:var(--shadow-up);animation:surgir .2s ease both}
+#tour{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(var(--nav-h) + var(--barra-h) + 10px + env(safe-area-inset-bottom));z-index:80;width:auto;max-width:min(560px,calc(100% - 20px));max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 auto;overflow-wrap:anywhere;background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:16px;box-shadow:var(--shadow-up);animation:surgir .2s ease both}
 #tour h3{color:var(--gold);margin-bottom:6px}
 .tour-destaque{outline:3px solid var(--gold-soft) !important;outline-offset:3px}
-.codigo-recuperacao{text-align:center;font-size:1.8rem;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:var(--input-bg);border:2px dashed var(--gold);border-radius:12px;padding:16px 8px;margin:12px 0;word-break:break-all}
+.codigo-recuperacao{text-align:center;font-size:clamp(1.15rem,7vw,1.8rem);font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:var(--input-bg);border:2px dashed var(--gold);border-radius:12px;padding:16px 8px;margin:12px 0;word-break:break-all}
+/* Telas estreitas (320–380px): ajustes DEPOIS das regras-base p/
+   vencerem a cascata. Fonte A+ também cai aqui pelo conteúdo. */
+@media (max-width:380px){
+  .card{padding:13px 12px}
+  .prod{padding:10px 42px 10px 9px;min-height:80px}
+  .prod b{font-size:.9rem}
+  .btn-estrela{width:44px}
+  #msg{font-size:.88rem;gap:8px}
+  #msg .msg-acao{padding:10px 13px}
+  .barra-lancar{padding-top:12px}
+  .opcao-chip{padding:10px 13px}
+}
+@media (max-width:340px){
+  main{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .prod-grid{gap:7px}
+  .mesas-grid{gap:6px}
+  .kpis{gap:8px}
+  .kpi{padding:10px}
+}
 /* ---- Impressão térmica 80mm (não mexer: recibo/ticket) ---- */
 #print-area{display:none}
 @media print{
@@ -339,7 +402,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
         <button type="button" class="sec" onclick="entrarDemo()">▶ Testar demonstração (sem cadastro)</button>
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.0</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.1</p>
     </div>
   </section>
 
@@ -357,7 +420,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
       <p class="muted" style="margin-top:12px;text-align:center"><a href="/termos" target="_blank">Termos de Uso</a> • <a href="/privacidade" target="_blank">Privacidade</a></p>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.0</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.1</p>
     </div>
   </section>
 
@@ -422,7 +485,13 @@ let sincronizandoFila = false;
 // FASE 2: dinheiro em CENTAVOS inteiros ponta a ponta. R$ formata
 // centavos para exibição; parseReais converte o que o usuário digita
 // em reais ("23,50" ou "23.50") para centavos inteiros p/ a API.
-const R$ = centavos => 'R$ ' + (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
+const R$ = centavos => {
+  const v = Math.round(Number(centavos || 0));
+  const sinal = v < 0 ? '-' : '';
+  const abs = Math.abs(v);
+  const inteiro = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return sinal + 'R$\u00A0' + inteiro + ',' + String(abs % 100).padStart(2, '0');
+};
 const reaisTxt = centavos => (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
 function parseReais(txt) {
   let limpo = String(txt ?? '').trim().replace(/\s/g, '');
@@ -459,10 +528,11 @@ function showMsg(t, ok, opcoes = {}) {
     m.appendChild(b);
   }
   m.className = ok ? 'ok' : 'err'; m.style.display = 'flex';
-  const barra = document.getElementById('barra-lancar');
-  m.style.bottom = barra && !document.getElementById('barra-wrap')?.classList.contains('hidden')
-    ? `calc(var(--nav-h) + ${barra.offsetHeight + 10}px + env(safe-area-inset-bottom))`
-    : '';
+  // Posição vem do CSS (acima da barra fixa via --barra-h, remedida a
+  // cada render/resize): o toast acompanha a barra sem cobrir o
+  // Confirmar nem ficar preso no meio da grade.
+  m.style.bottom = '';
+  if (typeof medirBarra === 'function') medirBarra();
   clearTimeout(msgTimer);
   msgTimer = setTimeout(esconderMsg, opcoes.duracaoMs || (opcoes.acaoTexto ? 30000 : 4000));
 }
@@ -511,6 +581,30 @@ function atualizarAlturaHeader() {
   if (h) document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
 }
 window.addEventListener('resize', atualizarAlturaHeader);
+// Altura real da barra fixa de confirmação vira --barra-h: toast, tour
+// e padding inferior do conteúdo ficam sempre ACIMA dela, e os últimos
+// itens da grade nunca somem atrás da barra/nav. Sem barra (sem
+// seleção, outra aba, detalhe fechado) a variável volta a 0.
+function medirBarra() {
+  const barra = document.getElementById('barra-lancar');
+  const wrap = document.getElementById('barra-wrap');
+  const visivel = barra && wrap && !wrap.classList.contains('hidden')
+    && !document.getElementById('aba-comandas')?.classList.contains('hidden');
+  const h = visivel ? barra.offsetHeight : 0;
+  document.documentElement.style.setProperty('--barra-h', h + 'px');
+}
+function medirBarraDepois() { requestAnimationFrame(() => requestAnimationFrame(medirBarra)); }
+window.addEventListener('resize', medirBarraDepois);
+window.addEventListener('orientationchange', medirBarraDepois);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', medirBarraDepois);
+// Teclado aberto: traz o campo focado para a área visível (busca/obs/
+// modal utilizáveis; a barra sobe com o viewport via
+// interactive-widget=resizes-content).
+document.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))
+    setTimeout(() => { try { el.scrollIntoView({ block: 'nearest' }); } catch {} medirBarraDepois(); }, 250);
+});
 
 // ================= STATUS DE CONEXÃO (sempre visível) =================
 function atualizarStatusConexao() {
@@ -859,6 +953,7 @@ function forcarLogin() {
   document.getElementById('tour')?.classList.add('hidden');
   document.getElementById('banner-demo')?.classList.add('hidden');
   document.getElementById('tabs').classList.add('hidden');
+  document.documentElement.style.setProperty('--barra-h', '0px');
   esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
 }
 async function boot() {
@@ -866,13 +961,13 @@ async function boot() {
   atualizarAlturaHeader();
   atualizarStatusConexao();
   atualizarBotoesInstalar();
-  // Rodapé de versão: v3.0.0 sempre visível; o health só sobrescreve
+  // Rodapé de versão: v3.0.1 sempre visível; o health só sobrescreve
   // se trouxer versão igual/maior (backend antigo não rebaixa a tela).
   api('/api/health').then(h => {
     const partes = String(h.versao || '').split('.').map(Number);
     const maiorOuIgual3 = partes[0] > 3 || (partes[0] === 3);
     document.querySelectorAll('.versao-app').forEach(el => {
-      el.textContent = 'NOX AUREA v' + (maiorOuIgual3 ? h.versao : '3.0.0');
+      el.textContent = 'NOX AUREA v' + (maiorOuIgual3 ? h.versao : '3.0.1');
     });
   }).catch(() => {});
   // PRIORIDADE: sessão guardada (demo ou real) vence o setup-needed.
@@ -1021,8 +1116,16 @@ async function login() {
 let nomeBarAtual = '';
 function atualizarQuem() {
   if (!eu) return;
-  document.getElementById('quem').textContent =
-    `${eu.nome} (${rotuloPerfil(eu.perfil)}) • ${eu.login}` + (nomeBarAtual ? ` • ${nomeBarAtual}` : '');
+  // Nome + perfil + estabelecimento. Login NÃO entra (longo e quebrava
+  // o cabeçalho — ex.: demo.garcom.75bb96ac). Perfil não repete se o
+  // nome já o traz (ex.: "Garçom (demonstração)").
+  const perfil = rotuloPerfil(eu.perfil);
+  const partes = [eu.nome];
+  if (!String(eu.nome).toLowerCase().includes(perfil.toLowerCase())) partes.push(perfil);
+  if (nomeBarAtual && !String(eu.nome).includes(nomeBarAtual)) partes.push(nomeBarAtual);
+  const quem = document.getElementById('quem');
+  quem.textContent = partes.join(' • ');
+  quem.title = quem.textContent;
   atualizarAlturaHeader();
 }
 function entrar(u) {
@@ -1123,6 +1226,7 @@ function aba(id) {
   if (id === 'auditoria') carregarAuditoria();
   if (id === 'ajuda') carregarAjuda();
   document.getElementById('barra-wrap')?.classList.toggle('hidden', id !== 'comandas');
+  medirBarraDepois();
   document.getElementById('tab-' + id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   window.scrollTo({ top: 0 });
 }
@@ -1361,11 +1465,11 @@ function renderListaComandas(lista) {
         return `
       <div class="card comanda${t.classe}" role="button" tabindex="0" aria-label="Abrir comanda ${c.numero}, ${esc(c.tipo)} ${esc(c.cliente)}, total ${R$(c.subtotalRestanteCentavos)}"
         onclick="verComanda(${c.numero})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();verComanda(${c.numero})}">
-        <strong>#${c.numero} [${esc(c.tipo)}] ${esc(c.cliente)}</strong><br>
-        <span class="badge">${esc(c.responsavel)}</span>
+        <strong>#${c.numero} [${esc(c.tipo)}] ${esc(c.cliente)}</strong>
+        <span class="badge" title="Responsável: ${esc(c.responsavelNome || c.responsavel)}">${esc(c.responsavelNome || c.responsavel)}</span>
         <span class="tempo">⏱ ${t.texto}</span><br>
         <span class="muted">${nItens} ${nItens === 1 ? 'item' : 'itens'}</span>
-        <span class="total">${R$(c.subtotalRestanteCentavos)}</span>
+        <span class="total dinheiro">${R$(c.subtotalRestanteCentavos)}</span>
       </div>`;
       }).join('') + '</div>'
       : '<div class="vazio"><b>Nenhuma comanda aberta</b>Quando a portaria abrir uma comanda, ela aparece aqui no mapa.</div>';
@@ -1467,6 +1571,7 @@ async function verComanda(num, rolar = true) {
   }
 }
 function fecharDetalhe() {
+  document.documentElement.style.setProperty('--barra-h', '0px');
   document.getElementById('detalhe').classList.add('hidden');
   document.getElementById('detalhe').innerHTML = '';
   comandaAtual = null;
@@ -1494,21 +1599,25 @@ function renderDetalhe(c, rolar = true) {
     <div class="detalhe-head">
       <div class="linha1">
         <button type="button" class="btn-fechar-detalhe" onclick="fecharDetalhe()" aria-label="Voltar para a lista de comandas">←</button>
-        <div>
-          <span class="num">#${c.numero}</span> <span class="badge">${esc(c.status)}</span><br>
-          <span class="muted">${esc(c.tipo)} • ${esc(c.cliente) || 'sem nome'} • Resp: ${esc(c.responsavel)}${tempo.texto ? ' • ⏱ ' + tempo.texto + ' aberta' : ''}</span>
+        <div class="detalhe-info">
+          <div class="detalhe-titulo"><span class="num">#${c.numero}</span> <span class="badge">${esc(c.status)}</span></div>
+          <div class="detalhe-meta">
+            <span class="meta-item" title="${esc(c.tipo)} • ${esc(c.cliente) || 'sem nome'}">${esc(c.tipo)} • ${esc(c.cliente) || 'sem nome'}</span>
+            <span class="meta-item" title="Responsável: ${esc(c.responsavelNome || c.responsavel)}">Resp: ${esc(c.responsavelNome || c.responsavel)}</span>
+            ${tempo.texto ? `<span class="meta-item">⏱ ${tempo.texto} aberta</span>` : ''}
+          </div>
         </div>
-        <div class="total"><b id="detalhe-total">${R$(c.subtotalRestanteCentavos)}</b>
+        <div class="total"><b class="dinheiro" id="detalhe-total">${R$(c.subtotalRestanteCentavos)}</b>
           <small id="detalhe-total-nota">a pagar (subtotal) • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}${c.valorPagoParcialCentavos ? ' • já pago ' + R$(c.valorPagoParcialCentavos) : ''}</small></div>
       </div>
     </div>
     ${podeLancar && c.status === 'ABERTA' ? '<div class="card"><div id="lancador"></div></div>' : ''}
     <div class="card"><h2>Itens (${itensAtivos.length})</h2>
       <div id="itens-otimmistas"></div>
-      ${c.itens.map(i => `<div class="item"><span class="${i.status !== 'ATIVO' ? 'cancelado' : ''}">
+      ${c.itens.map(i => `<div class="item"><span class="item-nome ${i.status !== 'ATIVO' ? 'cancelado' : ''}">
         ${i.status === 'ATIVO' && !i.pago && podeFechar && c.status === 'ABERTA' ? `<input type="checkbox" class="sel-item" value="${i.id}" style="width:24px;height:24px;min-height:0;margin-right:6px;vertical-align:middle" aria-label="Marcar item ${esc(i.produtoNome)} para divisão">` : ''}
         ${i.qtd}x ${esc(i.produtoNome)} <small>${R$(i.precoUnitCentavos)} • ${i.status}${i.pago ? ' • PAGO' : ''}${i.obs ? ' • ' + esc(i.obs) : ''}</small></span>
-        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><b>${R$(i.subtotalCentavos)}</b>
+        <span class="item-acoes"><b class="dinheiro">${R$(i.subtotalCentavos)}</b>
         ${i.status === 'ATIVO' && !i.pago && podeCancelar && c.status === 'ABERTA' ? `<button class="danger" style="min-height:56px;padding:8px 14px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
         ${i.status === 'ATIVO' && !i.pago && podeTransferir && c.status === 'ABERTA' ? `<button class="sec" style="min-height:56px;padding:8px 14px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
         </span>
@@ -1616,9 +1725,9 @@ function renderOtimmistas(num) {
   if (el) {
     const pendentes = pendentesDaComanda(num);
     el.innerHTML = pendentes.map(i => `<div class="item otimista">
-      <span>${i.qtd}x ${esc(i.produtoNome)}${i.opcao ? ' (' + esc(i.opcao) + ')' : ''}
+      <span class="item-nome">${i.qtd}x ${esc(i.produtoNome)}${i.opcao ? ' (' + esc(i.opcao) + ')' : ''}
       <span class="badge warn">${i.estado === 'enviando' ? 'ENVIANDO…' : 'PENDENTE OFFLINE'}</span></span>
-      <b>${R$(i.precoUnitCentavos * i.qtd)}</b></div>`).join('');
+      <b class="dinheiro">${R$(i.precoUnitCentavos * i.qtd)}</b></div>`).join('');
   }
   atualizarTotalDetalhe();
 }
@@ -1844,7 +1953,7 @@ async function imprimirRecibo(num) {
     const r = await api(`/api/comandas/${num}/recibo`);
     imprimirHtml(`<h2>${esc(r.nomeBar)}</h2>
       <p class="centro">Comanda #${r.numero} — ${esc(r.tipo)} ${esc(r.cliente)}</p>
-      <p class="centro">${esc(r.fechamento || r.emitidoEm)} • Atendente: ${esc(r.responsavel)}</p><hr>
+      <p class="centro">${esc(r.fechamento || r.emitidoEm)} • Atendente: ${esc(r.responsavelNome || r.responsavel)}</p><hr>
       ${r.itens.map(i => `<div class="linha"><span>${i.qtd}x ${esc(i.produtoNome)}${i.obs ? '<br><small>' + esc(i.obs) + '</small>' : ''}</span><span>${R$(i.subtotalCentavos)}</span></div>`).join('')}
       <hr>
       <div class="linha"><span>Subtotal</span><span>${R$(r.subtotalCentavos)}</span></div>
@@ -1862,7 +1971,7 @@ async function imprimirTicket(num) {
     imprimirHtml(`<h2>${esc(t.nomeBar)}</h2>
       <p class="centro"><b>PEDIDO — Comanda #${t.numero}</b></p>
       <p class="centro">${esc(t.tipo)} ${esc(t.cliente)} • ${esc(t.emitidoEm)}</p><hr>
-      ${t.itens.map(i => `<div><b>${i.qtd}x ${esc(i.produtoNome)}</b>${i.obs ? '<br><small>' + esc(i.obs) + '</small>' : ''}<br><small>${esc(i.lancadoPor)} • ${esc(i.hora || '')}</small></div>`).join('<hr>')}`);
+      ${t.itens.map(i => `<div><b>${i.qtd}x ${esc(i.produtoNome)}</b>${i.obs ? '<br><small>' + esc(i.obs) + '</small>' : ''}<br><small>${esc(i.lancadoPorNome || i.lancadoPor)} • ${esc(i.hora || '')}</small></div>`).join('<hr>')}`);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 
@@ -2218,33 +2327,34 @@ function renderBarra(num) {
   const wrap = document.getElementById('barra-wrap');
   if (!wrap) return;
   const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
-  if (!sel) { wrap.innerHTML = ''; return; }
+  if (!sel) { wrap.innerHTML = ''; document.documentElement.style.setProperty('--barra-h', '0px'); return; }
   const opcs = opcoesDoProduto(sel.id);
   const obsAtual = document.getElementById('lc-obs')?.value || '';
   wrap.innerHTML = `<div id="barra-lancar" class="barra-lancar" role="region" aria-label="Confirmar lançamento">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <div><b>${esc(sel.nome)}</b> <span class="muted">${R$(sel.precoCentavos)} un.</span></div>
+    <div class="barra-topo">
+      <div class="barra-nome"><b>${esc(sel.nome)}</b> <span class="muted barra-preco-un">${R$(sel.precoCentavos)} un.</span></div>
       <button type="button" class="sec" style="min-width:56px;min-height:56px;padding:6px 12px" onclick="limparSelecao(${num})" aria-label="Cancelar seleção">✕</button>
     </div>
     ${opcs.length ? `<div class="sec-titulo" style="margin:10px 0 6px">Mistura</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Escolha a mistura">${opcs.map(o =>
+      <div class="barra-misturas" role="group" aria-label="Escolha a mistura">${opcs.map(o =>
         `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" data-opcao="${esc(o)}" aria-pressed="${lancOpcao === o}"
           onclick="escolherOpcao('${String(o).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', ${num})">${esc(o)}</button>`).join('')}</div>
       <p class="aviso-mistura" id="aviso-mistura" ${lancOpcao ? 'hidden' : ''}>⚠ Escolha a mistura para confirmar.</p>` : ''}
     <div class="preset-qtd" role="group" aria-label="Quantidade rápida">
       ${[1, 2, 3, 4].map(q => `<button type="button" data-preset-qtd="${q}" class="${lancQtd === q ? 'on' : ''}" aria-pressed="${lancQtd === q}" onclick="definirQtd(${q}, ${num})">${q}x</button>`).join('')}
     </div>
-    <div class="row" style="align-items:center;margin-top:10px">
+    <div class="barra-qtd-obs">
       <div class="stepper">
         <button type="button" class="sec" onclick="mudarQtd(-1, ${num})" aria-label="Diminuir quantidade">−</button>
         <span class="qtd" id="lc-qtd-txt" aria-live="polite">${lancQtd}x</span>
         <button type="button" class="sec" onclick="mudarQtd(1, ${num})" aria-label="Aumentar quantidade">+</button>
       </div>
-      <input id="lc-obs" placeholder="Obs (opcional)" aria-label="Observação opcional" style="margin:0" value="${esc(obsAtual)}">
+      <input id="lc-obs" placeholder="Obs (opcional)" aria-label="Observação opcional" value="${esc(obsAtual)}">
     </div>
     <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})"></button>
   </div>`;
   atualizarBarra(num);
+  medirBarraDepois();
 }
 // Atualiza SÓ textos/classes da barra (mistura, qtd, confirmar).
 function atualizarBarra(num) {
@@ -2271,7 +2381,7 @@ function atualizarBarra(num) {
     btn.disabled = bloqueado || lancando;
     btn.innerHTML = bloqueado
       ? 'Escolha a mistura acima<small>Confirmar libera depois da mistura</small>'
-      : `Confirmar — ${lancQtd}x ${esc(sel.nome)}${lancOpcao ? ' (' + esc(lancOpcao) + ')' : ''} • ${R$(sel.precoCentavos * lancQtd)}<small>na comanda #${num}</small>`;
+      : `Confirmar — ${lancQtd}x • ${R$(sel.precoCentavos * lancQtd)}<small>${esc(sel.nome)}${lancOpcao ? ' (' + esc(lancOpcao) + ')' : ''} • na comanda #${num}</small>`;
     btn.setAttribute('aria-label', bloqueado
       ? 'Escolha a mistura para confirmar'
       : `Confirmar ${lancQtd} vezes ${sel.nome} na comanda ${num}, ${R$(sel.precoCentavos * lancQtd)}`);
@@ -2615,7 +2725,7 @@ async function carregarProdutos() {
     <div class="card"><h2>Inventário rápido (contagem em lote)</h2>
       <p class="muted">Confira a prateleira, ajuste os números e salve tudo de uma vez. As diferenças ficam no histórico.</p>
       ${ps.filter(prod => prod.ativo).map(prod => `<div class="item"><span>${esc(prod.nome)} <small>atual ${prod.estoque}</small></span>
-        <input class="inv-contagem" data-id="${prod.id}" type="number" min="0" value="${prod.estoque}" style="width:90px;margin:0" aria-label="Contagem de ${esc(prod.nome)}"></div>`).join('')}
+        <input class="inv-contagem" data-id="${prod.id}" type="number" min="0" value="${prod.estoque}" style="width:min(90px,34vw);margin:0;flex:0 0 auto" aria-label="Contagem de ${esc(prod.nome)}"></div>`).join('')}
       <button class="wide" onclick="salvarInventario()">Salvar contagem</button></div>
     <div class="card"><h2>Margem dos produtos vendidos</h2>
       <div class="row"><div><label>De</label><input id="mg-de" type="date"></div>
@@ -2814,7 +2924,7 @@ function renderListaClientes() {
     : (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   el.innerHTML = lista.map(cl => `<div class="item"><span>${esc(cl.nome)} ${cl.ativo ? '' : '<span class="badge red">INATIVO</span>'}
       <small>${esc(cl.telefone || '')} • limite ${R$(cl.limiteFiadoCentavos)} • em aberto ${R$(cl.saldoFiadoCentavos)}</small></span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <span class="item-acoes">
         <button class="sec" style="min-height:52px;padding:8px 14px" onclick="extratoCliente(${cl.id})">Extrato</button>
         ${cl.saldoFiadoCentavos > 0 ? `<button style="min-height:52px;padding:8px 14px" onclick="baixaForm(${cl.id})">Baixa</button>` : ''}
         <button class="sec" style="min-height:52px;padding:8px 14px" onclick="editarClienteForm(${cl.id})">Editar</button>
@@ -2890,7 +3000,7 @@ async function extratoCliente(id) {
     abrirModal(`<h3>Extrato — ${esc(e.cliente.nome)}</h3>
       <p style="margin-bottom:10px">Saldo em aberto: <b>${R$(e.saldoFiadoCentavos)}</b> (limite ${R$(e.cliente.limiteFiadoCentavos)})</p>
       ${e.movimentos.map(m => `<div class="item"><span>${m.tipo === 'DEBITO' ? 'Débito' : 'Baixa ' + esc(m.forma || '')}
-        ${m.comanda_numero ? 'comanda #' + m.comanda_numero : ''}<br><small>${esc(m.data || '')} • ${esc(m.registradoPor || '')}</small></span>
+        ${m.comanda_numero ? 'comanda #' + m.comanda_numero : ''}<br><small>${esc(m.data || '')} • ${esc(m.registradoPorNome || m.registradoPor || '')}</small></span>
         <span>${m.tipo === 'DEBITO' ? '+' : '−'}${R$(m.valorCentavos)}<br><small>saldo ${R$(m.saldoAposCentavos)}</small></span></div>`).join('')
         || '<p class="muted">Sem movimentos.</p>'}
       <button class="wide" onclick="fecharModal()">Fechar</button>`);
