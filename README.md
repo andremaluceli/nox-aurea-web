@@ -1,4 +1,4 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v3.1.0)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.1.1)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
@@ -458,9 +458,54 @@ admin troca a senha no primeiro acesso (tela própria, forçada).
 o admin também desbloqueia em Usuários). Usuário inativo não entra.
 Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 
+## Confiabilidade — v3.1.1 RC1 (12/12/2026)
+
+Rodada de confiabilidade a partir de revisão externa, sem mudar
+visual nem regras comerciais:
+
+- **Comando único + CI**: `npm run test:all` (512 checks) e GitHub
+  Actions em push/PR na `main`.
+- **Concorrência provada** (`test-concorrencia.js`): lançamentos e
+  fechamentos simultâneos, mesma chave de idempotência em paralelo,
+  estoque escasso sem ficar negativo, transferência/junção
+  concorrentes, cancelamento repetido devolvendo estoque uma vez.
+- **Pagamento idempotente**: fechar e pagamento parcial aceitam
+  `chaveIdempotencia` (o app gera por confirmação). Internet caiu
+  depois de confirmar? Repetir devolve o resultado original com
+  `duplicado: true`, sem cobrar de novo; o estado final é sempre
+  consultável na comanda.
+- **Restauração definida**: transação atômica que substitui os
+  dados do bar; quem estava operando recebe erro claro (sessões
+  derrubadas, exceto a do admin que restaurou), nunca escrita
+  parcial. Com backup automático ligado, um snapshot pré-restore é
+  gravado antes.
+- **Segurança**: CSP em todas as páginas/API (tudo `'self'`; falta
+  tirar o `'unsafe-inline'` de script/estilo — plano em
+  `docs/PLANO-MODULARIZACAO.md`), senha mínima de **8** para todos
+  os perfis (senhas antigas continuam valendo), throttle de login
+  por IP **persistido no banco** (restart não zera), isolamento
+  multiempresa com sondas ampliadas (IDs, listas, CSV, backup,
+  exportação, demo).
+- **Backup automático no app**: `NOX_BACKUP_DIR` liga (diário,
+  `integrity_check`, rotação `NOX_BACKUP_MANTER`=14);
+  `NOX_BACKUP_COPIA_DIR` copia p/ fora da máquina (pasta montada do
+  Object Storage/rclone). Sem as variáveis, desligado.
+- **Persistência observável**: log de subida com o `DB_PATH`
+  efetivo e `GET /api/admin/persistencia` (só admin) com caminho,
+  pasta gravável, journal WAL, status do backup e avisos — ex.:
+  Render sem disco em `/var/data` avisa que os dados somem em
+  restart/redeploy. Render free continua sendo só p/ teste/demo;
+  produção é Oracle Always Free (pendente do CNPJ do MEI) ou Render
+  pago com disco.
+- **Documentos comerciais** em `docs/` (rascunhos p/ revisão
+  jurídica) e plano de modularização gradual do `server.js`.
+
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
+npm run test:all          # TUDO de uma vez (512 checks, 10 suítes) — mesmo comando do CI
+npm run test:seguranca    # v3.1.1 segurança/confiabilidade (27 checks: CSP, abuso de login, isolamento, backup)
+npm run test:concorrencia # v3.1.1 concorrência (24 checks: simultâneos, idempotência, restore)
 npm run test:refino       # v3.1.0 refinamento noite dourada (73 checks: frontend + backend)
 npm run test:layout       # v3.0.1 layout celular (40 checks: CSS, larguras, nomes, páginas)
 npm run test:final        # v3.0.0 final (80 checks: atalhos, rodada, desfazer, demo, ajuda, /conheca)
@@ -472,8 +517,12 @@ DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
-Total: **460 checks** (55 + 40 + 82 + 40 + 50 + 80 + 40 + 73), todos em
-bancos temporários — nunca no banco entregue/real.
+Total: **512 checks** (55 + 41 + 82 + 40 + 50 + 80 + 40 + 73 + 24 + 27),
+todos em bancos temporários — nunca no banco entregue/real.
+`npm run test:all` sobe o servidor temporário, roda as 10 suítes,
+encerra tudo e sai com erro se algo falhar. O GitHub Actions
+(`.github/workflows/test.yml`, Node 24 + `npm ci`) roda o mesmo
+comando em push/PR na `main`.
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
 (52 produtos, todos os preços, opções e o Coquetel Crystal ausente),
@@ -499,7 +548,7 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
   identidade noite dourada escura/clara, lançador ultra-rápido,
   abertura rápida, caixa guiado, dashboard, ajuda/tour, demo)
 - `public/manifest.json` (883 bytes) + `public/sw.js` (2.952 bytes,
-  cache `nox-aurea-v9`) — PWA com casca offline (rede primeiro com
+  cache `nox-aurea-v10`) — PWA com casca offline (rede primeiro com
   timeout, só a casca entra no cache, API fora do cache)
 - `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` +
   `public/icon-192.png`, `public/icon-512.png`,
@@ -514,6 +563,12 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 - `test-final.js` — teste da v3.0.0 (80 checks)
 - `test-layout.js` — regressão de layout da v3.0.1 (40 checks)
 - `test-refino.js` — refinamento v3.1.0 (73 checks)
+- `test-concorrencia.js` — concorrência/idempotência v3.1.1 (24 checks)
+- `test-seguranca.js` — segurança/confiabilidade v3.1.1 (27 checks)
+- `test-all.js` — comando único das 10 suítes (`npm run test:all`)
+- `.github/workflows/test.yml` — CI: Node 24, `npm ci`, `test:all`
+- `docs/` — rascunhos comerciais (contrato SaaS, suporte, backup,
+  LGPD, encerramento) p/ revisão jurídica + plano de modularização
 - `estudo/` — servidor e interface comentados linha de estudo
   (`[ESTUDO]`), guia de leitura no `estudo/README.md`
 - `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)

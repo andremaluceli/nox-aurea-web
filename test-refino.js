@@ -1,4 +1,4 @@
-// Teste da v3.1.0 — refinamento "noite dourada" + caça a bugs
+// Teste da v3.1.1 — refinamento "noite dourada" + caça a bugs
 // (12/12/2026 de manhã). Trava as correções da auditoria frontend:
 // parseReais brasileiro, busca sem acento, fila (408/425/429 =
 // transitório), guards anti duplo-toque/comanda-errada, modal
@@ -107,12 +107,12 @@ check('preço/total grandes com clamp e nowrap (não estouram nem quebram)',
 check('trust proxy só com env explícita ou plataforma Render',
   fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')
     .includes("process.env.NOX_TRUST_PROXY === '1' || process.env.RENDER === 'true'"));
-check('versão 3.1.0 no frontend', html.includes('NOX AUREA v3.1.0') && !html.includes('NOX AUREA v3.0.1'));
+check('versão 3.1.0 no frontend', html.includes('NOX AUREA v3.1.1') && !html.includes('NOX AUREA v3.0.1'));
 check('rótulos associados aos campos (acessibilidade)', html.includes('function associarRotulos'));
 
 // ---- PWA ----
-check('service worker cache v9 com timeout e whitelist da casca',
-  sw.includes("const CACHE = 'nox-aurea-v9'") && sw.includes('AbortController')
+check('service worker cache v10 com timeout e whitelist da casca',
+  sw.includes("const CACHE = 'nox-aurea-v10'") && sw.includes('AbortController')
   && sw.includes('ehCasca') && sw.includes('e.waitUntil'));
 check('manifest noite dourada com ícones PNG (iOS) + maskable',
   manifest.theme_color === '#0b0c1d' && manifest.background_color === '#070812'
@@ -173,23 +173,23 @@ const ontemLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
   const srv = await subir();
   try {
     const health = await srv.req('GET', '/api/health');
-    check('health v3.1.0', health.j.versao === '3.1.0', JSON.stringify(health.j));
+    check('health v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
     const setup = await srv.req('POST', '/api/setup', { corpo: {
       nomeBar: 'Bar Refino', nome: 'Dono', login: 'admin', senha: 'admin12345', aceiteTermos: true,
       usuariosPadrao: [
-        { nome: 'Portaria', login: 'portaria', senha: 'port123', perfil: 'PORTARIA' },
+        { nome: 'Portaria', login: 'portaria', senha: 'port1234', perfil: 'PORTARIA' },
         { nome: 'Caixa', login: 'caixa', senha: 'caixa123', perfil: 'CAIXA' },
       ] } });
     check('setup 201', setup.status === 201, setup.texto.slice(0, 120));
     const login = async (l, s2) => (await srv.req('POST', '/api/login', { corpo: { login: l, senha: s2 } })).j.token;
     const adm = await login('admin', 'admin12345');
     const caixa = await login('caixa', 'caixa123');
-    const portaria = await login('portaria', 'port123');
+    const portaria = await login('portaria', 'port1234');
     // garçons p/ colisão nome x login
-    await srv.req('POST', '/api/usuarios', { token: adm, corpo: { nome: 'Joao Real', login: 'joao', senha: 'joao123', perfil: 'GARCOM' } });
-    await srv.req('POST', '/api/usuarios', { token: adm, corpo: { nome: 'joao', login: 'joao2', senha: 'joao123', perfil: 'GARCOM' } });
-    const joao = await login('joao', 'joao123');
-    const joao2 = await login('joao2', 'joao123');
+    await srv.req('POST', '/api/usuarios', { token: adm, corpo: { nome: 'Joao Real', login: 'joao', senha: 'joao1234', perfil: 'GARCOM' } });
+    await srv.req('POST', '/api/usuarios', { token: adm, corpo: { nome: 'joao', login: 'joao2', senha: 'joao1234', perfil: 'GARCOM' } });
+    const joao = await login('joao', 'joao1234');
+    const joao2 = await login('joao2', 'joao1234');
     const prod = (await srv.req('POST', '/api/produtos', { token: adm,
       corpo: { nome: 'Teste Refino', categoria: 'DOSE', precoCentavos: 1000, estoque: 20 } })).j;
     const abrir = async () => (await srv.req('POST', '/api/comandas',
@@ -246,7 +246,7 @@ const ontemLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
       lInex.j.erro === lErr.j.erro && lInex.status === 401 && lErr.status === 401);
     // M4: taxaComissao
     const u0 = await srv.req('POST', '/api/usuarios', { token: adm,
-      corpo: { nome: 'Zero', login: 'zero', senha: 'zero123', perfil: 'GARCOM', taxaComissao: 0 } });
+      corpo: { nome: 'Zero', login: 'zero', senha: 'zero1234', perfil: 'GARCOM', taxaComissao: 0 } });
     const uNeg = await srv.req('POST', '/api/usuarios', { token: adm,
       corpo: { nome: 'Neg', login: 'neg', senha: 'neg1234', perfil: 'GARCOM', taxaComissao: -50 } });
     const uTxt = await srv.req('POST', '/api/usuarios', { token: adm,
@@ -323,7 +323,7 @@ const ontemLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
     check('M8 CSV neutraliza fórmula (prefixo \')',
       csv.texto.includes("'=2+5+cmd") && !/(^|;)=2\+5/m.test(csv.texto), csv.texto.slice(0, 120));
     // M9: redefinir senha expulsa sessão
-    const joaoToken2 = await login('joao', 'joao123');
+    const joaoToken2 = await login('joao', 'joao1234');
     const usuarios = (await srv.req('GET', '/api/usuarios', { token: adm })).j;
     const joaoId = usuarios.find(u => u.login === 'joao').id;
     await srv.req('POST', `/api/usuarios/${joaoId}/redefinir-senha`,

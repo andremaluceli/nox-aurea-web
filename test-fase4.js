@@ -107,7 +107,7 @@ async function comandaFechada(req, token, produto, clienteNome) {
     const superH = { 'x-super-admin-token': SUPER };
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.1.0', health.j.versao === '3.1.0', JSON.stringify(health.j));
+    check('health v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
 
     // Onboarding: sem aceite não cria; com tudo, cria bar+admin+equipe+demo.
     const semAceite = await req('/api/setup', null,
@@ -283,7 +283,7 @@ async function comandaFechada(req, token, produto, clienteNome) {
     check('QR do cardápio gerado no servidor com o link do bar',
       qr.j.url.endsWith('/cardapio/bar-a') && String(qr.j.qrSvg).includes('<svg'));
 
-    // Fila offline/idempotência cruzada (v3.1.0): reenvio da chave de
+    // Fila offline/idempotência cruzada (v3.1.1): reenvio da chave de
     // A mirando B é 409 claro (não "sucesso" sem lançar) e não toca em B.
     const reenvioCruzado = await req(`/api/comandas/${comandaB.numero}/itens`, garcomA,
       { produtoId: prodB.id, qtd: 1, chaveIdempotencia: 'chave-fase4-a-0001' });
@@ -487,7 +487,7 @@ async function comandaFechada(req, token, produto, clienteNome) {
     check('UI: onboarding (nome do bar, aceite, demonstração) e NFC-e nas configurações',
       home.texto.includes('setup-bar') && home.texto.includes('setup-aceite')
       && home.texto.includes('dados de demonstração') && home.texto.includes('nfce-ativo')
-      && home.texto.includes('NOX AUREA v3.1.0'));
+      && home.texto.includes('NOX AUREA v3.1.1'));
     srv.proc.kill();
 
     // ===== 8) Migração de banco pré-multi sintético com dados =====

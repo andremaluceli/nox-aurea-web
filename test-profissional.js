@@ -96,14 +96,16 @@ async function portaLivre() {
     const admin = lEspaco.j.token;
 
     // ---- Criação de usuários: normalização, validação e política de senha ----
-    const g = await req('/api/usuarios', admin, { nome: 'Garcom Teste', login: 'Garcom1', senha: '1234', perfil: 'GARCOM' });
-    check('criar garçom "Garcom1" com senha de 4 -> 201 e login "garcom1"',
+    const g = await req('/api/usuarios', admin, { nome: 'Garcom Teste', login: 'Garcom1', senha: '12345678', perfil: 'GARCOM' });
+    check('criar garçom "Garcom1" com senha de 8 -> 201 e login "garcom1"',
       g.status === 201 && g.j.login === 'garcom1', JSON.stringify(g.j));
     const admCurto = await req('/api/usuarios', admin, { nome: 'Admin2', login: 'admin2', senha: '1234', perfil: 'ADMINISTRADOR' });
     check('criar ADMINISTRADOR com senha de 4 -> 400 (mín. 8)', admCurto.status === 400);
-    const loginRuim = await req('/api/usuarios', admin, { nome: 'X', login: 'garçom!', senha: '1234', perfil: 'GARCOM' });
+    const garcomCurto = await req('/api/usuarios', admin, { nome: 'G2', login: 'garcom2', senha: '1234567', perfil: 'GARCOM' });
+    check('criar GARCOM com senha de 7 -> 400 (v3.1.1: mín. 8 p/ todos)', garcomCurto.status === 400);
+    const loginRuim = await req('/api/usuarios', admin, { nome: 'X', login: 'garçom!', senha: '12345678', perfil: 'GARCOM' });
     check('login com caracteres inválidos -> 400', loginRuim.status === 400);
-    const dup = await req('/api/usuarios', admin, { nome: 'Dup', login: 'GARCOM1', senha: '1234', perfil: 'GARCOM' });
+    const dup = await req('/api/usuarios', admin, { nome: 'Dup', login: 'GARCOM1', senha: '12345678', perfil: 'GARCOM' });
     check('login duplicado em outra caixa ("GARCOM1") -> 409', dup.status === 409);
     const adm2 = await req('/api/usuarios', admin, { nome: 'Admin2', login: 'admin2', senha: 'admin2123', perfil: 'ADMINISTRADOR' });
     const redefCurta = await req(`/api/usuarios/${adm2.j.id}/redefinir-senha`, admin, { novaSenha: '1234' });
@@ -117,7 +119,7 @@ async function portaLivre() {
     check('2ª senha errada -> 401 genérico (não enumera login/tentativas)', t2.status === 401 && t2.j.erro === 'Login ou senha inválidos.', t2.j.erro);
     const t3 = await login('garcom1', 'errada');
     check('3ª senha errada -> 403 informando 15 minutos', t3.status === 403 && t3.j.erro.includes('15 minutos'), t3.j.erro);
-    const certaBloqueado = await login('garcom1', '1234');
+    const certaBloqueado = await login('garcom1', '12345678');
     check('senha certa com conta bloqueada -> 403 com minutos restantes',
       certaBloqueado.status === 403 && /em \d+ minuto/.test(certaBloqueado.j.erro), certaBloqueado.j.erro);
     // Simula a passagem do tempo: bloqueado_ate vai pro passado.
@@ -127,12 +129,12 @@ async function portaLivre() {
     check('coluna bloqueado_ate existe em usuarios', cols.includes('bloqueado_ate'));
     db.prepare("UPDATE usuarios SET bloqueado_ate=? WHERE login='garcom1'")
       .run(new Date(Date.now() - 60000).toISOString());
-    const aposPrazo = await login('garcom1', '1234');
+    const aposPrazo = await login('garcom1', '12345678');
     check('após o prazo, login volta sozinho (desbloqueio automático)', aposPrazo.status === 200 && !!aposPrazo.j.token);
     const erradaDepois = await login('garcom1', 'errada');
     check('tentativas resetadas após desbloqueio automático (401 genérico, sem bloquear)',
       erradaDepois.status === 401 && erradaDepois.j.erro === 'Login ou senha inválidos.', erradaDepois.j.erro);
-    await login('garcom1', '1234'); // limpa a tentativa
+    await login('garcom1', '12345678'); // limpa a tentativa
 
     // ---- Recuperação do admin: desbloqueia, redefine e rotaciona ----
     await login('admin', 'errada');
@@ -180,7 +182,7 @@ async function portaLivre() {
     check('config guarda só o hash do código (texto puro não está no banco)', temHash && !vazouTexto);
 
     // ---- Sessão expira em 12h ----
-    const lg = await login('garcom1', '1234');
+    const lg = await login('garcom1', '12345678');
     const tokenGarcom = lg.j.token;
     const meOk = await req('/api/me', tokenGarcom, null, 'GET');
     check('sessão nova funciona em /api/me', meOk.status === 200);

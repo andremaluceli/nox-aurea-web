@@ -88,7 +88,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const VERSAO = '3.1.0';
+const VERSAO = '3.1.1';
 const INICIO = Date.now(); // para o uptime do /api/health
 const PORT = process.env.PORT || 3000;
 let DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
@@ -97,7 +97,7 @@ const ITERACOES = 120000; // PBKDF2 — igual ao Java (Seguranca.java)
 const BLOQUEIO_MINUTOS = 15; // 3 senhas erradas -> bloqueia por 15 min
 const SESSAO_HORAS = 12; // token de sessão vale 12h
 const SENHA_MIN_ADMIN = 8;
-const SENHA_MIN_OUTROS = 4; // garçom/caixa/portaria: rapidez no bar
+const SENHA_MIN_OUTROS = 8; // v3.1.1: funcionário também mín. 8 (senhas antigas seguem valendo)
 const LOGIN_FALHAS_MAX_IP = 30; // throttle por IP (bar compartilha Wi-Fi/NAT)
 const LOGIN_JANELA_IP_MS = 10 * 60 * 1000;
 const RECUPERACAO_MAX_ERROS = 3; // códigos errados -> recuperação bloqueada 1h
@@ -160,6 +160,13 @@ try {
 }
 const db = new Database(DB_PATH);
 db.pragma('foreign_keys = ON');
+// v3.1.1 confiabilidade: WAL (leitura não trava escrita, backup
+// consistente com o app rodando), espera em vez de "database is
+// locked" sob concorrência e fsync completo (dinheiro não se perde
+// num desligamento). journal_mode devolve o modo efetivo.
+const JOURNAL_MODE = db.pragma('journal_mode = WAL', { simple: true });
+db.pragma('busy_timeout = 5000');
+db.pragma('synchronous = FULL');
 
 // ---------------- Banco: mesmo esquema do Java ----------------
 db.exec(`
@@ -227,6 +234,14 @@ CREATE TABLE IF NOT EXISTS lancamentos_idempotentes (
   item_id INTEGER, comanda_numero INTEGER, produto_id INTEGER,
   criado_em TEXT, estabelecimento_id INTEGER,
   PRIMARY KEY (usuario_login, chave));
+CREATE TABLE IF NOT EXISTS operacoes_idempotentes (
+  usuario_login TEXT NOT NULL, chave TEXT NOT NULL,
+  tipo TEXT NOT NULL, comanda_numero INTEGER,
+  resultado TEXT, criado_em TEXT, estabelecimento_id INTEGER,
+  PRIMARY KEY (usuario_login, chave));
+CREATE TABLE IF NOT EXISTS login_falhas_ip (
+  ip TEXT NOT NULL, instante_ms INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_login_falhas_ip ON login_falhas_ip (ip, instante_ms);
 CREATE TABLE IF NOT EXISTS preferencias_produto (
   usuario_id INTEGER NOT NULL, estabelecimento_id INTEGER NOT NULL,
   produto_id INTEGER NOT NULL, favorito INTEGER NOT NULL DEFAULT 0,
@@ -772,32 +787,56 @@ const app = express();
 if (process.env.NOX_TRUST_PROXY === '1' || process.env.RENDER === 'true')
   app.set('trust proxy', 1);
 app.disable('x-powered-by');
-// Headers de segurança em toda resposta (API e páginas). Sem CSP por
-// enquanto: o frontend usa JS inline e uma CSP errada quebraria a tela.
+// Headers de segurança em toda resposta (API e páginas).
+// v3.1.1 CSP: o frontend ainda usa <script> inline e onclick=, então
+// script-src precisa de 'unsafe-inline' por enquanto — mas todo o
+// resto já fica fechado: nada carrega de fora (sem CDN/fonte/script
+// externo), sem objetos/plugins, sem iframe de terceiros, formulário
+// só p/ a própria origem e conexão só com a própria origem (um XSS
+// não consegue exfiltrar p/ servidor do atacante). Plano p/ tirar o
+// 'unsafe-inline': docs/PLANO-MODULARIZACAO.md (nonce + remover
+// onclick). img data:/blob: = QR do cardápio e prévia de impressão.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), payment=()');
   next();
 });
 app.use(express.json({ limit: '10mb' })); // backup/restauração pode passar de 100kb
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Throttle de login por IP (em memória; zera no restart): no máximo
-// 30 falhas em 10 minutos por IP. Limite alto de propósito — o bar
-// inteiro compartilha o mesmo Wi-Fi/NAT.
-const falhasLoginPorIp = new Map(); // ip -> [instantes das falhas]
+// Throttle de login por IP: no máximo 30 falhas em 10 minutos por
+// IP. Limite alto de propósito — o bar inteiro compartilha o mesmo
+// Wi-Fi/NAT. v3.1.1: PERSISTIDO no banco (login_falhas_ip): restart
+// do processo não zera mais a contagem de um ataque em andamento.
+// O IP é o req.ip do Express — com trust proxy só atrás de proxy
+// conhecido (regra acima), X-Forwarded-For forjado não fura.
 function falhasRecentes(ip) {
   const corte = Date.now() - LOGIN_JANELA_IP_MS;
-  const lista = (falhasLoginPorIp.get(ip) || []).filter(t => t > corte);
-  if (lista.length) falhasLoginPorIp.set(ip, lista); else falhasLoginPorIp.delete(ip);
-  return lista;
+  db.prepare('DELETE FROM login_falhas_ip WHERE instante_ms<=?').run(corte);
+  return db.prepare('SELECT instante_ms FROM login_falhas_ip WHERE ip=? AND instante_ms>?')
+    .all(String(ip || ''), corte).map(r => r.instante_ms);
 }
 const loginThrottled = (ip) => falhasRecentes(ip).length >= LOGIN_FALHAS_MAX_IP;
 function registrarFalhaLogin(ip) {
-  const lista = falhasRecentes(ip);
-  lista.push(Date.now());
-  falhasLoginPorIp.set(ip, lista);
+  db.prepare('INSERT INTO login_falhas_ip (ip, instante_ms) VALUES (?,?)')
+    .run(String(ip || ''), Date.now());
 }
 
 function auth(req, res, next) {
@@ -1662,6 +1701,38 @@ const rodadaIdValido = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{8,128}$/.
 // Sem chave (cliente antigo), o comportamento é o de antes.
 const chaveIdempotenciaValida = (chave) =>
   typeof chave === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(chave);
+
+// v3.1.1: idempotência de PAGAMENTO (fechar e pagamento parcial).
+// Cenário real: o caixa confirma, a internet cai antes da resposta
+// e ele repete — sem chave, a repetição caía em erro ambíguo
+// ("comanda fechada"/"item já pago") e ele não sabia se cobrou.
+// Com chaveIdempotencia (gerada pelo aparelho por tentativa de
+// confirmação), a repetição devolve o RESULTADO original com
+// duplicado:true, sem gravar pagamento de novo. Reuso da chave em
+// outra operação/comanda = 409 claro. Sem chave: comportamento
+// antigo (cliente antigo não quebra).
+function operacaoJaFeita(req, tipo, numero) {
+  const bruta = req.body?.chaveIdempotencia;
+  const chave = (bruta === undefined || bruta === null || bruta === '') ? null : bruta;
+  if (chave === null) return { chave: null };
+  if (!chaveIdempotenciaValida(chave)) return { erro: 'Chave de idempotência inválida.' };
+  const ja = db.prepare('SELECT * FROM operacoes_idempotentes WHERE usuario_login=? AND chave=? AND estabelecimento_id=?')
+    .get(req.usuario.login, chave, estabAtual());
+  if (!ja) return { chave };
+  if (ja.tipo !== tipo || ja.comanda_numero !== Number(numero))
+    return { erro409: 'Chave de idempotência já usada em outra operação. Gere uma nova chave.' };
+  let resultado = null;
+  try { resultado = JSON.parse(ja.resultado); } catch { /* resultado ilegível: devolve ok genérico */ }
+  return { chave, duplicado: true, resultado };
+}
+function gravarOperacaoIdempotente(req, chave, tipo, numero, resultado) {
+  if (!chave) return;
+  db.prepare(`INSERT OR IGNORE INTO operacoes_idempotentes
+    (usuario_login, chave, tipo, comanda_numero, resultado, criado_em, estabelecimento_id)
+    VALUES (?,?,?,?,?,?,?)`)
+    .run(req.usuario.login, chave, tipo, Number(numero),
+      JSON.stringify(resultado), agora(), estabAtual());
+}
 app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
   const chaveBruta = req.body?.chaveIdempotencia;
   const chave = (chaveBruta === undefined || chaveBruta === null || chaveBruta === '') ? null : chaveBruta;
@@ -2161,6 +2232,10 @@ app.post('/api/comandas/:numero/divisao-itens', auth, exigir('CAIXA', 'ADMINISTR
 // O totalFinal da comanda soma parciais + fechamento. Item pago não
 // pode ser transferido/juntado/cancelado de novo pela seleção.
 app.post('/api/comandas/:numero/pagamento-parcial', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req, res) => {
+  const op = operacaoJaFeita(req, 'PAGAMENTO_PARCIAL', req.params.numero);
+  if (op.erro) return res.status(400).json({ erro: op.erro });
+  if (op.erro409) return res.status(409).json({ erro: op.erro409 });
+  if (op.duplicado) return res.status(200).json({ ...(op.resultado || { ok: true }), duplicado: true });
   const c = comandaComItens(Number(req.params.numero));
   if (!c || c.status !== 'ABERTA') return res.status(404).json({ erro: 'Comanda não encontrada ou fechada.' });
   try {
@@ -2178,10 +2253,12 @@ app.post('/api/comandas/:numero/pagamento-parcial', auth, exigir('CAIXA', 'ADMIN
       if (clienteId) db.prepare('UPDATE comandas SET clienteId=? WHERE numero=? AND estabelecimento_id=?').run(clienteId, c.numero, estabAtual());
       registrar(`Pagamento parcial comanda #${c.numero}: ${itens.length} item(ns), total ${fmtCentavos(totalCentavos)} (${parcelas.map(pg => `${pg.forma} ${fmtCentavos(pg.valorCentavos)}`).join(' + ') || 'sem pagamento'}) por ${req.usuario.login}`);
     })();
-    res.status(201).json({
+    const resultadoParcial = {
       ok: true, subtotalCentavos, taxaServicoCentavos: taxaCentavos, descontoCentavos,
       totalCentavos, trocoCentavos, parcelas, comanda: comandaComItens(c.numero),
-    });
+    };
+    gravarOperacaoIdempotente(req, op.chave, 'PAGAMENTO_PARCIAL', c.numero, resultadoParcial);
+    res.status(201).json(resultadoParcial);
   } catch (e) {
     if (e.status) return res.status(e.status).json({ erro: e.message });
     console.error(`[${new Date().toISOString()}] Falha no pagamento parcial (transação revertida):`, e);
@@ -2193,6 +2270,10 @@ app.post('/api/comandas/:numero/pagamento-parcial', auth, exigir('CAIXA', 'ADMIN
 // desconto em centavos, pagamento simples ou misto (parcelas),
 // fiado só com cliente e dentro do limite. Em transação.
 app.post('/api/comandas/:numero/fechar', auth, exigir('CAIXA', 'ADMINISTRADOR'), async (req, res) => {
+  const op = operacaoJaFeita(req, 'FECHAMENTO', req.params.numero);
+  if (op.erro) return res.status(400).json({ erro: op.erro });
+  if (op.erro409) return res.status(409).json({ erro: op.erro409 });
+  if (op.duplicado) return res.status(200).json({ ...(op.resultado || { ok: true }), duplicado: true });
   const c = comandaComItens(Number(req.params.numero));
   if (!c || c.status !== 'ABERTA') return res.status(404).json({ erro: 'Comanda não encontrada ou fechada.' });
   // Comanda vazia (aberta por engano) ou só com itens de preço zero
@@ -2225,14 +2306,16 @@ app.post('/api/comandas/:numero/fechar', auth, exigir('CAIXA', 'ADMINISTRADOR'),
     const cfgNfce = configNfce();
     if (cfgNfce.ativo && cfgNfce.emitirAutomaticoAoFechar)
       nfce = await tentarEmitirNfce(c.numero, estabAtual(), req.usuario.login);
-    res.json({
+    const resultadoFechar = {
       ok: true, nfce, totalCentavos: totalDevidoCentavos, totalGeralCentavos,
       subtotalCentavos: c.subtotalCentavos, subtotalRestanteCentavos: subRestante,
       taxaServicoCentavos: taxaCentavos, taxaServicoPercentual: percentual,
       descontoCentavos, trocoCentavos, forma, parcelas,
       imprimirAutomatico: configCasa().imprimirAutomaticoAoFechar,
       comanda: comandaComItens(c.numero),
-    });
+    };
+    gravarOperacaoIdempotente(req, op.chave, 'FECHAMENTO', c.numero, resultadoFechar);
+    res.json(resultadoFechar);
   } catch (e) {
     if (e.status) return res.status(e.status).json({ erro: e.message });
     console.error(`[${new Date().toISOString()}] Falha ao fechar (transação revertida):`, e);
@@ -3763,6 +3846,99 @@ function montarBackup(estabelecimentoId = estabAtual()) {
       WHERE pp.estabelecimento_id=? ORDER BY pp.usuario_id, pp.produto_id`).all(estabelecimentoId),
   };
 }
+// ---------------- v3.1.1: backup automático + persistência ----------------
+// Backup automático NO PRÓPRIO APP (além do manual e do timer da
+// Oracle): ligue com NOX_BACKUP_DIR=/caminho (pasta gravável; na
+// Oracle, /var/backups/nox-aurea). A cada NOX_BACKUP_INTERVALO_HORAS
+// (padrão 24) gera cópia consistente via db.backup() (segura com o
+// app escrevendo), confere integrity_check, rotaciona mantendo
+// NOX_BACKUP_MANTER arquivos (padrão 14) e, se NOX_BACKUP_COPIA_DIR
+// estiver definido (ex.: pasta montada do Object Storage/rclone),
+// copia o arquivo p/ lá — é a cópia FORA da máquina. Sem variável,
+// fica desligado e nada muda. Envio HTTP genérico (PUT pré-assinado)
+// foi avaliado e REJEITADO nesta rodada: criaria superfície SSRF/
+// vazamento nova; o caminho suportado é pasta local + cópia externa
+// por rclone/Object Storage (docs/BACKUP-RESPONSABILIDADES.md).
+const BACKUP_DIR = process.env.NOX_BACKUP_DIR || '';
+const BACKUP_COPIA_DIR = process.env.NOX_BACKUP_COPIA_DIR || '';
+const BACKUP_INTERVALO_HORAS = Math.max(1, parseInt(process.env.NOX_BACKUP_INTERVALO_HORAS || '24', 10) || 24);
+const BACKUP_MANTER = Math.max(1, parseInt(process.env.NOX_BACKUP_MANTER || '14', 10) || 14);
+const backupAutomatico = { ativo: !!BACKUP_DIR, ultimoEm: null, ultimoArquivo: null, ultimoErro: null, ultimaCopiaExternaEm: null };
+async function executarBackupAutomatico() {
+  if (!BACKUP_DIR) return;
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const carimbo = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const destino = path.join(BACKUP_DIR, `nox-aurea-auto-${carimbo}.db`);
+    await db.backup(destino);
+    const copia = new Database(destino, { readonly: true });
+    const integridade = copia.pragma('integrity_check', { simple: true });
+    copia.close();
+    if (integridade !== 'ok') {
+      fs.rmSync(destino, { force: true });
+      throw new Error(`integrity_check reprovou: ${integridade}`);
+    }
+    try { fs.chmodSync(destino, 0o600); } catch { /* sistema sem chmod */ }
+    if (BACKUP_COPIA_DIR) {
+      fs.mkdirSync(BACKUP_COPIA_DIR, { recursive: true });
+      fs.copyFileSync(destino, path.join(BACKUP_COPIA_DIR, path.basename(destino)));
+      backupAutomatico.ultimaCopiaExternaEm = new Date().toISOString();
+    }
+    // Rotação: mantém os BACKUP_MANTER mais novos desta pasta.
+    const arquivos = fs.readdirSync(BACKUP_DIR)
+      .filter(n => n.startsWith('nox-aurea-auto-') && n.endsWith('.db')).sort();
+    for (const velho of arquivos.slice(0, Math.max(0, arquivos.length - BACKUP_MANTER)))
+      fs.rmSync(path.join(BACKUP_DIR, velho), { force: true });
+    backupAutomatico.ultimoEm = new Date().toISOString();
+    backupAutomatico.ultimoArquivo = path.basename(destino);
+    backupAutomatico.ultimoErro = null;
+    console.log(`[NOX AUREA] Backup automático ok: ${destino}`);
+  } catch (e) {
+    backupAutomatico.ultimoErro = String(e.message || e);
+    console.error(`[${new Date().toISOString()}] Backup automático falhou:`, e.message);
+  }
+}
+if (BACKUP_DIR) {
+  // Primeiro backup logo após subir (não espera 24h p/ provar que
+  // funciona) e depois no intervalo. unref: não segura o processo.
+  setTimeout(() => { executarBackupAutomatico(); }, 15000).unref();
+  setInterval(() => { executarBackupAutomatico(); }, BACKUP_INTERVALO_HORAS * 3600000).unref();
+}
+
+// Persistência observável (só ADMIN; o /api/health público continua
+// sem caminho nenhum): onde o banco está, se a pasta é gravável,
+// modo do journal, tamanho e avisos honestos de ambiente efêmero.
+app.get('/api/admin/persistencia', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  const dir = path.dirname(DB_PATH);
+  let diretorioGravavel = false;
+  try { fs.accessSync(dir, fs.constants.W_OK); diretorioGravavel = true; } catch { /* sem escrita */ }
+  let tamanhoBytes = null;
+  try { tamanhoBytes = fs.statSync(DB_PATH).size; } catch { /* arquivo ainda não criado */ }
+  const naRender = process.env.RENDER === 'true';
+  const avisos = [];
+  if (naRender && !DB_PATH.startsWith('/var/data'))
+    avisos.push('Render sem disco persistente montado em /var/data: os dados somem em restart/redeploy. Use disco pago ou a hospedagem Oracle.');
+  if (!diretorioGravavel) avisos.push('Pasta do banco NÃO é gravável pelo processo.');
+  if (!BACKUP_DIR) avisos.push('Backup automático desligado (defina NOX_BACKUP_DIR). Resta o backup manual do admin.');
+  if (BACKUP_DIR && !BACKUP_COPIA_DIR) avisos.push('Backup automático só local (defina NOX_BACKUP_COPIA_DIR p/ cópia fora da máquina).');
+  res.json({
+    versao: VERSAO,
+    banco: { caminho: DB_PATH, diretorio: dir, diretorioGravavel, tamanhoBytes, journalMode: JOURNAL_MODE },
+    ambiente: naRender ? 'render' : (process.env.NOX_AMBIENTE || 'local-ou-vm'),
+    backupAutomatico: {
+      ativo: backupAutomatico.ativo,
+      intervaloHoras: BACKUP_DIR ? BACKUP_INTERVALO_HORAS : null,
+      manter: BACKUP_DIR ? BACKUP_MANTER : null,
+      copiaExternaConfigurada: !!BACKUP_COPIA_DIR,
+      ultimoEm: backupAutomatico.ultimoEm,
+      ultimoArquivo: backupAutomatico.ultimoArquivo,
+      ultimaCopiaExternaEm: backupAutomatico.ultimaCopiaExternaEm,
+      ultimoErro: backupAutomatico.ultimoErro,
+    },
+    avisos,
+  });
+});
+
 app.get('/api/backup', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const backup = montarBackup();
   const tamanhoBytes = Buffer.byteLength(JSON.stringify(backup), 'utf8');
@@ -3786,7 +3962,17 @@ app.get('/api/backup/status', auth, exigir('ADMINISTRADOR'), (req, res) => {
     totalBackups: db.prepare('SELECT count(*) c FROM backups WHERE estabelecimento_id=?').get(estabAtual()).c,
   });
 });
-app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
+// Comportamento definido (RC1): restaurar é uma transação atômica
+// que SUBSTITUI os dados atuais do bar pelos do arquivo (rollback
+// p/ o ponto do backup). Requisições que chegam durante esperam a
+// transação e depois recebem erro claro (401: sessões dos outros
+// usuários são derrubadas; só a do admin que restaurou sobrevive) —
+// nunca 500 nem escrita parcial. Venda feita DEPOIS do backup e
+// antes da restauração sai dos dados restaurados: por isso, com
+// NOX_BACKUP_DIR ligado, um snapshot pré-restore é gravado antes
+// (recuperável), e a resposta avisa. Sem backup automático, baixe
+// um backup manual antes de restaurar (MANUAL.md).
+app.post('/api/restore', auth, exigir('ADMINISTRADOR'), async (req, res) => {
   const b = req.body || {};
   if (b.app !== 'NOX AUREA' || !Array.isArray(b.produtos) || !Array.isArray(b.comandas) || !Array.isArray(b.itens) || !Array.isArray(b.usuarios))
     return res.status(400).json({ erro: 'Arquivo de backup inválido.' });
@@ -3807,13 +3993,26 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const emCentavos = (obj, campoCentavos, campoReais) =>
     obj[campoCentavos] !== undefined && obj[campoCentavos] !== null
       ? Math.round(obj[campoCentavos]) : centavosDeReais(obj[campoReais]);
+  let backupPrevio = null;
+  if (BACKUP_DIR) {
+    try {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      const destinoPrevio = path.join(BACKUP_DIR,
+        `nox-aurea-pre-restore-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.db`);
+      await db.backup(destinoPrevio);
+      try { fs.chmodSync(destinoPrevio, 0o600); } catch { /* sem chmod */ }
+      backupPrevio = path.basename(destinoPrevio);
+    } catch (e) {
+      return res.status(500).json({ erro: 'Não foi possível gravar o snapshot pré-restauração; restauração cancelada sem alterar nada.' });
+    }
+  }
   const usuariosIgnorados = [];
   try {
     db.transaction(() => {
       // Apaga SÓ os dados do próprio estabelecimento.
       const manterAdminAtual = !b.usuarios.some(u => normalizarLogin(u.login) === req.usuario.login);
       db.prepare('DELETE FROM sessoes WHERE estabelecimento_id=? AND token<>?').run(estabId, tokenAtual);
-      for (const tabela of ['preferencias_produto', 'lancamentos_idempotentes', 'fiado_baixas', 'pagamentos', 'itens',
+      for (const tabela of ['preferencias_produto', 'lancamentos_idempotentes', 'operacoes_idempotentes', 'fiado_baixas', 'pagamentos', 'itens',
         'comandas', 'clientes', 'produtos', 'historico', 'backups'])
         db.prepare(`DELETE FROM ${tabela} WHERE estabelecimento_id=?`).run(estabId);
       db.prepare('DELETE FROM config WHERE estabelecimento_id=?').run(estabId);
@@ -3973,7 +4172,7 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
       registrar('Backup restaurado por ' + req.usuario.login
         + (usuariosIgnorados.length ? ` (usuários ignorados por login já existente: ${usuariosIgnorados.join(', ')})` : ''), estabId);
     })();
-    res.json({ ok: true, usuariosIgnorados });
+    res.json({ ok: true, usuariosIgnorados, backupPrevio, aviso: 'Dados substituídos pelos do arquivo; sessões dos outros usuários foram encerradas.' });
   } catch (e) {
     console.error(`[${new Date().toISOString()}] Falha ao restaurar backup:`, e);
     res.status(500).json({ erro: 'Falha ao restaurar backup. Confira se o arquivo é um backup válido do NOX AUREA.' });
@@ -4001,5 +4200,5 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`NOX AUREA v${VERSAO} standalone rodando em http://localhost:${PORT}`);
-  console.log(`Banco: ${DB_PATH} | Estabelecimentos: ${db.prepare('SELECT count(*) c FROM estabelecimentos').get().c} | Produtos: ${db.prepare('SELECT count(*) c FROM produtos').get().c} | Usuários: ${db.prepare('SELECT count(*) c FROM usuarios').get().c} | Super-admin: ${SUPER_ADMIN_ATIVO ? 'ativo' : 'desativado'}`);
+  console.log(`Banco: ${DB_PATH} (journal=${JOURNAL_MODE}) | Backup automático: ${BACKUP_DIR ? BACKUP_DIR + ' a cada ' + BACKUP_INTERVALO_HORAS + 'h' : 'desligado'} | Estabelecimentos: ${db.prepare('SELECT count(*) c FROM estabelecimentos').get().c} | Produtos: ${db.prepare('SELECT count(*) c FROM produtos').get().c} | Usuários: ${db.prepare('SELECT count(*) c FROM usuarios').get().c} | Super-admin: ${SUPER_ADMIN_ATIVO ? 'ativo' : 'desativado'}`);
 });
