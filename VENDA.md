@@ -1,6 +1,6 @@
 # NOX AUREA — Guia de venda e implantação
 
-Como transformar o NOX AUREA (v2.0.0, multi-estabelecimento) num produto
+Como transformar o NOX AUREA (v3.0.0, multi-estabelecimento, versão final de mercado) num produto
 vendável: implantar num bar novo, custos, preço sugerido, piloto e o
 checklist do que só o dono faz. Valores de mercado consultados em
 dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
@@ -24,6 +24,41 @@ dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
   exportação completa dos dados e exclusão do estabelecimento.
 - Estrutura de **NFC-e pronta e desativada** (ver seção própria — nota
   de verdade exige credenciais do bar).
+- **v3.0.0 — versão final de mercado:** design escuro de casa noturna
+  (tema claro opcional, fonte A-/A/A+), lançador do garçom ultra-rápido
+  (favoritos/recentes por garçom, última mistura lembrada, presets de
+  quantidade, repetir rodada, desfazer em 30s, busca por voz pt-BR
+  quando o celular suporta, troca rápida de comanda), abertura rápida
+  na portaria (grade de mesas/quartos), caixa guiado com troco ao vivo,
+  dashboard com gráfico de 7 dias, ajuda dentro do app por perfil e
+  tour do garçom na primeira entrada.
+- **Funil de venda pronto:** página pública **`/conheca`** (sem login,
+  sem assets externos: benefícios por perfil, recursos, preço piloto,
+  FAQ) com botão para a **demonstração um-clique** — cria um bar de
+  demonstração isolado, com os 4 perfis e dados de exemplo, que
+  **expira e é apagado em 2 horas**. Quem testa não toca em dado de
+  nenhum bar real. Há limite de demos ativas e por IP (variáveis
+  `NOX_DEMO_MAX_ATIVAS`, `NOX_DEMO_MAX_POR_IP`,
+  `NOX_DEMO_ENTRAR_MAX_POR_IP`).
+
+## Funil: /conheca → demo → trial → mensalidade
+
+1. Mande o link **`/conheca`** para o dono do bar (WhatsApp, Instagram,
+   QR impresso). A página vende sozinha: mostra o sistema por perfil
+   (garçom, portaria, caixa, dono), os recursos e o preço piloto.
+2. O botão de demonstração cria na hora um bar de teste isolado, com
+   comandas/produtos de exemplo e os 4 perfis — dá para trocar de
+   perfil no banner da demo e ver a tela de cada um. A demo **expira
+   em 2 horas e é apagada sozinha**; nada do que for lançado nela é
+   real.
+3. Gostou → você provisiona o bar de verdade com trial (passo a passo
+   abaixo), cardápio do bar e usuários da equipe.
+4. Trial vencendo → mensalidade do piloto (abaixo) e tirar o
+   vencimento (`trialAte: null`).
+
+A demo é para **conhecer**, não para operar: ela some em 2h. Nunca
+peça para um bar "testar o turno" na demo — para isso existe o trial
+provisionado, com backup.
 
 ## Implantar num bar novo (passo a passo)
 
@@ -63,9 +98,11 @@ definido (ver checklist). Um servidor atende vários bares.
    por pessoa). Cada um troca a senha no primeiro acesso.
 5. **Cardápio público:** em Config, copie o link ou imprima o **QR** e
    cole nas mesas (`/cardapio/<slug-do-bar>`).
-6. **Treinar a equipe** com o `MANUAL.md` (15 min por perfil) e rodar
-   um turno de teste com dados de demonstração (Config → criar/apagar
-   demonstração) antes do primeiro turno de verdade.
+6. **Treinar a equipe** com o `MANUAL.md` (15 min por perfil): o
+   garçom tem tour guiado na primeira entrada e a aba de ajuda por
+   perfil dentro do app (`/ajuda`). Rodar um turno de teste com dados
+   de demonstração (Config → criar/apagar demonstração) antes do
+   primeiro turno de verdade.
 7. **Backup:** baixar o primeiro backup (Relatórios) e combinar a
    rotina (ex.: toda segunda). O sistema avisa se passar de 7 dias.
 8. **Fim do trial:** bar pagou → estender/remover o vencimento; não
@@ -191,6 +228,11 @@ precisa de:
 
 ## Checklist — o que só o dono faz
 
+- [ ] **Antes de qualquer deploy no plano gratuito: baixar o backup**
+      (Relatórios → backup). No free, deploy/restart **zera o banco** —
+      depois é recriar o admin pelo onboarding (senha nova) e anotar o
+      **novo código de recuperação**, ou restaurar o backup baixado.
+      Com o plano pago + disco, o deploy não apaga nada.
 - [ ] **Cartão no Render pago** (Starter + disco) e confirmar o preço atual.
 - [ ] **Gerar e guardar o `SUPER_ADMIN_TOKEN`** (Environment do Render +
       gerenciador de senhas). Sem ele, ninguém provisiona bar novo.
@@ -207,6 +249,16 @@ precisa de:
 
 ## Limites conhecidos (honestidade na venda)
 
+- **Validação no celular real é obrigatória antes de vender:** busca
+  por voz, vibração, instalar o PWA (prompt de instalação), modo avião
+  (fila offline), toque longo e teclado só se confirmam no aparelho da
+  equipe — teste no Android/iPhone que o bar vai usar, num turno de
+  teste, antes do primeiro turno de verdade.
+- A demo um-clique expira em 2h e é apagada; ela não substitui o trial
+  provisionado nem serve para operar turno.
+- Champanhe e vinho Periquita 375ml (Coquetel Crystal) continuam fora
+  do catálogo padrão — sem preço definido, não foram criados; o admin
+  cadastra quando o bar informar os preços.
 - Numeração de comanda é sequencial **global** (não reinicia por bar):
   o segundo bar começa com números maiores. Não afeta a operação.
 - Impressão é pelo navegador (80mm); impressora térmica de rede/USB

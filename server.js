@@ -55,6 +55,15 @@
 // (LGPD) com aceite registrado, exportação completa, exclusão do
 // estabelecimento e estrutura de NFC-e desativada sem credenciais
 // (falha de emissão nunca impede o fechamento). Ver MANUAL.md/VENDA.md.
+// v3.0.0 — versão final de mercado (11/12/2026): atalhos do garçom
+// (favoritos, recentes e última mistura por usuário, tabela
+// preferencias_produto), rodada (itens.rodada_id + repetir a última
+// rodada com idempotência), desfazer lançamento em até 30s pelo autor,
+// demonstração um-clique isolada (tenant demo que expira em 2h e é
+// apagado), página pública de vendas /conheca, ajuda por perfil
+// (/ajuda e /api/ajuda) e série diária de 7 dias no dashboard. Todas
+// as regras da v2 (perfis, comissão, preço/mistura em transferência e
+// junção, centavos, offline idempotente, isolamento) preservadas.
 // ============================================================================
 const express = require('express');
 const Database = require('better-sqlite3');
@@ -62,7 +71,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const VERSAO = '2.0.0';
+const VERSAO = '3.0.0';
 const INICIO = Date.now(); // para o uptime do /api/health
 const PORT = process.env.PORT || 3000;
 let DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
@@ -78,6 +87,14 @@ const RECUPERACAO_MAX_ERROS = 3; // códigos errados -> recuperação bloqueada 
 const RECUPERACAO_BLOQUEIO_MS = 60 * 60 * 1000;
 const TERMOS_VERSAO = '1.0'; // versão dos Termos/Privacidade aceita no setup
 const TRIAL_DIAS_PADRAO = 14; // provisionamento pelo super-admin
+// v3: demonstração um-clique — tenant isolado que expira e é apagado.
+// Limites anti-abuso ajustáveis por ambiente (testes usam valores baixos).
+const DEMO_HORAS = 2;
+const DEMO_MAX_ATIVAS = Math.max(1, parseInt(process.env.NOX_DEMO_MAX_ATIVAS || '30', 10) || 30);
+const DEMO_MAX_POR_IP = Math.max(1, parseInt(process.env.NOX_DEMO_MAX_POR_IP || '5', 10) || 5);
+const DEMO_ENTRAR_MAX_POR_IP = Math.max(1, parseInt(process.env.NOX_DEMO_ENTRAR_MAX_POR_IP || '30', 10) || 30);
+const DEMO_JANELA_IP_MS = 60 * 60 * 1000; // janela de 1h por IP
+const DESFAZER_JANELA_MS = 30 * 1000; // desfazer lançamento: até 30s
 // Super-admin (dono do sistema): segredo longo em variável de ambiente.
 // Sem a variável (ou curta demais), as rotas /api/super/* respondem 404
 // como se não existissem. O token NUNCA aparece em log nem em resposta.
@@ -115,7 +132,8 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS estabelecimentos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, slug TEXT UNIQUE NOT NULL,
   criado_em TEXT, trial_ate TEXT, ativo INTEGER NOT NULL DEFAULT 1,
-  plano TEXT, termos_aceito_em TEXT, termos_versao TEXT);
+  plano TEXT, termos_aceito_em TEXT, termos_versao TEXT,
+  demo INTEGER NOT NULL DEFAULT 0, demo_expira_em TEXT);
 CREATE TABLE IF NOT EXISTS produtos (
   id INTEGER PRIMARY KEY, nome TEXT NOT NULL, categoria TEXT,
   precoCentavos INTEGER NOT NULL DEFAULT 0, precoCustoCentavos INTEGER,
@@ -135,7 +153,7 @@ CREATE TABLE IF NOT EXISTS itens (
   id INTEGER PRIMARY KEY, comanda_numero INTEGER, produto_id INTEGER,
   qtd INTEGER, precoUnitCentavos INTEGER NOT NULL DEFAULT 0, obs TEXT, status TEXT,
   lancadoPor TEXT, hora TEXT, pago INTEGER NOT NULL DEFAULT 0, pagamentoId INTEGER,
-  estabelecimento_id INTEGER);
+  estabelecimento_id INTEGER, rodada_id TEXT);
 CREATE TABLE IF NOT EXISTS historico (
   id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, texto TEXT,
   estabelecimento_id INTEGER);
@@ -175,6 +193,11 @@ CREATE TABLE IF NOT EXISTS lancamentos_idempotentes (
   item_id INTEGER, comanda_numero INTEGER, produto_id INTEGER,
   criado_em TEXT, estabelecimento_id INTEGER,
   PRIMARY KEY (usuario_login, chave));
+CREATE TABLE IF NOT EXISTS preferencias_produto (
+  usuario_id INTEGER NOT NULL, estabelecimento_id INTEGER NOT NULL,
+  produto_id INTEGER NOT NULL, favorito INTEGER NOT NULL DEFAULT 0,
+  ultima_opcao TEXT, atualizado_em TEXT,
+  PRIMARY KEY (usuario_id, produto_id));
 `);
 
 // Migração leve: bancos antigos sem tentativas/bloqueado/trocarSenha ganham as colunas.
@@ -261,7 +284,8 @@ migrarParaCentavos();
 // estabelecimento aqui: quem cria é o setup (onboarding) ou o
 // super-admin. Idempotente: rodar de novo não faz nada.
 const TABELAS_DADOS = ['produtos', 'comandas', 'itens', 'historico', 'usuarios',
-  'sessoes', 'clientes', 'pagamentos', 'fiado_baixas', 'backups', 'lancamentos_idempotentes'];
+  'sessoes', 'clientes', 'pagamentos', 'fiado_baixas', 'backups', 'lancamentos_idempotentes',
+  'preferencias_produto'];
 for (const tabela of TABELAS_DADOS) garantirColuna(tabela, 'estabelecimento_id', 'INTEGER');
 garantirColuna('comandas', 'demonstracao', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('comandas', 'nfce_status', 'TEXT');
@@ -272,6 +296,10 @@ garantirColuna('comandas', 'nfce_erro', 'TEXT');
 garantirColuna('comandas', 'nfce_emitida_em', 'TEXT');
 garantirColuna('clientes', 'demonstracao', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('clientes', 'cpf', 'TEXT');
+// v3: rodada nos itens e tenant de demonstração com expiração.
+garantirColuna('itens', 'rodada_id', 'TEXT');
+garantirColuna('estabelecimentos', 'demo', 'INTEGER NOT NULL DEFAULT 0');
+garantirColuna('estabelecimentos', 'demo_expira_em', 'TEXT');
 // config antiga (chave PRIMARY KEY) -> chave composta por estabelecimento.
 if (!colunasDe('config').includes('estabelecimento_id')) {
   db.transaction(() => {
@@ -367,15 +395,22 @@ const registrar = (texto, estabelecimentoId = estabAtual()) =>
     .run(agora(), texto, estabelecimentoId);
 // Estabelecimento utilizável? Desativado ou trial vencido bloqueia o
 // login (sem apagar dado nenhum); trial_ate NULL = sem vencimento.
+function demoExpirada(e) {
+  return !!(e && e.demo && e.demo_expira_em
+    && new Date(e.demo_expira_em).getTime() <= Date.now());
+}
 function estadoEstabelecimento(e) {
   if (!e) return 'inexistente';
+  if (demoExpirada(e)) return 'demo_expirada';
   if (!e.ativo) return 'desativado';
   if (e.trial_ate && new Date(e.trial_ate).getTime() < Date.now()) return 'trial_vencido';
   return 'ativo';
 }
 const mensagemBloqueioEstab = (estado) => estado === 'trial_vencido'
   ? 'Período de teste encerrado — fale com o suporte.'
-  : 'Estabelecimento desativado — fale com o suporte.';
+  : estado === 'demo_expirada'
+    ? 'Demonstração expirada. Crie uma nova demonstração para continuar testando.'
+    : 'Estabelecimento desativado — fale com o suporte.';
 const estabelecimentoPorId = (id) => db.prepare('SELECT * FROM estabelecimentos WHERE id=?').get(id);
 function estabelecimentoPublico(e) {
   if (!e) return null;
@@ -385,7 +420,35 @@ function estabelecimentoPublico(e) {
     estado: estadoEstabelecimento(e),
     termosAceitoEm: e.termos_aceito_em, termosVersao: e.termos_versao,
     cardapioPath: '/cardapio/' + e.slug,
+    demo: !!e.demo, demoExpiraEm: e.demo_expira_em || null,
   };
+}
+// Apaga um estabelecimento INTEIRO e só ele (super-admin LGPD e
+// limpeza de demonstração expirada compartilham este caminho).
+function apagarEstabelecimentoCompleto(id) {
+  db.transaction(() => {
+    db.prepare('DELETE FROM sessoes WHERE estabelecimento_id=? OR usuario_id IN (SELECT id FROM usuarios WHERE estabelecimento_id=?)').run(id, id);
+    for (const tabela of ['preferencias_produto', 'lancamentos_idempotentes', 'fiado_baixas',
+      'pagamentos', 'itens', 'comandas', 'clientes', 'produtos', 'historico', 'backups', 'usuarios'])
+      db.prepare(`DELETE FROM ${tabela} WHERE estabelecimento_id=?`).run(id);
+    db.prepare('DELETE FROM config WHERE estabelecimento_id=?').run(id);
+    db.prepare('DELETE FROM estabelecimentos WHERE id=?').run(id);
+  })();
+}
+// Limpeza preguiçosa: demonstrações vencidas são apagadas ao criar/
+// entrar numa demo, no login e no auth. excetoSlug preserva a demo
+// alvo do /api/demo/entrar para ela responder 410 (e não 404).
+function limparDemosExpiradas(excetoSlug = null) {
+  const vencidas = db.prepare(
+    "SELECT id, slug FROM estabelecimentos WHERE demo=1 AND demo_expira_em IS NOT NULL AND demo_expira_em<=?")
+    .all(new Date().toISOString());
+  let apagadas = 0;
+  for (const d of vencidas) {
+    if (excetoSlug && d.slug === excetoSlug) continue;
+    apagarEstabelecimentoCompleto(d.id);
+    apagadas++;
+  }
+  return apagadas;
 }
 
 // ---- Dinheiro em centavos (FASE 2) ----
@@ -533,12 +596,13 @@ for (const e of db.prepare('SELECT id FROM estabelecimentos').all()) {
 }
 // Cria um estabelecimento completo (config padrão + catálogo opcional).
 // Quem chama cria o admin e o código de recuperação em seguida.
-function criarEstabelecimento({ nome, trialDias, plano, cardapioInicial }) {
+function criarEstabelecimento({ nome, trialDias, plano, cardapioInicial, slug, demo, demoExpiraEm }) {
   const trialAte = trialDias === null || trialDias === undefined || trialDias === 0
     ? null : new Date(Date.now() + trialDias * 86400000).toISOString();
   const r = db.prepare(`INSERT INTO estabelecimentos
-    (nome, slug, criado_em, trial_ate, ativo, plano) VALUES (?,?,?,?,1,?)`)
-    .run(nome, slugDe(nome), agora(), trialAte, plano || (trialAte ? 'trial' : 'principal'));
+    (nome, slug, criado_em, trial_ate, ativo, plano, demo, demo_expira_em) VALUES (?,?,?,?,1,?,?,?)`)
+    .run(nome, slug || slugDe(nome), agora(), trialAte, plano || (trialAte ? 'trial' : 'principal'),
+      demo ? 1 : 0, demoExpiraEm || null);
   const id = Number(r.lastInsertRowid);
   garantirConfigPadrao(id, nome);
   setConfig('nomeBar', nome, id);
@@ -665,6 +729,14 @@ function auth(req, res, next) {
   if (s.estabelecimento_id && s.estabelecimento_id !== u.estabelecimento_id)
     return res.status(401).json({ erro: 'Sessão inválida. Faça login novamente.' });
   const estab = estabelecimentoPorId(u.estabelecimento_id);
+  // v3: sessão de demonstração vencida não autentica e o tenant demo
+  // é apagado na hora (limpeza preguiçosa também das outras demos).
+  if (demoExpirada(estab)) {
+    apagarEstabelecimentoCompleto(estab.id);
+    limparDemosExpiradas();
+    return res.status(401).json({ erro: mensagemBloqueioEstab('demo_expirada'), codigo: 'DEMO_EXPIRADA' });
+  }
+  limparDemosExpiradas();
   const estado = estadoEstabelecimento(estab);
   if (estado !== 'ativo')
     return res.status(403).json({ erro: mensagemBloqueioEstab(estado), codigo: 'ESTABELECIMENTO_INATIVO' });
@@ -699,8 +771,12 @@ app.get('/api/health', (req, res) => {
   }
 });
 
+// Usuários de demonstração NÃO contam: criar uma demo num servidor
+// novo não pode bloquear a primeira abertura do dono de verdade.
+const qtdUsuariosReais = () => db.prepare(`SELECT count(*) c FROM usuarios u
+  JOIN estabelecimentos e ON e.id=u.estabelecimento_id WHERE COALESCE(e.demo,0)=0`).get().c;
 app.get('/api/setup-needed', (req, res) => {
-  res.json({ setupNeeded: db.prepare('SELECT count(*) c FROM usuarios').get().c === 0 });
+  res.json({ setupNeeded: qtdUsuariosReais() === 0 });
 });
 
 // Dados de demonstração (onboarding): cliente + comandas MARCADOS como
@@ -809,7 +885,7 @@ function apagarDadosDemonstracao(estabelecimentoId) {
 // catálogo, mas sem nenhum usuário), o setup assume ESSE
 // estabelecimento em vez de criar outro órfão.
 app.post('/api/setup', (req, res) => {
-  if (db.prepare('SELECT count(*) c FROM usuarios').get().c > 0)
+  if (qtdUsuariosReais() > 0)
     return res.status(409).json({ erro: 'Já existe usuário. Faça login como admin.' });
   const nomeBar = String(req.body?.nomeBar || req.body?.nomeEstabelecimento || 'NOX AUREA').trim().slice(0, 80) || 'NOX AUREA';
   const nome = req.body?.nome;
@@ -840,7 +916,7 @@ app.post('/api/setup', (req, res) => {
   let resultado;
   try {
     resultado = db.transaction(() => {
-      let estab = db.prepare('SELECT * FROM estabelecimentos ORDER BY id LIMIT 1').get();
+      let estab = db.prepare('SELECT * FROM estabelecimentos WHERE COALESCE(demo,0)=0 ORDER BY id LIMIT 1').get();
       if (estab) {
         // Estabelecimento legado da migração: assume, renomeia e ajusta
         // o cardápio conforme a escolha (só apaga catálogo sem comandas).
@@ -904,6 +980,17 @@ app.post('/api/login', (req, res) => {
   const senha = req.body?.senha;
   // Login é único GLOBAL: é ele que resolve o estabelecimento.
   const u = db.prepare('SELECT * FROM usuarios WHERE login=?').get(login);
+  // v3: usuário de demonstração expirada não autentica; o tenant demo
+  // é apagado (e as outras demos vencidas também, limpeza preguiçosa).
+  if (u) {
+    const estabDemo = estabelecimentoPorId(u.estabelecimento_id);
+    if (demoExpirada(estabDemo)) {
+      apagarEstabelecimentoCompleto(estabDemo.id);
+      limparDemosExpiradas();
+      return res.status(410).json({ erro: mensagemBloqueioEstab('demo_expirada'), codigo: 'DEMO_EXPIRADA' });
+    }
+  }
+  limparDemosExpiradas();
   if (!u || !u.ativo) {
     registrarFalhaLogin(ip);
     return res.status(401).json({ erro: 'Login ou senha inválidos, ou conta inativa.' });
@@ -957,10 +1044,12 @@ app.post('/api/recuperar-admin', (req, res) => {
   const loginAdmin = normalizarLogin(req.body?.login);
   let admin = null;
   if (loginAdmin) {
-    admin = db.prepare("SELECT * FROM usuarios WHERE login=? AND perfil='ADMINISTRADOR' AND ativo=1").get(loginAdmin);
+    admin = db.prepare(`SELECT u.* FROM usuarios u JOIN estabelecimentos e ON e.id=u.estabelecimento_id
+      WHERE u.login=? AND u.perfil='ADMINISTRADOR' AND u.ativo=1 AND COALESCE(e.demo,0)=0`).get(loginAdmin);
     if (!admin) return res.status(400).json({ erro: 'Não foi possível recuperar: confira o login do administrador.' });
   } else {
-    const admins = db.prepare("SELECT * FROM usuarios WHERE perfil='ADMINISTRADOR' AND ativo=1 ORDER BY id").all();
+    const admins = db.prepare(`SELECT u.* FROM usuarios u JOIN estabelecimentos e ON e.id=u.estabelecimento_id
+      WHERE u.perfil='ADMINISTRADOR' AND u.ativo=1 AND COALESCE(e.demo,0)=0 ORDER BY u.id`).all();
     const estabs = new Set(admins.map(a => a.estabelecimento_id));
     if (estabs.size > 1)
       return res.status(400).json({ erro: 'Informe o login do administrador para identificar o estabelecimento.' });
@@ -1025,6 +1114,8 @@ app.post('/api/me/senha', auth, (req, res) => {
 // senha atual, invalida o código anterior na hora (só o hash novo fica
 // no banco) e devolve o código novo UMA vez. Só ADMINISTRADOR.
 app.post('/api/me/codigo-recuperacao', auth, exigir('ADMINISTRADOR'), (req, res) => {
+  if (req.estabelecimento.demo)
+    return res.status(403).json({ erro: 'Demonstração não gera código de recuperação.' });
   if (!verificarSenha(req.body?.senhaAtual || '', req.usuario.salt, req.usuario.senhaHash)) {
     registrar(`Tentativa de gerar código de recuperação com senha atual errada: ${req.usuario.login}`);
     return res.status(401).json({ erro: 'Senha atual incorreta. O código de recuperação não foi alterado.' });
@@ -1368,6 +1459,25 @@ app.post('/api/comandas', auth, exigir('PORTARIA', 'CAIXA', 'ADMINISTRADOR'), (r
 const opcoesDe = (p) => {
   try { return p.opcoes ? JSON.parse(p.opcoes) : []; } catch { return []; }
 };
+// A opção escolhida fica no obs ("Opção: X" ou "Opção: X | livre");
+// aqui ela é lida de volta (recentes, rodada, última mistura).
+const opcaoDoItem = (item) => {
+  const m = /^Opção: ([^|]+?)(?: \||$)/.exec(String(item?.obs || ''));
+  return m ? m[1].trim() : '';
+};
+// v3: grava a última mistura do autor p/ o produto (sem apagar o
+// favorito). Lançamento sem opção não apaga mistura anterior.
+function gravarUltimaOpcao(usuarioId, estabelecimentoId, produtoId, opcao) {
+  if (!opcao) return;
+  db.prepare(`INSERT INTO preferencias_produto
+      (usuario_id, estabelecimento_id, produto_id, favorito, ultima_opcao, atualizado_em)
+      VALUES (?,?,?,0,?,?)
+    ON CONFLICT(usuario_id, produto_id) DO UPDATE SET
+      estabelecimento_id=excluded.estabelecimento_id,
+      ultima_opcao=excluded.ultima_opcao, atualizado_em=excluded.atualizado_em`)
+    .run(usuarioId, estabelecimentoId, produtoId, opcao, agora());
+}
+const rodadaIdValido = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(v);
 
 // Lançar item — transação: baixa estoque + salva item + histórico.
 // Produto com opções (Gin, Whisky, Vodka, Caipira): a escolha é
@@ -1394,6 +1504,12 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
   const chave = (chaveBruta === undefined || chaveBruta === null || chaveBruta === '') ? null : chaveBruta;
   if (chave !== null && !chaveIdempotenciaValida(chave))
     return res.status(400).json({ erro: 'Chave de idempotência inválida.' });
+  // v3: rodadaId (um por confirmação do garçom) agrupa os itens da
+  // mesma rodada p/ "repetir rodada". Opcional (cliente antigo/offline).
+  const rodadaBruta = req.body?.rodadaId;
+  const rodadaId = (rodadaBruta === undefined || rodadaBruta === null || rodadaBruta === '') ? null : rodadaBruta;
+  if (rodadaId !== null && !rodadaIdValido(rodadaId))
+    return res.status(400).json({ erro: 'rodadaId inválido.' });
   if (chave) {
     // Dedupe ANTES das validações de negócio: o lançamento já entrou;
     // o reenvio é só a confirmação que se perdeu no caminho.
@@ -1438,9 +1554,10 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
       }
       if (controlaEstoque(p)) db.prepare('UPDATE produtos SET estoque=estoque-? WHERE id=? AND estabelecimento_id=?').run(qtd, p.id, estabAtual());
       const r = db.prepare(`INSERT INTO itens
-        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id)
-        VALUES (?,?,?,?,?,'ATIVO',?,?,?)`).run(c.numero, p.id, qtd, p.precoCentavos, obs, req.usuario.login, agora(), estabAtual());
+        (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id)
+        VALUES (?,?,?,?,?,'ATIVO',?,?,?,?)`).run(c.numero, p.id, qtd, p.precoCentavos, obs, req.usuario.login, agora(), estabAtual(), rodadaId);
       const itemId = Number(r.lastInsertRowid);
+      gravarUltimaOpcao(req.usuario.id, estabAtual(), p.id, opcao);
       if (chave)
         db.prepare(`INSERT INTO lancamentos_idempotentes
           (usuario_login, chave, item_id, comanda_numero, produto_id, criado_em, estabelecimento_id)
@@ -1450,7 +1567,7 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
     });
     const resultado = tx();
     res.status(resultado.duplicado ? 200 : 201).json({
-      ok: true, duplicado: resultado.duplicado, itemId: resultado.itemId,
+      ok: true, duplicado: resultado.duplicado, itemId: resultado.itemId, rodadaId,
       comanda: comandaComItens(c.numero),
     });
   } catch (e) {
@@ -1477,6 +1594,251 @@ app.post('/api/itens/:id/cancelar', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req
   } catch (e) {
     console.error(`[${new Date().toISOString()}] Falha ao cancelar (transação revertida):`, e);
     res.status(500).json({ erro: 'Falha ao cancelar (transação revertida).' });
+  }
+});
+
+// ---------------- v3: atalhos do garçom (favoritos/recentes/mistura) ----------------
+// Preferências POR USUÁRIO e POR ESTABELECIMENTO: favorito e última
+// mistura de um garçom nunca aparecem para outro, nem em outro bar.
+app.get('/api/garcom/atalhos', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
+  const estabId = estabAtual();
+  const favoritos = db.prepare(`SELECT pp.produto_id AS produtoId, p.nome AS produtoNome,
+      p.categoria, p.precoCentavos, pp.ultima_opcao AS opcao
+    FROM preferencias_produto pp
+    JOIN produtos p ON p.id=pp.produto_id AND p.estabelecimento_id=pp.estabelecimento_id
+    WHERE pp.usuario_id=? AND pp.estabelecimento_id=? AND pp.favorito=1 AND p.ativo=1
+    ORDER BY pp.atualizado_em DESC, p.nome`).all(req.usuario.id, estabId);
+  // Recentes reais: últimos itens ATIVOS lançados pelo próprio usuário
+  // (cancelado/transferido fora), agrupados por produto+opção, máx. 8.
+  // qtd = quantidade do lançamento mais recente daquele produto+opção.
+  const recentes = [];
+  const vistos = new Set();
+  const ultimos = db.prepare(`SELECT i.produto_id, i.qtd, i.obs, i.hora, p.nome AS produtoNome
+    FROM itens i JOIN produtos p ON p.id=i.produto_id AND p.estabelecimento_id=i.estabelecimento_id
+    WHERE i.estabelecimento_id=? AND i.lancadoPor=? AND i.status='ATIVO' AND p.ativo=1
+    ORDER BY i.id DESC LIMIT 200`).all(estabId, req.usuario.login);
+  for (const i of ultimos) {
+    const opcao = opcaoDoItem(i);
+    const chaveGrupo = i.produto_id + '|' + opcao;
+    if (vistos.has(chaveGrupo)) continue;
+    vistos.add(chaveGrupo);
+    recentes.push({ produtoId: i.produto_id, produtoNome: i.produtoNome, opcao, qtd: i.qtd, ultimaEm: i.hora });
+    if (recentes.length >= 8) break;
+  }
+  const ultimasMisturas = {};
+  for (const r of db.prepare(`SELECT pp.produto_id, pp.ultima_opcao FROM preferencias_produto pp
+      JOIN produtos p ON p.id=pp.produto_id AND p.estabelecimento_id=pp.estabelecimento_id
+      WHERE pp.usuario_id=? AND pp.estabelecimento_id=? AND pp.ultima_opcao IS NOT NULL
+        AND pp.ultima_opcao<>'' AND p.ativo=1`).all(req.usuario.id, estabId))
+    ultimasMisturas[r.produto_id] = r.ultima_opcao;
+  res.json({ favoritos, recentes, ultimasMisturas });
+});
+app.post('/api/garcom/favoritos/:produtoId', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
+  const produto = db.prepare('SELECT * FROM produtos WHERE id=? AND ativo=1 AND estabelecimento_id=?')
+    .get(Number(req.params.produtoId), estabAtual());
+  if (!produto) return res.status(404).json({ erro: 'Produto não encontrado.' });
+  let favorito;
+  if (req.body?.favorito === undefined) {
+    const atual = db.prepare('SELECT favorito FROM preferencias_produto WHERE usuario_id=? AND produto_id=?')
+      .get(req.usuario.id, produto.id);
+    favorito = !(atual && atual.favorito);
+  } else if (typeof req.body.favorito === 'boolean') favorito = req.body.favorito;
+  else return res.status(400).json({ erro: 'Informe favorito como true ou false (ou omita para alternar).' });
+  db.prepare(`INSERT INTO preferencias_produto
+      (usuario_id, estabelecimento_id, produto_id, favorito, ultima_opcao, atualizado_em)
+      VALUES (?,?,?,?,NULL,?)
+    ON CONFLICT(usuario_id, produto_id) DO UPDATE SET
+      estabelecimento_id=excluded.estabelecimento_id,
+      favorito=excluded.favorito, atualizado_em=excluded.atualizado_em`)
+    .run(req.usuario.id, estabAtual(), produto.id, favorito ? 1 : 0, agora());
+  res.json({ ok: true, produtoId: produto.id, favorito });
+});
+
+// ---------------- v3: última rodada / repetir rodada ----------------
+// Última rodada ATIVA lançada pelo próprio usuário na comanda:
+// agrupa por rodada_id; item legado (sem rodada_id) agrupa pela
+// mesma hora do lançamento mais recente. Preços são os ATUAIS do
+// catálogo (repetir relança pelo preço de hoje).
+function ultimaRodadaDoAutor(numero, login, estabelecimentoId) {
+  const itens = db.prepare(`SELECT i.*, p.nome AS produtoNome, p.precoCentavos AS precoAtualCentavos,
+      p.ativo AS produtoAtivo, p.opcoes AS produtoOpcoes, p.estoque AS produtoEstoque, p.categoria
+    FROM itens i JOIN produtos p ON p.id=i.produto_id AND p.estabelecimento_id=i.estabelecimento_id
+    WHERE i.comanda_numero=? AND i.estabelecimento_id=? AND i.status='ATIVO' AND i.lancadoPor=?
+    ORDER BY i.id DESC`).all(numero, estabelecimentoId, login);
+  if (!itens.length) return null;
+  const topo = itens[0];
+  const grupo = topo.rodada_id
+    ? itens.filter(i => i.rodada_id === topo.rodada_id)
+    : itens.filter(i => !i.rodada_id && i.hora === topo.hora);
+  const agregados = new Map();
+  for (const i of grupo) {
+    const opcao = opcaoDoItem(i);
+    const k = i.produto_id + '|' + opcao;
+    if (!agregados.has(k)) agregados.set(k, {
+      produtoId: i.produto_id, produtoNome: i.produtoNome, opcao, qtd: 0,
+      precoUnitCentavos: i.precoAtualCentavos, produtoAtivo: !!i.produtoAtivo,
+      produtoOpcoes: i.produtoOpcoes, produtoEstoque: i.produtoEstoque, categoria: i.categoria,
+    });
+    agregados.get(k).qtd += i.qtd;
+  }
+  const lista = [...agregados.values()].map(a => ({
+    ...a, subtotalCentavos: a.qtd * a.precoUnitCentavos,
+  }));
+  return {
+    rodadaId: topo.rodada_id || null, ultimaEm: topo.hora, itens: lista,
+    totalCentavos: lista.reduce((s2, a) => s2 + a.subtotalCentavos, 0),
+  };
+}
+app.get('/api/comandas/:numero/ultima-rodada', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
+  const numero = Number(req.params.numero);
+  const c = db.prepare('SELECT numero FROM comandas WHERE numero=? AND estabelecimento_id=?')
+    .get(numero, estabAtual());
+  if (!c) return res.status(404).json({ erro: 'Comanda não encontrada.' });
+  const rodada = ultimaRodadaDoAutor(numero, req.usuario.login, estabAtual());
+  if (!rodada)
+    return res.status(404).json({ erro: 'Você ainda não lançou nenhuma rodada ativa nesta comanda.' });
+  res.json({
+    ok: true, comandaNumero: numero, rodadaId: rodada.rodadaId, ultimaEm: rodada.ultimaEm,
+    itens: rodada.itens.map(({ produtoAtivo, produtoOpcoes, produtoEstoque, categoria, ...resto }) => resto),
+    totalCentavos: rodada.totalCentavos,
+  });
+});
+app.post('/api/comandas/:numero/repetir-rodada', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
+  const chave = req.body?.chaveIdempotencia;
+  if (!chaveIdempotenciaValida(chave))
+    return res.status(400).json({ erro: 'chaveIdempotencia é obrigatória para repetir a rodada.' });
+  const numero = Number(req.params.numero);
+  // Dedupe antes das validações: reenvio devolve a rodada já lançada.
+  const ja = db.prepare('SELECT * FROM lancamentos_idempotentes WHERE usuario_login=? AND chave=? AND estabelecimento_id=?')
+    .get(req.usuario.login, chave, estabAtual());
+  if (ja) {
+    const primeiro = db.prepare('SELECT * FROM itens WHERE id=? AND estabelecimento_id=?')
+      .get(ja.item_id, estabAtual());
+    const itensRodada = primeiro && primeiro.rodada_id
+      ? db.prepare(`SELECT * FROM itens WHERE rodada_id=? AND lancadoPor=? AND estabelecimento_id=? ORDER BY id`)
+          .all(primeiro.rodada_id, req.usuario.login, estabAtual())
+      : (primeiro ? [primeiro] : []);
+    return res.json({
+      ok: true, duplicado: true, rodadaId: primeiro?.rodada_id || null,
+      itens: itensRodada.map(i => ({ itemId: i.id, produtoId: i.produto_id, qtd: i.qtd, opcao: opcaoDoItem(i) })),
+      totalCentavos: itensRodada.reduce((s2, i) => s2 + i.qtd * i.precoUnitCentavos, 0),
+      comanda: comandaComItens(ja.comanda_numero),
+    });
+  }
+  const c = db.prepare('SELECT * FROM comandas WHERE numero=? AND estabelecimento_id=?')
+    .get(numero, estabAtual());
+  if (!c) return res.status(404).json({ erro: 'Comanda não encontrada.' });
+  if (c.status !== 'ABERTA')
+    return res.status(409).json({ erro: `Comanda #${c.numero} não está aberta (status ${c.status}). A rodada não foi repetida.` });
+  const rodada = ultimaRodadaDoAutor(numero, req.usuario.login, estabAtual());
+  if (!rodada)
+    return res.status(404).json({ erro: 'Você ainda não lançou nenhuma rodada ativa nesta comanda.' });
+  // Valida TUDO antes de gravar (tudo ou nada): produto ativo, opção
+  // ainda válida e estoque total por produto.
+  const estoqueNecessario = new Map();
+  for (const a of rodada.itens) {
+    if (!a.produtoAtivo)
+      return res.status(409).json({ erro: `${a.produtoNome} está inativo e a rodada não foi repetida.` });
+    const opcoes = (() => { try { return a.produtoOpcoes ? JSON.parse(a.produtoOpcoes) : []; } catch { return []; } })();
+    if (opcoes.length > 0 && !opcoes.includes(a.opcao))
+      return res.status(409).json({ erro: `A opção "${a.opcao}" não existe mais para ${a.produtoNome}. A rodada não foi repetida.` });
+    if (a.categoria !== 'QUARTO' && a.categoria !== 'SERVICO')
+      estoqueNecessario.set(a.produtoId, (estoqueNecessario.get(a.produtoId) || 0) + a.qtd);
+  }
+  for (const [produtoId, qtd] of estoqueNecessario) {
+    const a = rodada.itens.find(x => x.produtoId === produtoId);
+    if (a.produtoEstoque < qtd)
+      return res.status(400).json({ erro: `Estoque insuficiente para repetir a rodada: ${a.produtoNome} tem ${a.produtoEstoque} em estoque e a rodada precisa de ${qtd}. Nada foi lançado.` });
+  }
+  try {
+    const resultado = db.transaction(() => {
+      const jaTx = db.prepare('SELECT * FROM lancamentos_idempotentes WHERE usuario_login=? AND chave=? AND estabelecimento_id=?')
+        .get(req.usuario.login, chave, estabAtual());
+      if (jaTx) return { duplicado: true, itemId: jaTx.item_id, comandaNumero: jaTx.comanda_numero };
+      const novoRodadaId = crypto.randomUUID();
+      const lancados = [];
+      for (const a of rodada.itens) {
+        if (a.categoria !== 'QUARTO' && a.categoria !== 'SERVICO')
+          db.prepare('UPDATE produtos SET estoque=estoque-? WHERE id=? AND estabelecimento_id=?')
+            .run(a.qtd, a.produtoId, estabAtual());
+        const obs = a.opcao ? `Opção: ${a.opcao}` : '';
+        const r = db.prepare(`INSERT INTO itens
+          (comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, estabelecimento_id, rodada_id)
+          VALUES (?,?,?,?,?,'ATIVO',?,?,?,?)`)
+          .run(numero, a.produtoId, a.qtd, a.precoUnitCentavos, obs, req.usuario.login, agora(), estabAtual(), novoRodadaId);
+        lancados.push({ itemId: Number(r.lastInsertRowid), produtoId: a.produtoId, qtd: a.qtd, opcao: a.opcao });
+        gravarUltimaOpcao(req.usuario.id, estabAtual(), a.produtoId, a.opcao);
+      }
+      db.prepare(`INSERT INTO lancamentos_idempotentes
+        (usuario_login, chave, item_id, comanda_numero, produto_id, criado_em, estabelecimento_id)
+        VALUES (?,?,?,?,?,?,?)`)
+        .run(req.usuario.login, chave, lancados[0].itemId, numero, lancados[0].produtoId, agora(), estabAtual());
+      registrar(`Rodada repetida na comanda #${numero} por ${req.usuario.login}: ${lancados.map(l => `${l.qtd}x produto ${l.produtoId}`).join(', ')} | Total ${fmtCentavos(rodada.totalCentavos)}`);
+      return { duplicado: false, rodadaId: novoRodadaId, itens: lancados };
+    })();
+    if (resultado.duplicado) {
+      const primeiro = db.prepare('SELECT * FROM itens WHERE id=? AND estabelecimento_id=?')
+        .get(resultado.itemId, estabAtual());
+      const itensRodada = primeiro && primeiro.rodada_id
+        ? db.prepare('SELECT * FROM itens WHERE rodada_id=? AND lancadoPor=? AND estabelecimento_id=? ORDER BY id')
+            .all(primeiro.rodada_id, req.usuario.login, estabAtual())
+        : (primeiro ? [primeiro] : []);
+      return res.json({
+        ok: true, duplicado: true, rodadaId: primeiro?.rodada_id || null,
+        itens: itensRodada.map(i => ({ itemId: i.id, produtoId: i.produto_id, qtd: i.qtd, opcao: opcaoDoItem(i) })),
+        totalCentavos: itensRodada.reduce((s2, i) => s2 + i.qtd * i.precoUnitCentavos, 0),
+        comanda: comandaComItens(resultado.comandaNumero),
+      });
+    }
+    res.status(201).json({
+      ok: true, duplicado: false, rodadaId: resultado.rodadaId, itens: resultado.itens,
+      totalCentavos: rodada.totalCentavos, comanda: comandaComItens(numero),
+    });
+  } catch (e) {
+    console.error(`[${new Date().toISOString()}] Falha ao repetir rodada (transação revertida):`, e);
+    res.status(500).json({ erro: 'Falha ao repetir a rodada (transação revertida).' });
+  }
+});
+
+// ---------------- v3: desfazer lançamento (até 30s, só o autor) ----------------
+// hora é gravada por agora() em UTC sem Z ("AAAA-MM-DD HH:MM:SS");
+// a comparação recoloca o Z — mesma convenção das sessões.
+app.post('/api/itens/:id/desfazer', auth, exigir('GARCOM', 'ADMINISTRADOR'), (req, res) => {
+  const item = db.prepare('SELECT * FROM itens WHERE id=? AND estabelecimento_id=?')
+    .get(Number(req.params.id), estabAtual());
+  if (!item) return res.status(404).json({ erro: 'Item não encontrado.' });
+  if (item.lancadoPor !== req.usuario.login)
+    return res.status(403).json({ erro: 'Só quem lançou o item pode desfazer o lançamento.' });
+  if (item.status !== 'ATIVO')
+    return res.status(409).json({ erro: 'Este item já foi cancelado ou transferido e não pode ser desfeito.' });
+  if (item.pago)
+    return res.status(409).json({ erro: 'Item já pago em pagamento parcial não pode ser desfeito.' });
+  const c = db.prepare('SELECT * FROM comandas WHERE numero=? AND estabelecimento_id=?')
+    .get(item.comanda_numero, estabAtual());
+  if (!c || c.status !== 'ABERTA')
+    return res.status(409).json({ erro: 'A comanda não está aberta e o lançamento não pode ser desfeito.' });
+  const lancadoEm = new Date(String(item.hora).replace(' ', 'T') + 'Z').getTime();
+  if (!lancadoEm || Date.now() - lancadoEm > DESFAZER_JANELA_MS)
+    return res.status(409).json({ erro: 'Passou da janela de 30 segundos para desfazer. Peça o cancelamento ao caixa.' });
+  const p = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?')
+    .get(item.produto_id, estabAtual());
+  try {
+    db.transaction(() => {
+      const upd = db.prepare(`UPDATE itens SET status='CANCELADO',
+          obs=COALESCE(obs,'') || ' (desfeito pelo autor em até 30s)'
+        WHERE id=? AND estabelecimento_id=? AND status='ATIVO' AND pago=0`)
+        .run(item.id, estabAtual());
+      if (upd.changes === 0) throw erroHttp(409, 'Este item não pode mais ser desfeito.');
+      if (p && controlaEstoque(p))
+        db.prepare('UPDATE produtos SET estoque=estoque+? WHERE id=? AND estabelecimento_id=?')
+          .run(item.qtd, p.id, estabAtual());
+      registrar(`Item #${item.id} ${item.qtd}x ${p ? p.nome : 'produto ' + item.produto_id} DESFEITO na comanda #${item.comanda_numero} por ${req.usuario.login} (janela de 30s, estoque devolvido)`);
+    })();
+    res.json({ ok: true, itemId: item.id, comanda: comandaComItens(item.comanda_numero) });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ erro: e.message });
+    console.error(`[${new Date().toISOString()}] Falha ao desfazer (transação revertida):`, e);
+    res.status(500).json({ erro: 'Falha ao desfazer o lançamento (transação revertida).' });
   }
 });
 
@@ -2035,6 +2397,21 @@ app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => 
       taxaComissao: taxa, comissaoCentavos: percentualEmCentavos(baseCentavos, taxa),
     };
   }).filter(g => g.vendasCentavos > 0).sort((a, b) => b.vendasCentavos - a.vendasCentavos);
+  // v3: série diária dos últimos 7 dias (hoje incluso) p/ o gráfico.
+  const vendasUltimos7Dias = [];
+  {
+    const porDia = new Map(db.prepare(`SELECT substr(fechamento,1,10) AS dia,
+        COALESCE(SUM(totalFinalCentavos),0) AS totalCentavos
+      FROM comandas WHERE status='FECHADA' AND estabelecimento_id=?
+        AND formaPagamento NOT LIKE 'JUNTADA%' AND substr(fechamento,1,10)>=?
+      GROUP BY dia`).all(estabAtual(),
+        new Date(dHoje.getTime() - 6 * 86400000).toISOString().slice(0, 10))
+      .map(r => [r.dia, r.totalCentavos]));
+    for (let i = 6; i >= 0; i--) {
+      const dia = new Date(dHoje.getTime() - i * 86400000).toISOString().slice(0, 10);
+      vendasUltimos7Dias.push({ dia, totalCentavos: porDia.get(dia) || 0 });
+    }
+  }
   const estoqueBaixo = db.prepare('SELECT * FROM produtos WHERE ativo=1 AND estabelecimento_id=? ORDER BY nome').all(estabAtual())
     .filter(pr => controlaEstoque(pr) && pr.estoque <= pr.estoqueMinimo)
     .map(pr => ({ id: pr.id, nome: pr.nome, categoria: pr.categoria, estoque: pr.estoque, estoqueMinimo: pr.estoqueMinimo }));
@@ -2048,7 +2425,7 @@ app.get('/api/dashboard', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => 
       qtd: abertas.length,
       valorParcialCentavos: abertas.reduce((s2, c) => s2 + c.subtotalRestanteCentavos, 0),
     },
-    topProdutos, porFormaCentavos, porGarcom,
+    topProdutos, porFormaCentavos, porGarcom, vendasUltimos7Dias,
     estoqueBaixo: { qtd: estoqueBaixo.length, produtos: estoqueBaixo },
     fiado: {
       abertoCentavos: fiadoClientes.reduce((s2, v) => s2 + v, 0),
@@ -2455,8 +2832,8 @@ function cardapioPublico(estab) {
 function resolverCardapio(slug) {
   const estab = slug
     ? db.prepare('SELECT * FROM estabelecimentos WHERE slug=?').get(String(slug).toLowerCase())
-    : (estabelecimentoPorId(1) || db.prepare('SELECT * FROM estabelecimentos ORDER BY id LIMIT 1').get());
-  if (!estab || estadoEstabelecimento(estab) !== 'ativo') return null;
+    : db.prepare('SELECT * FROM estabelecimentos WHERE COALESCE(demo,0)=0 ORDER BY id LIMIT 1').get();
+  if (!estab || estab.demo || estadoEstabelecimento(estab) !== 'ativo') return null;
   return estab;
 }
 const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, ch =>
@@ -2577,6 +2954,341 @@ os dados deles.</p>
 <p>Senhas com hash PBKDF2 e salt, sessões que expiram, bloqueio após tentativas
 erradas, código de recuperação do admin guardado só como hash e isolamento de
 dados por estabelecimento em todas as consultas.</p>`));
+});
+
+// ---------------- v3: demonstração um-clique (tenant isolado, 2h) ----------------
+// POST /api/demo cria um estabelecimento demo COMPLETO e isolado
+// (catálogo padrão de 52, usuários dos 4 perfis com logins únicos e
+// senhas aleatórias nunca expostas, dados de exemplo marcados) e já
+// devolve sessão de GARCOM. Expira em 2h: depois disso o tenant é
+// apagado (limpeza preguiçosa no criar/entrar/login/auth). Demo não
+// é caminho p/ super-admin (token continua exigido) nem p/ recuperação
+// de admin (rotas de recuperação ignoram tenant demo). Anti-abuso:
+// limite por IP em memória + teto de demos ativas, 429 claro.
+const demoTentativasPorIp = new Map(); // "criar|ip"/"entrar|ip" -> [instantes]
+function demoRateLimit(chave, maximo) {
+  const corte = Date.now() - DEMO_JANELA_IP_MS;
+  const lista = (demoTentativasPorIp.get(chave) || []).filter(t => t > corte);
+  if (lista.length >= maximo) { demoTentativasPorIp.set(chave, lista); return false; }
+  lista.push(Date.now());
+  demoTentativasPorIp.set(chave, lista);
+  return true;
+}
+const PERFIS_DEMO = [
+  ['GARCOM', 'Garçom (demonstração)'],
+  ['CAIXA', 'Caixa (demonstração)'],
+  ['PORTARIA', 'Portaria (demonstração)'],
+  ['ADMINISTRADOR', 'Administrador (demonstração)'],
+];
+function sessaoDemo(usuario, estab) {
+  const token = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO sessoes (token, usuario_id, criado_em, estabelecimento_id) VALUES (?,?,?,?)')
+    .run(token, usuario.id, agora(), estab.id);
+  return {
+    ok: true, token, usuario: publico(usuario),
+    demo: { slug: estab.slug, expiraEm: estab.demo_expira_em },
+    estabelecimento: estabelecimentoPublico(estab),
+  };
+}
+app.post('/api/demo', (req, res) => {
+  limparDemosExpiradas();
+  if (!demoRateLimit('criar|' + (req.ip || 'desconhecido'), DEMO_MAX_POR_IP))
+    return res.status(429).json({ erro: 'Muitas demonstrações criadas a partir deste endereço. Aguarde um pouco e tente de novo.' });
+  const ativas = db.prepare('SELECT count(*) c FROM estabelecimentos WHERE demo=1').get().c;
+  if (ativas >= DEMO_MAX_ATIVAS)
+    return res.status(429).json({ erro: 'Muitas demonstrações ativas no momento. Tente de novo em alguns minutos.' });
+  try {
+    const resultado = db.transaction(() => {
+      let sufixo = crypto.randomBytes(4).toString('hex');
+      while (db.prepare('SELECT id FROM estabelecimentos WHERE slug=?').get('demo-' + sufixo))
+        sufixo = crypto.randomBytes(4).toString('hex');
+      const expiraEm = new Date(Date.now() + DEMO_HORAS * 60 * 60 * 1000).toISOString();
+      const estab = criarEstabelecimento({
+        nome: 'Bar Demonstração NOX AUREA', plano: 'demo',
+        slug: 'demo-' + sufixo, demo: true, demoExpiraEm: expiraEm,
+      });
+      const taxa = configCasa(estab.id).comissaoPadraoPercentual;
+      const usuarios = {};
+      for (const [perfil, nome] of PERFIS_DEMO) {
+        const login = `demo.${perfil.toLowerCase()}.${sufixo}`;
+        const { salt, hash } = criarHash(crypto.randomBytes(24).toString('hex'));
+        const r = db.prepare(`INSERT INTO usuarios
+          (nome, login, senhaHash, salt, perfil, ativo, taxaComissao, estabelecimento_id)
+          VALUES (?,?,?,?,?,1,?,?)`).run(nome, login, hash, salt, perfil, taxa, estab.id);
+        usuarios[perfil] = db.prepare('SELECT * FROM usuarios WHERE id=?').get(Number(r.lastInsertRowid));
+      }
+      criarDadosDemonstracao(estab.id, usuarios.GARCOM.login);
+      registrar(`Demonstração criada (expira em ${expiraEm}).`, estab.id);
+      return { estab: estabelecimentoPorId(estab.id), garcom: usuarios.GARCOM };
+    })();
+    res.status(201).json(sessaoDemo(resultado.garcom, resultado.estab));
+  } catch (e) {
+    console.error(`[${new Date().toISOString()}] Falha ao criar demonstração (transação revertida):`, e);
+    res.status(500).json({ erro: 'Falha ao criar a demonstração. Tente de novo.' });
+  }
+});
+app.post('/api/demo/entrar', (req, res) => {
+  if (!demoRateLimit('entrar|' + (req.ip || 'desconhecido'), DEMO_ENTRAR_MAX_POR_IP))
+    return res.status(429).json({ erro: 'Muitas tentativas de entrar na demonstração. Aguarde um pouco e tente de novo.' });
+  const slug = String(req.body?.slug || '').trim().toLowerCase();
+  const perfil = String(req.body?.perfil || '').toUpperCase();
+  if (!PERFIS_DEMO.some(([p]) => p === perfil))
+    return res.status(400).json({ erro: 'Perfil inválido: use GARCOM, CAIXA, PORTARIA ou ADMINISTRADOR.' });
+  const estab = db.prepare('SELECT * FROM estabelecimentos WHERE slug=? AND demo=1').get(slug);
+  if (!estab) {
+    limparDemosExpiradas();
+    return res.status(404).json({ erro: 'Demonstração não encontrada. Crie uma nova demonstração.' });
+  }
+  if (demoExpirada(estab)) {
+    apagarEstabelecimentoCompleto(estab.id);
+    limparDemosExpiradas();
+    return res.status(410).json({ erro: mensagemBloqueioEstab('demo_expirada'), codigo: 'DEMO_EXPIRADA' });
+  }
+  limparDemosExpiradas(slug);
+  const usuario = db.prepare(
+    'SELECT * FROM usuarios WHERE estabelecimento_id=? AND perfil=? AND ativo=1 ORDER BY id LIMIT 1')
+    .get(estab.id, perfil);
+  if (!usuario) return res.status(404).json({ erro: 'Usuário de demonstração não encontrado.' });
+  res.json(sessaoDemo(usuario, estab));
+});
+
+// ---------------- v3: ajuda por perfil ----------------
+const AJUDA = {
+  GARCOM: {
+    passos: [
+      'Toque numa comanda aberta para lançar itens.',
+      'Use as abas de categoria ou a busca; produtos com mistura pedem a opção (a última escolhida já vem marcada).',
+      'Favoritos e recentes ficam no topo do lançador para lançar em um toque.',
+      'Errou? Desfaça em até 30 segundos pelo botão Desfazer.',
+      'Repita a última rodada da comanda com um toque quando o cliente pedir "mais uma igual".',
+      'Sem internet, o lançamento fica na fila do aparelho e é enviado ao reconectar, sem duplicar.',
+      'Em Minhas Vendas você confere suas vendas e a comissão do mês.',
+    ],
+    atalhos: ['Favoritos no topo do lançador', 'Recentes com a última mistura', 'Desfazer (30s)', 'Repetir rodada'],
+  },
+  CAIXA: {
+    passos: [
+      'Abra comandas quando a portaria estiver ocupada.',
+      'Feche a comanda escolhendo a forma de pagamento (dá para dividir e misturar formas).',
+      'Pagamento parcial por itens libera quem vai embora antes.',
+      'Cancele ou transfira itens com motivo registrado.',
+      'Confira o caixa e os relatórios do turno.',
+      'Cliente no fiado: vincule o cliente e respeite o limite dele.',
+    ],
+    atalhos: ['Divisão por pessoa', 'Pagamento parcial por itens', 'Relatórios e caixa'],
+  },
+  PORTARIA: {
+    passos: [
+      'Abra a comanda de cada cliente que entra.',
+      'Confira o número da comanda com o cliente antes de liberar.',
+      'Consulte comandas abertas para localizar um cliente.',
+    ],
+    atalhos: ['Abrir comanda', 'Consultar comandas abertas'],
+  },
+  ADMINISTRADOR: {
+    passos: [
+      'Cadastre a equipe em Usuários e defina o perfil de cada um.',
+      'Mantenha produtos, preços e estoque atualizados; faça a contagem do bar.',
+      'Acompanhe dashboard, margem, comissão e fiado.',
+      'Baixe o backup com frequência e guarde o código de recuperação.',
+      'Compartilhe o cardápio público pelo link/QR das configurações.',
+      'Exporte os dados do estabelecimento quando precisar (LGPD).',
+    ],
+    atalhos: ['Dashboard de 7 dias', 'Backup e restauração', 'Cardápio público com QR'],
+  },
+};
+app.get('/api/ajuda', auth, (req, res) => {
+  const ajuda = AJUDA[req.usuario.perfil] || AJUDA.GARCOM;
+  res.json({ perfil: req.usuario.perfil, passos: ajuda.passos, atalhos: ajuda.atalhos });
+});
+app.get('/ajuda', (req, res) => {
+  const rotulos = { GARCOM: 'Garçom', CAIXA: 'Caixa', PORTARIA: 'Portaria', ADMINISTRADOR: 'Administrador (dono)' };
+  const secoes = Object.entries(AJUDA).map(([perfil, ajuda]) => `
+    <h2>${escHtml(rotulos[perfil] || perfil)}</h2>
+    <ol>${ajuda.passos.map(passo => `<li>${escHtml(passo)}</li>`).join('')}</ol>
+    <p><b>Atalhos:</b> ${ajuda.atalhos.map(a => escHtml(a)).join(' • ')}</p>`).join('');
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajuda — NOX AUREA</title>
+<style>body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:24px;max-width:760px;margin:0 auto;line-height:1.55}
+h1{color:#c9a227}h2{color:#e8c95a;margin-top:26px;font-size:18px}a{color:#e8c95a}li{margin:6px 0}</style>
+</head><body><h1>Ajuda — NOX AUREA</h1>
+<p>Guia rápido por perfil. Dentro do sistema, a ajuda mostra só o seu perfil.</p>
+${secoes}
+<p style="margin-top:30px"><a href="/">Voltar ao sistema</a> • <a href="/conheca">Conheça o NOX AUREA</a></p>
+</body></html>`);
+});
+
+// ---------------- v3: página pública de vendas /conheca ----------------
+// HTML/CSS sem assets externos, identidade dourado/escuro, mockup do
+// lançador em CSS puro e CTA que cria a demonstração um-clique.
+app.get('/conheca', (req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOX AUREA — sistema de comandas para bares e casas noturnas</title>
+<meta name="description" content="Comandas, lançamento rápido do garçom, caixa, fiado, estoque e relatórios. Teste a demonstração em um clique.">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,sans-serif;background:#0d0d18;color:#f2ecd9;margin:0;line-height:1.55}
+a{color:#e8c95a}.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800}
+.logo small{display:block;letter-spacing:2px;font-size:11px;color:#a9a9c4;font-weight:400}
+.btn{display:inline-block;background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;
+ border:0;border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;text-decoration:none}
+.btn.secundario{background:transparent;color:#e8c95a;border:1px solid #c9a227}
+.hero{display:grid;grid-template-columns:1fr;gap:36px;padding:36px 0 56px;align-items:center}
+@media(min-width:860px){.hero{grid-template-columns:1.1fr .9fr}}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.08;margin:0 0 16px}
+h1 em{color:#e8c95a;font-style:normal}
+.sub{color:#cfc9b8;font-size:18px;margin:0 0 26px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.nota{color:#a9a9c4;font-size:14px;margin-top:12px}
+.fone{background:#17172a;border:1px solid #34345a;border-radius:28px;padding:16px;max-width:360px;margin:0 auto;width:100%;
+ box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.fone .topo{display:flex;justify-content:space-between;color:#a9a9c4;font-size:12px;margin-bottom:12px}
+.fone .comanda{background:#1f1f38;border:1px solid #34345a;border-radius:14px;padding:12px;margin-bottom:12px}
+.fone .comanda b{color:#e8c95a}
+.abas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.aba{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #34345a;color:#cfc9b8}
+.aba.ativa{background:#c9a227;color:#1a1607;font-weight:700;border-color:#c9a227}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.prod{background:#1f1f38;border:1px solid #34345a;border-radius:12px;padding:10px;font-size:13px}
+.prod b{display:block;color:#e8c95a;margin-top:2px}
+.barra-fixa{background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;border-radius:12px;
+ padding:13px;text-align:center}
+section{padding:44px 0}
+h2{font-size:clamp(24px,4vw,34px);margin:0 0 10px;color:#f2ecd9}
+h2 em{color:#e8c95a;font-style:normal}
+.lead{color:#cfc9b8;margin:0 0 26px;max-width:720px}
+.cartoes{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:700px){.cartoes{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){.cartoes.quatro{grid-template-columns:repeat(4,1fr)}}
+.cartao{background:#17172a;border:1px solid #34345a;border-radius:16px;padding:20px}
+.cartao h3{margin:0 0 8px;color:#e8c95a;font-size:18px}
+.cartao p{margin:0;color:#cfc9b8}
+ul.recursos{columns:1;list-style:none;padding:0;margin:0}
+@media(min-width:700px){ul.recursos{columns:2}}
+ul.recursos li{padding:8px 0 8px 26px;position:relative;color:#cfc9b8;break-inside:avoid}
+ul.recursos li:before{content:"✓";position:absolute;left:0;color:#c9a227;font-weight:800}
+.preco{background:#17172a;border:1px solid #c9a227;border-radius:20px;padding:30px;text-align:center}
+.preco .valor{font-size:clamp(30px,6vw,44px);font-weight:800;color:#e8c95a}
+details{background:#17172a;border:1px solid #34345a;border-radius:14px;padding:16px 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;color:#f2ecd9}
+details p{color:#cfc9b8;margin:10px 0 0}
+footer{border-top:1px solid #34345a;padding:28px 0 40px;color:#a9a9c4;font-size:14px}
+#erro-demo{color:#ff9d9d;min-height:20px;margin-top:10px}
+</style></head><body>
+<div class="wrap">
+<header>
+  <div class="logo">NOX AUREA<small>SISTEMA DE COMANDAS</small></div>
+  <nav><a href="/ajuda">Ajuda</a> &nbsp; <a class="btn secundario" href="/">Entrar</a></nav>
+</header>
+<div class="hero">
+  <div>
+    <h1>A comanda da noite, <em>sem fila e sem papel perdido.</em></h1>
+    <p class="sub">Lançamento do garçom em segundos, caixa que fecha sem confusão, fiado sob controle e o dono enxergando a noite inteira — no celular da equipe, mesmo quando a internet cai.</p>
+    <div class="ctas">
+      <button class="btn" id="btn-demo" type="button">Testar demonstração</button>
+      <a class="btn secundario" href="/">Entrar no sistema</a>
+    </div>
+    <p class="nota">Demonstração gratuita em um clique, com dados de exemplo, válida por 2 horas. Sem cadastro.</p>
+    <p id="erro-demo" role="alert"></p>
+  </div>
+  <div class="fone" aria-hidden="true">
+    <div class="topo"><span>NOX AUREA</span><span>Garçom</span></div>
+    <div class="comanda"><b>Comanda #12</b> · Mesa exemplo<br><span style="color:#a9a9c4">Subtotal R$ 160,00</span></div>
+    <div class="abas"><span class="aba ativa">Coquetel Tropical</span><span class="aba">Brasil</span><span class="aba">Sunset</span><span class="aba">Cervejas</span><span class="aba">Doses</span></div>
+    <div class="grade">
+      <div class="prod">Gin<b>R$ 80,00</b></div><div class="prod">Whisky<b>R$ 80,00</b></div>
+      <div class="prod">Caipira<b>R$ 60,00</b></div><div class="prod">Tequila<b>R$ 60,00</b></div>
+    </div>
+    <div class="barra-fixa">Confirmar lançamento</div>
+  </div>
+</div>
+<section>
+  <h2>Feito para <em>cada função da casa</em></h2>
+  <p class="lead">Cada perfil enxerga só o que precisa — e o servidor confere a permissão em cada ação.</p>
+  <div class="cartoes quatro">
+    <div class="cartao"><h3>Garçom</h3><p>Abas por categoria, favoritos, recentes e última mistura lembrada. Desfaz em 30s, repete a rodada num toque e lança até sem internet (a fila envia depois, sem duplicar). Comissão transparente em Minhas Vendas.</p></div>
+    <div class="cartao"><h3>Caixa</h3><p>Fecha com pagamento misto, divisão por pessoa e parcial por itens. Cancela e transfere com registro, controla fiado com limite e confere o caixa do turno.</p></div>
+    <div class="cartao"><h3>Portaria</h3><p>Abre a comanda de quem entra em segundos e consulta as abertas. Nada além disso — sem acesso a valores e relatórios.</p></div>
+    <div class="cartao"><h3>Dono</h3><p>Dashboard da noite e da semana, margem por produto, estoque baixo, comissão da equipe, backup, cardápio público com QR e exportação dos dados.</p></div>
+  </div>
+</section>
+<section>
+  <h2>Recursos</h2>
+  <ul class="recursos">
+    <li>Lançador rápido com favoritos, recentes e repetição de rodada</li>
+    <li>Funciona offline: fila no aparelho com envio sem duplicar</li>
+    <li>Comissão do garçom calculada sobre o que ele lançou</li>
+    <li>Pagamento misto, divisão e parcial por itens</li>
+    <li>Clientes e fiado com limite e baixas</li>
+    <li>Estoque com entrada, contagem e alerta de mínimo</li>
+    <li>Relatórios, margem, CSV e auditoria de ações</li>
+    <li>Impressão de recibo e ticket em 80mm</li>
+    <li>Cardápio público por link/QR, sem dados internos</li>
+    <li>Backup e restauração do próprio bar</li>
+    <li>Cada bar isolado: ninguém vê os dados do outro</li>
+    <li>Estrutura de NFC-e pronta para credenciar</li>
+  </ul>
+</section>
+<section>
+  <div class="preco">
+    <h2>Preço de piloto</h2>
+    <p class="valor">R$ 79,90–99,90/mês</p>
+    <p class="lead" style="margin:0 auto 22px">Por estabelecimento, para os primeiros bares do piloto. Sem taxa de implantação no piloto e sem fidelidade: exporte seus dados e saia quando quiser.</p>
+    <button class="btn" id="btn-demo-2" type="button">Testar demonstração</button>
+  </div>
+</section>
+<section>
+  <h2>Perguntas frequentes</h2>
+  <details><summary>Preciso instalar alguma coisa?</summary><p>Não. O NOX AUREA roda no navegador do celular da equipe e pode ser adicionado à tela inicial como aplicativo.</p></details>
+  <details><summary>E se a internet cair no meio da noite?</summary><p>O garçom continua lançando: os lançamentos ficam numa fila no aparelho e são enviados ao reconectar, sem duplicar item nem baixar estoque duas vezes.</p></details>
+  <details><summary>A demonstração mistura com dados reais?</summary><p>Não. A demonstração é um bar separado, com dados de exemplo marcados, que expira em 2 horas e é apagado. Nenhum bar real enxerga a demonstração, e vice-versa.</p></details>
+  <details><summary>Como a comissão do garçom é calculada?</summary><p>Sobre os itens que o próprio garçom lançou nas comandas fechadas do mês, sem taxa de serviço e sem desconto — a regra fica visível em Minhas Vendas.</p></details>
+  <details><summary>Meus dados ficam presos no sistema?</summary><p>Não. O administrador baixa backup completo e a exportação dos dados do estabelecimento a qualquer momento.</p></details>
+</section>
+<footer>
+  NOX AUREA — sistema de comandas para bares e casas noturnas. ·
+  <a href="/ajuda">Ajuda</a> · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a> · <a href="/">Entrar</a>
+</footer>
+</div>
+<script>
+(function () {
+  var erro = document.getElementById('erro-demo');
+  function testar(botao) {
+    botao.disabled = true;
+    var texto = botao.textContent;
+    botao.textContent = 'Criando demonstração...';
+    erro.textContent = '';
+    fetch('/api/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        if (!r.ok || !r.j.token) throw new Error(r.j.erro || 'Não foi possível criar a demonstração.');
+        localStorage.setItem('nox-token', r.j.token);
+        localStorage.setItem('nox-demo', JSON.stringify({ slug: r.j.demo.slug, expiraEm: r.j.demo.expiraEm }));
+        try {
+          var estado = JSON.parse(localStorage.getItem('nox-estado') || '{}');
+          estado.eu = r.j.usuario;
+          localStorage.setItem('nox-estado', JSON.stringify(estado));
+        } catch (e) { /* estado local é só cache; o token basta */ }
+        window.location.href = '/';
+      })
+      .catch(function (e) {
+        botao.disabled = false;
+        botao.textContent = texto;
+        erro.textContent = e.message || 'Não foi possível criar a demonstração. Tente de novo.';
+      });
+  }
+  ['btn-demo', 'btn-demo-2'].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener('click', function () { testar(b); });
+  });
+})();
+</script>
+</body></html>`);
 });
 
 // ---------------- Estabelecimento: info, QR, exportação, demonstração ----------------
@@ -2738,14 +3450,7 @@ app.delete('/api/super/estabelecimentos/:id', superAuth, (req, res) => {
   const e = superEstabelecimento(req, res); if (!e) return;
   if (req.body?.confirmar !== true)
     return res.status(400).json({ erro: 'Exclusão exige confirmação explícita: envie {"confirmar": true}.' });
-  db.transaction(() => {
-    db.prepare('DELETE FROM sessoes WHERE estabelecimento_id=? OR usuario_id IN (SELECT id FROM usuarios WHERE estabelecimento_id=?)').run(e.id, e.id);
-    for (const tabela of ['lancamentos_idempotentes', 'fiado_baixas', 'pagamentos', 'itens',
-      'comandas', 'clientes', 'produtos', 'historico', 'backups', 'usuarios'])
-      db.prepare(`DELETE FROM ${tabela} WHERE estabelecimento_id=?`).run(e.id);
-    db.prepare('DELETE FROM config WHERE estabelecimento_id=?').run(e.id);
-    db.prepare('DELETE FROM estabelecimentos WHERE id=?').run(e.id);
-  })();
+  apagarEstabelecimentoCompleto(e.id);
   console.log(`[NOX AUREA] Super-admin EXCLUIU o estabelecimento ${e.id} (${e.nome}) e todos os dados dele.`);
   res.json({ ok: true, excluido: { id: e.id, nome: e.nome } });
 });
@@ -2780,6 +3485,12 @@ function montarBackup(estabelecimentoId = estabAtual()) {
     // offline continuar deduplicado depois de restaurar.
     lancamentosIdempotentes: db.prepare(
       'SELECT * FROM lancamentos_idempotentes WHERE estabelecimento_id=? ORDER BY criado_em, chave').all(estabelecimentoId),
+    // v3: favoritos/última mistura por usuário (login acompanha p/ o
+    // restore remapear; backup antigo sem o campo restaura igual).
+    preferenciasGarcom: db.prepare(`SELECT pp.usuario_id, u.login AS usuario_login,
+        pp.produto_id, pp.favorito, pp.ultima_opcao, pp.atualizado_em
+      FROM preferencias_produto pp JOIN usuarios u ON u.id=pp.usuario_id
+      WHERE pp.estabelecimento_id=? ORDER BY pp.usuario_id, pp.produto_id`).all(estabelecimentoId),
   };
 }
 app.get('/api/backup', auth, exigir('ADMINISTRADOR'), (req, res) => {
@@ -2820,7 +3531,7 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
       // Apaga SÓ os dados do próprio estabelecimento.
       const manterAdminAtual = !b.usuarios.some(u => normalizarLogin(u.login) === req.usuario.login);
       db.prepare('DELETE FROM sessoes WHERE estabelecimento_id=? AND token<>?').run(estabId, tokenAtual);
-      for (const tabela of ['lancamentos_idempotentes', 'fiado_baixas', 'pagamentos', 'itens',
+      for (const tabela of ['preferencias_produto', 'lancamentos_idempotentes', 'fiado_baixas', 'pagamentos', 'itens',
         'comandas', 'clientes', 'produtos', 'historico', 'backups'])
         db.prepare(`DELETE FROM ${tabela} WHERE estabelecimento_id=?`).run(estabId);
       db.prepare('DELETE FROM config WHERE estabelecimento_id=?').run(estabId);
@@ -2883,14 +3594,15 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
         mapaPagamentos.set(pg.id, Number(r.lastInsertRowid));
       }
       const insItem = db.prepare(`INSERT INTO itens
-        (id, comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, pago, pagamentoId, estabelecimento_id)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+        (id, comanda_numero, produto_id, qtd, precoUnitCentavos, obs, status, lancadoPor, hora, pago, pagamentoId, estabelecimento_id, rodada_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
       for (const i of b.itens) {
         if (!mapaComandas.has(i.comanda_numero) || !mapaProdutos.has(i.produto_id)) continue;
         const r = insItem.run(livre('itens', 'id', i.id) ? i.id : null,
           mapaComandas.get(i.comanda_numero), mapaProdutos.get(i.produto_id), i.qtd,
           emCentavos(i, 'precoUnitCentavos', 'precoUnit'), i.obs, i.status, i.lancadoPor, i.hora,
-          i.pago ? 1 : 0, i.pagamentoId != null ? (mapaPagamentos.get(i.pagamentoId) ?? null) : null, estabId);
+          i.pago ? 1 : 0, i.pagamentoId != null ? (mapaPagamentos.get(i.pagamentoId) ?? null) : null, estabId,
+          typeof i.rodada_id === 'string' ? i.rodada_id : null);
         mapaItens.set(i.id, Number(r.lastInsertRowid));
       }
       const insBaixa = db.prepare(`INSERT INTO fiado_baixas
@@ -2949,6 +3661,22 @@ app.post('/api/restore', auth, exigir('ADMINISTRADOR'), (req, res) => {
             l.comanda_numero != null ? (mapaComandas.get(l.comanda_numero) ?? null) : null,
             l.produto_id != null ? (mapaProdutos.get(l.produto_id) ?? null) : null,
             l.criado_em ?? null, estabId);
+      }
+      // v3: preferências do garçom — remapeia usuário (pelo login,
+      // só quem foi restaurado ou é o admin atual) e produto; login
+      // que existe em outro bar nunca recebe preferência aqui.
+      const insPreferencia = db.prepare(`INSERT OR REPLACE INTO preferencias_produto
+        (usuario_id, estabelecimento_id, produto_id, favorito, ultima_opcao, atualizado_em)
+        VALUES (?,?,?,?,?,?)`);
+      for (const pf of (b.preferenciasGarcom || b.preferencias || [])) {
+        const loginPf = normalizarLogin(pf.usuario_login || pf.login);
+        if (!loginsRestaurados.has(loginPf) && loginPf !== req.usuario.login) continue;
+        const dono = db.prepare('SELECT id FROM usuarios WHERE login=? AND estabelecimento_id=?')
+          .get(loginPf, estabId);
+        const produtoId = mapaProdutos.get(pf.produto_id ?? pf.produtoId);
+        if (!dono || !produtoId) continue;
+        insPreferencia.run(dono.id, estabId, produtoId, pf.favorito ? 1 : 0,
+          pf.ultima_opcao ?? pf.ultimaOpcao ?? null, pf.atualizado_em ?? null);
       }
       // A sessão atual continua válida, apontando p/ o admin restaurado
       // (ou mantido, se o arquivo não tinha o login dele).

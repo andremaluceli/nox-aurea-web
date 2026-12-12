@@ -1,11 +1,14 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v2.0.0)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.0.0, versão final)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
 (v2.0.0) é **multi-estabelecimento**: um servidor atende vários bares
 com isolamento total de dados, trial/bloqueio, onboarding, LGPD e
-estrutura de NFC-e. Manual da equipe: `MANUAL.md`. Como vender e
-implantar num bar novo: `VENDA.md`.
+estrutura de NFC-e. A **v3.0.0** é a versão final de mercado: design
+de casa noturna, lançador do garçom ultra-rápido, página de vendas
+`/conheca`, demonstração um-clique isolada e ajuda/tour no app.
+Manual da equipe: `MANUAL.md`. Como vender e implantar num bar novo:
+`VENDA.md`.
 
 ## O que tem (mesmas regras do Java, Etapa 1 corrigida)
 
@@ -223,6 +226,78 @@ implantar num bar novo: `VENDA.md`.
   super-admin, LGPD/exclusão, NFC-e com provedor fake local, migração
   sintética e cópia do banco real).
 
+## VERSÃO FINAL — v3.0.0 (12/12/2026)
+
+Design, velocidade de lançamento e funil de venda sobre a base
+multi-estabelecimento da v2.0.0. Sem CDN nem assets externos.
+
+### Interface / design system
+
+- Tema **escuro de casa noturna** (identidade dourada) + **tema claro**
+  persistido no aparelho; tamanho de fonte **A- / A / A+** persistido.
+- Header com estado de **conexão e pendências** offline; skeletons de
+  carregamento, toasts e modais próprios.
+- PWA: manifest com ícones 192/512/maskable (SVG), prompt de
+  instalação quando o navegador oferece, service worker
+  `nox-aurea-v7` (rede primeiro; API fora do cache).
+
+### Lançador do garçom (ultra-rápido)
+
+- Abas exatas: **Coquetel Tropical / Coquetel Brasil / Coquetel Sunset /
+  Cervejas / Doses / Não Alcoólico / Outros**; entra direto na
+  categoria e volta às abas; barra fixa **item → mistura → Confirmar**
+  (sem rolar até o fim no meio do atendimento).
+- **Favoritos e recentes por garçom** (guardados no servidor, tabela
+  `preferencias_produto` — seguem o garçom em qualquer aparelho) e
+  **última mistura pré-selecionada** por produto.
+- Presets de quantidade **1–4 + stepper**; **toque longo** soma
+  quantidade; **repetir última rodada** com resumo antes de confirmar
+  (idempotente: confirmar duas vezes não duplica); **desfazer em até
+  30s**, só o autor e só online.
+- Busca com debounce + **voz pt-BR** quando o navegador suporta; UI
+  **otimista** (item aparece como enviando/pendente), vibração ao
+  confirmar, toast com o total da comanda, **troca rápida de comanda**
+  sem voltar à lista, aviso de estoque baixo/esgotado no produto.
+
+### Portaria, caixa e admin
+
+- **Abertura rápida:** grade de mesas/quartos 1–20 com os ocupados
+  marcados, tipos grandes e último tipo lembrado.
+- **Caixa guiado:** resumo da conta, **troco ao vivo** ao digitar o
+  recebido, presets de valor, divisão, pagamento misto e imprimir.
+- **Dashboard** com gráfico SVG das vendas dos **últimos 7 dias**
+  (`vendasUltimos7Dias`); busca/ordenação em produtos, usuários e
+  clientes.
+
+### Mercado: /conheca, demo, ajuda e tour
+
+- **`/conheca`** — página pública de vendas (mockup em CSS, sem assets
+  externos): benefícios por perfil, recursos, preço piloto
+  **R$ 79,90–99,90/mês**, FAQ e CTA para a demo.
+- **Demo um-clique** (`POST /api/demo`, `POST /api/demo/entrar`): cria
+  tenant isolado marcado como demo (`demo`, `demo_expira_em`), com os
+  4 perfis e dados de exemplo; **expira em 2h e é apagada**; rate
+  limit/teto por IP e de demos ativas; banner permite trocar de perfil.
+- **Ajuda no app** por perfil + página `/ajuda` + `GET /api/ajuda`;
+  **tour do garçom** na primeira entrada (pulável).
+
+### Backend v3
+
+- Tabela `preferencias_produto` (favorito, última opção/mistura, uso);
+  `itens.rodada_id` agrupa a rodada de cada confirmação.
+- Endpoints novos: `GET /api/garcom/atalhos`,
+  `POST /api/garcom/favoritos/:produtoId`,
+  `GET /api/comandas/:numero/ultima-rodada`,
+  `POST /api/comandas/:numero/repetir-rodada` (idempotente),
+  `POST /api/itens/:id/desfazer` (janela de 30s, só o autor),
+  `POST /api/demo`, `POST /api/demo/entrar`, `GET /api/ajuda`,
+  `GET /ajuda`, `GET /conheca`. Dashboard ganha `vendasUltimos7Dias`;
+  `/api/health` responde versão `3.0.0`.
+- Backup inclui `preferenciasGarcom`; backup antigo (sem o campo)
+  continua restaurando (compatível).
+- Testes: `test-final.js` (80 checks) fecha a suíte em **347 checks**
+  no total (55 + 40 + 82 + 40 + 50 + 80).
+
 ## Catálogo v2 (07/12/2026) — preços novos do dono, 52 produtos
 
 - **COQUETEL** = preço que o cliente paga para as garotas beberem.
@@ -289,6 +364,9 @@ ou vazio). Para usar outro banco: `DB_PATH=/tmp/teste.db npm start`.
 | `PORT` | Porta HTTP (padrão 3000; o Render define a dele). |
 | `DB_PATH` | Caminho do SQLite (padrão `data/nox-aurea.db`; no Render pago, o disco em `/var/data/...`). |
 | `SUPER_ADMIN_TOKEN` | Segredo longo (mín. 16 caracteres) que ativa as rotas `/api/super/*`. Sem ela, super-admin desativado (404). Gerar: `openssl rand -hex 32`. Nunca commitar nem mandar em mensagem/URL. |
+| `NOX_DEMO_MAX_ATIVAS` | (opcional, v3) Teto de demonstrações ativas ao mesmo tempo. Padrão 30. |
+| `NOX_DEMO_MAX_POR_IP` | (opcional, v3) Teto de demos criadas por IP. Padrão 5. |
+| `NOX_DEMO_ENTRAR_MAX_POR_IP` | (opcional, v3) Teto de entradas na demo por IP. Padrão 30. |
 
 ## Primeiro acesso — criar o admin (sem senha padrão)
 
@@ -306,6 +384,7 @@ Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
+npm run test:final        # v3.0.0 final (80 checks: atalhos, rodada, desfazer, demo, ajuda, /conheca)
 npm run test:fase4        # FASE 4 multi-estabelecimento (50 checks, servidores próprios)
 npm run test:fase3        # FASE 3 offline (40 checks)
 npm run test:fase2        # FASE 2 operação (82 checks)
@@ -313,6 +392,9 @@ npm run test:profissional # FASE 1 segurança (40 checks)
 DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
+
+Total: **347 checks** (55 + 40 + 82 + 40 + 50 + 80), todos em bancos
+temporários — nunca no banco entregue/real.
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
 (52 produtos, todos os preços, opções e o Coquetel Crystal ausente),
@@ -332,11 +414,16 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 
 ## Arquivos principais
 
-- `server.js` — API REST + SQLite (todas as regras e permissões)
-- `public/index.html` — frontend mobile-first (login, comandas,
-  Minhas Vendas, relatórios, produtos, usuários)
-- `public/manifest.json` + `public/sw.js` — PWA com casca offline
-  (rede primeiro, cache versionado, API fora do cache)
+- `server.js` — API REST + SQLite (todas as regras e permissões;
+  3.720 linhas na v3.0.0)
+- `public/index.html` — frontend mobile-first/PWA (193.645 bytes:
+  design escuro/claro, lançador ultra-rápido, abertura rápida, caixa
+  guiado, dashboard, ajuda/tour, demo)
+- `public/manifest.json` (886 bytes) + `public/sw.js` (2.542 bytes,
+  cache `nox-aurea-v7`) — PWA com casca offline (rede primeiro, API
+  fora do cache)
+- `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` —
+  ícones do PWA (952 bytes cada; 192/512/maskable no manifest)
 - `public/fila-offline.js` — lógica pura da fila offline de
   lançamentos (navegador + testes em Node)
 - `test-api.js` — teste automatizado da API (55 checks)
@@ -344,6 +431,9 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 - `test-fase2.js` — teste da FASE 2 (82 checks)
 - `test-fase3.js` — teste da FASE 3 (40 checks)
 - `test-fase4.js` — teste da FASE 4 multi-estabelecimento (50 checks)
+- `test-final.js` — teste da v3.0.0 (80 checks)
+- `estudo/` — servidor e interface comentados linha de estudo
+  (`[ESTUDO]`), guia de leitura no `estudo/README.md`
 - `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)
 - `VENDA.md` — implantação em bar novo, super-admin, custos, preço,
   piloto, NFC-e e checklist do dono
@@ -430,8 +520,13 @@ foi pedida aqui.
    sem TEF/maquininha, sem delivery/iFood.
 6. SQLite de um arquivo atende bares pequenos; crescimento grande
    (dezenas de bares simultâneos) pede revisar banco/hospedagem.
-7. Ícone PNG do PWA (hoje só SVG) e backup automático agendado (hoje
-   manual, com registro e alerta de 7 dias).
+7. Backup automático agendado ainda não existe (hoje manual, com
+   registro e alerta de 7 dias).
+8. **Só validável no celular real:** busca por voz, vibração, prompt
+   de instalação do PWA, modo avião (fila offline), toque longo e
+   teclado — conferir no aparelho da equipe antes de vender/operar.
+9. A demo um-clique expira em 2h e é apagada (não é trial nem turno
+   de teste); champanhe/Periquita seguem fora do catálogo sem preço.
 
 ## O que NÃO fazer ainda
 

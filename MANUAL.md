@@ -1,48 +1,123 @@
-# NOX AUREA — Manual de uso (equipe do bar)
+# NOX AUREA — Manual de uso (equipe do bar) — v3.0.0
 
 Manual simples, em português, para quem usa o sistema no turno.
-O NOX AUREA funciona no navegador do celular (dá para "adicionar à tela
-inicial" e usar como aplicativo). Cada bar tem os próprios dados e os
-próprios usuários — o login é só seu, não compartilhe a senha.
+O NOX AUREA funciona no navegador do celular e dá para **instalar como
+aplicativo** (ver "Instalar no celular"). Cada bar tem os próprios
+dados e os próprios usuários — o login é só seu, não compartilhe a
+senha.
+
+Novidades da v3: tela escura de casa noturna (com tema claro opcional),
+lançador do garçom muito mais rápido (favoritos, recentes, repetir
+rodada, desfazer, busca por voz), abertura rápida na portaria, caixa
+guiado com troco ao vivo, ajuda dentro do app e tour na primeira
+entrada do garçom.
 
 ## Entrar e sair
 
-1. Abra o endereço do sistema no celular.
+1. Abra o endereço do sistema no celular (ou o ícone instalado).
 2. Digite seu **login** e sua **senha** e toque em **Entrar**.
 3. Na primeira vez, o sistema pede para **trocar a senha** (a que o
    admin criou é provisória). Escolha uma senha sua e guarde.
-4. Errar a senha 3 vezes bloqueia a conta por **15 minutos** (depois
+4. **Garçom, primeira entrada:** aparece um **tour rápido** mostrando o
+   lançador. Pode seguir passo a passo ou pular — ele não volta a
+   atrapalhar depois.
+5. Errar a senha 3 vezes bloqueia a conta por **15 minutos** (depois
    desbloqueia sozinha; o admin também pode desbloquear).
-5. Para sair, use a aba **Sair**. Lançamentos pendentes offline não são
+6. Para sair, use a aba **Sair**. Lançamentos pendentes offline não são
    apagados ao sair — eles esperam você entrar de novo no mesmo aparelho.
 
 > Se aparecer "Período de teste encerrado — fale com o suporte", o
 > período do bar venceu ou foi desativado. Nenhum dado foi apagado:
 > fale com o dono/suporte para reativar.
 
-## Portaria — abrir comandas
+## Aparência: tema e tamanho da fonte
+
+- O sistema abre no **tema escuro** (feito para o salão à noite). Se
+  preferir, troque para o **tema claro** — a escolha fica guardada no
+  aparelho.
+- Fonte pequena demais ou grande demais? Use **A- / A / A+** para
+  ajustar. Também fica guardado no aparelho.
+- No topo da tela você sempre vê se está **com ou sem conexão** e
+  quantos lançamentos estão **pendentes** de envio.
+
+## Ajuda dentro do app
+
+- A aba **Ajuda** mostra o passo a passo **do seu perfil** (garçom,
+  portaria, caixa ou admin) sem sair do sistema. Também dá para abrir
+  pelo endereço `/ajuda`.
+- Travou em alguma tela? Consulte a ajuda antes de chamar o dono —
+  quase tudo do turno está lá.
+
+## Instalar no celular (PWA)
+
+1. Abra o endereço do sistema no navegador do celular, com internet.
+2. Se aparecer o aviso **"Instalar aplicativo"**, toque nele e
+   confirme. Se não aparecer: no Chrome (Android), menu **⋮ →
+   Adicionar à tela inicial / Instalar app**; no iPhone (Safari),
+   **Compartilhar → Adicionar à Tela de Início**.
+3. O NOX AUREA vira um ícone na tela inicial, abre em tela cheia e
+   guarda a última versão para abrir mesmo sem internet (os
+   lançamentos offline funcionam como explicado abaixo).
+
+## Portaria — abertura rápida de comandas
 
 A portaria **abre e consulta** comandas (não lança, não fecha).
 
 1. Na aba **Comandas**, toque em **+ Abrir comanda**.
-2. Escolha o tipo (MESA, QUARTO, BALCÃO ou CLIENTE), escreva o
-   cliente/mesa/quarto (ex.: "Mesa 5") e uma observação se precisar.
-3. Toque em **Abrir**. A comanda aparece na lista para a equipe.
+2. **Grade rápida:** mesas e quartos de **1 a 20** aparecem em botões
+   grandes; os que já têm comanda aberta aparecem **marcados como
+   ocupados**. Toque no número livre e pronto.
+3. O **tipo** (MESA, QUARTO, BALCÃO ou CLIENTE) vem pré-selecionado
+   com o **último tipo que você usou** — troque só se for diferente.
+4. Escreva o cliente/mesa/quarto se precisar (ex.: nome do cliente) e
+   uma observação. Toque em **Abrir**. A comanda aparece na lista para
+   a equipe.
 
-## Garçom — lançar itens (inclusive sem internet)
+## Garçom — lançar rápido (inclusive sem internet)
 
 1. Na aba **Comandas**, toque na comanda do cliente.
-2. Toque na **categoria** (Coquetel Tropical, Cervejas, Doses...) e
-   depois no **produto**. Se o produto pedir uma opção (ex.: Gin com
-   energético ou tônica), escolha a opção.
-3. Ajuste a **quantidade**, escreva uma observação se precisar e toque
-   em **Confirmar lançamento** (barra fixa embaixo da tela).
-4. O item entra na comanda e o estoque baixa na hora.
+2. Toque na **categoria**: Coquetel Tropical, Coquetel Brasil,
+   Coquetel Sunset, Cervejas, Doses, Não Alcoólico ou Outros. Você
+   entra direto nos produtos da categoria; para trocar, volte às abas.
+3. Toque no **produto**. Se ele pedir mistura/opção (ex.: Gin com
+   energético ou tônica), a **última mistura que você usou** nesse
+   produto já vem pré-selecionada — troque só se o cliente pediu outra.
+4. Ajuste a **quantidade** nos botões **1, 2, 3, 4** ou no **+/−**, e
+   toque em **Confirmar** na barra fixa embaixo da tela (ela fica
+   sempre visível: item → mistura → Confirmar, sem rolar a tela).
+5. O celular **vibra** (quando o aparelho permite) e aparece um aviso
+   com o **total da comanda**. O estoque baixa na hora. Produto com
+   **estoque baixo** aparece avisado; **esgotado** não deixa lançar.
 
-**Sem internet no salão?** Continue lançando normalmente:
+### Atalhos que economizam tempo no salão
 
-- O lançamento fica **guardado no celular** numa fila, com um aviso na
-  tela mostrando quantos estão pendentes.
+- **Favoritos e recentes:** no topo do lançador ficam os produtos que
+  você mais usa. Toque na **estrela** de um produto para favoritar.
+  Favoritos e recentes são **seus** (ficam no servidor, não no
+  celular): trocar de aparelho não perde nada.
+- **Toque longo** num produto soma quantidade sem abrir outra tela.
+- **Repetir última rodada:** o cliente pediu "a mesma de novo"? Toque
+  em **Repetir rodada**, confira o **resumo** (itens e quantidades) e
+  confirme. Se tocar duas vezes sem querer, **não duplica**.
+- **Desfazer:** lançou errado? Nos **30 segundos** seguintes aparece o
+  botão **Desfazer** — só funciona para quem lançou e com internet.
+  Passou disso, peça ao caixa para cancelar o item.
+- **Busca:** digite o nome do produto (a busca responde enquanto você
+  digita) ou toque no **microfone** e fale o nome (quando o celular
+  suporta busca por voz em português).
+- **Troca rápida de comanda:** sem voltar à lista, troque para outra
+  comanda aberta direto da tela de lançamento — útil com várias mesas
+  chamando ao mesmo tempo.
+- **UI otimista:** ao confirmar, o item já aparece na comanda como
+  **enviando/pendente** enquanto o sistema grava. Você não precisa
+  esperar a tela "pensar" para atender o próximo cliente.
+
+### Sem internet no salão
+
+Continue lançando normalmente:
+
+- O lançamento fica **guardado no celular** numa fila, com aviso no
+  topo mostrando quantos estão pendentes.
 - Quando a internet voltar, o sistema envia a fila **sozinho**, na
   ordem, sem duplicar item nem baixar estoque duas vezes.
 - Se algum lançamento **falhar** (ex.: a comanda já foi fechada no
@@ -50,20 +125,26 @@ A portaria **abre e consulta** comandas (não lança, não fecha).
   antes de descartar — lançamento descartado é venda que some.
 - A fila só envia com o **mesmo login** que lançou. Não empreste o
   celular logado para outro garçom lançar.
+- **Desfazer não funciona offline** (precisa do servidor): lançou
+  errado sem internet, avise o caixa quando voltar a conexão.
 
 **Minhas Vendas:** aba com o total que você vendeu no mês e sua
 comissão. A base é a soma dos itens que **você lançou** nas comandas
 fechadas no mês (sem a taxa de serviço e sem o desconto; comanda
 juntada ou paga no fiado não entra).
 
-## Caixa — fechar, dividir, fiado
+## Caixa — fechamento guiado, divisão, fiado
 
-Na comanda aberta, toque em **Fechar comanda / Pagamento**:
+Na comanda aberta, toque em **Fechar comanda / Pagamento**. A tela
+guia passo a passo: **resumo da conta** (itens, taxa, desconto,
+total), forma de pagamento e confirmação.
 
 - **Taxa de serviço:** já vem com o percentual da casa; dá para ajustar
   ou zerar. **Desconto:** em reais, se houver.
-- **Uma forma só:** DINHEIRO (informe o valor recebido — o sistema
-  calcula o troco), PIX, DÉBITO, CRÉDITO ou FIADO.
+- **Dinheiro com troco ao vivo:** digite o valor recebido (ou use os
+  **presets** de valor) e o **troco aparece na hora**, enquanto você
+  digita — confira antes de confirmar.
+- **Uma forma só:** DINHEIRO, PIX, DÉBITO, CRÉDITO ou FIADO.
 - **Pagamento misto:** adicione as formas e os valores (ex.: metade
   PIX, metade dinheiro). A soma precisa fechar o total.
 - **Dividir igualmente:** informe o número de pessoas e toque em
@@ -75,6 +156,7 @@ Na comanda aberta, toque em **Fechar comanda / Pagamento**:
 - **Cancelar item:** botão **Cancelar** no item, com motivo obrigatório
   (o estoque volta). **Transferir:** move item para outra comanda
   mantendo o preço original. **Juntar:** junta duas comandas numa só.
+- **Imprimir:** ao final, botão de imprimir o recibo (ver abaixo).
 
 ### Fiado
 
@@ -82,6 +164,7 @@ Na comanda aberta, toque em **Fechar comanda / Pagamento**:
   Se passar do limite, o sistema recusa e mostra quanto já está em aberto.
 - Na aba **Clientes** você vê quem está devendo, o **extrato** de cada
   um e registra a **baixa** quando o cliente paga (parcial ou total).
+  Dá para **buscar e ordenar** a lista de clientes.
 - Baixa de fiado entra no caixa na hora do pagamento, não no fechamento.
 
 ### Impressão (recibo e ticket 80mm)
@@ -100,18 +183,24 @@ Na comanda aberta, toque em **Fechar comanda / Pagamento**:
   jeito** e a nota fica marcada como erro na comanda.
 - Para tentar de novo: abra a comanda fechada e toque em
   **🧾 Tentar emitir NFC-e de novo**.
+- Sem as credenciais do bar (certificado, contador, provedor), a
+  NFC-e fica **desativada** — o sistema funciona normal sem ela.
 
 ## Admin (dono/gerente)
 
+- **Dashboard:** vendas do dia/semana/mês com **gráfico dos últimos
+  7 dias**, ticket médio, top produtos, vendas por forma, comissão por
+  garçom e fiado em aberto.
 - **Produtos:** cadastrar/editar preço, custo (margem aparece só para
   você), estoque, entrada de mercadoria e **inventário rápido**
   (contagem em lote no fim do turno/semana). Estoque abaixo do mínimo
-  aparece com alerta ⚠.
+  aparece com alerta ⚠. Dá para **buscar e ordenar** a lista.
 - **Usuários:** criar portaria/caixa/garçom/admin, desativar quem saiu,
-  desbloquear conta e redefinir senha (a pessoa troca no próximo acesso).
-- **Dashboard e Relatórios:** vendas do dia/semana/mês, ticket médio,
-  top produtos, vendas por forma, comissão por garçom, fiado em aberto,
-  exportação em CSV (abre no Excel) e auditoria de tudo que aconteceu.
+  desbloquear conta e redefinir senha (a pessoa troca no próximo
+  acesso). Também com busca/ordenação.
+- **Relatórios:** abertas/fechadas/canceladas por período e
+  funcionário, exportação em CSV (abre no Excel) e auditoria de tudo
+  que aconteceu.
 - **Config:** nome do bar, taxa de serviço padrão, comissão padrão,
   texto do recibo, impressão automática, **link e QR do cardápio
   público** (imprima e cole na mesa), configuração de **NFC-e**,
@@ -120,10 +209,21 @@ Na comanda aberta, toque em **Fechar comanda / Pagamento**:
   frequência — o sistema avisa se passar de 7 dias sem backup. Guarde
   o arquivo fora do celular (e-mail, nuvem). Para restaurar, use o
   botão de restauração com o arquivo baixado. O backup é **só do seu
-  bar** e a restauração só sobrescreve o seu bar.
+  bar** (inclui os favoritos dos garçons) e a restauração só
+  sobrescreve o seu bar.
 - **Código de recuperação:** na Config, gere um novo quando precisar
   (pede sua senha atual; o antigo para de funcionar). Guarde o código
   em papel, longe do celular.
+
+## Demonstração (para conhecer o sistema)
+
+- Na página **`/conheca`** há um botão de **demonstração um-clique**:
+  cria um bar de exemplo isolado, com os 4 perfis (portaria, garçom,
+  caixa, admin) e dados de exemplo. Dá para **trocar de perfil** no
+  banner da demo e ver a tela de cada um.
+- A demo **expira em 2 horas e é apagada sozinha**. Nada do que você
+  lançar nela é real, e ela não mistura com os dados de nenhum bar.
+- Demo é para conhecer — **não opere turno de verdade nela**.
 
 ## Esqueci a senha do admin
 
@@ -144,6 +244,9 @@ suporte — por isso o papel guardado importa.
 | "Conta bloqueada após 3 tentativas" | Esperar 15 min ou pedir ao admin para desbloquear em Usuários. |
 | Tela antiga/estranha no celular | Fechar e reabrir o app com internet; a versão nova carrega sozinha. |
 | Lançamento pendente não envia | Conferir a internet e se está logado com o mesmo login que lançou. |
+| Lancei item errado | Nos 30s seguintes, **Desfazer** (online). Depois, caixa cancela o item com motivo. |
 | Item lançado na comanda errada | Caixa transfere o item para a comanda certa (preço original mantido). |
 | Cliente quer pagar só a parte dele | Marcar os itens dele e usar **Pagar itens marcados**. |
+| Microfone/vibração não funciona | Nem todo celular/navegador suporta; use a busca digitada. O resto funciona igual. |
+| Demo sumiu | Ela expira em 2h e é apagada. Crie outra em `/conheca` ou peça um trial. |
 | "Período de teste encerrado" | Falar com o dono/suporte; os dados estão guardados. |
