@@ -1,4 +1,4 @@
-# NOX AUREA — Manual de uso (equipe do bar) — v3.0.0
+# NOX AUREA — Manual de uso (equipe do bar) — v3.0.1
 
 Manual simples, em português, para quem usa o sistema no turno.
 O NOX AUREA funciona no navegador do celular e dá para **instalar como
@@ -10,7 +10,8 @@ Novidades da v3: tela escura de casa noturna (com tema claro opcional),
 lançador do garçom muito mais rápido (favoritos, recentes, repetir
 rodada, desfazer, busca por voz), abertura rápida na portaria, caixa
 guiado com troco ao vivo, ajuda dentro do app e tour na primeira
-entrada do garçom.
+entrada do garçom. A v3.0.1 corrige o painel de confirmação cortado
+no celular e deixa nomes, valores e avisos inteiros em telas estreitas.
 
 ## Entrar e sair
 

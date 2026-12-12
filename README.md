@@ -1,12 +1,15 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v3.0.0, versão final)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.0.1)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
 (v2.0.0) é **multi-estabelecimento**: um servidor atende vários bares
 com isolamento total de dados, trial/bloqueio, onboarding, LGPD e
-estrutura de NFC-e. A **v3.0.0** é a versão final de mercado: design
+estrutura de NFC-e. A **v3.0.0** foi a versão final de mercado: design
 de casa noturna, lançador do garçom ultra-rápido, página de vendas
-`/conheca`, demonstração um-clique isolada e ajuda/tour no app.
+`/conheca`, demonstração um-clique isolada e ajuda/tour no app. A
+**v3.0.1** corrige o layout no celular após teste real do dono: painel
+de confirmação inteiro na tela, sem overflow horizontal, nomes de
+pessoas no lugar de logins longos e valores monetários sem quebra.
 Manual da equipe: `MANUAL.md`. Como vender e implantar num bar novo:
 `VENDA.md`.
 
@@ -239,7 +242,7 @@ multi-estabelecimento da v2.0.0. Sem CDN nem assets externos.
   carregamento, toasts e modais próprios.
 - PWA: manifest com ícones 192/512/maskable (SVG), prompt de
   instalação quando o navegador oferece, service worker
-  `nox-aurea-v7` (rede primeiro; API fora do cache).
+  `nox-aurea-v8` (rede primeiro; API fora do cache).
 
 ### Lançador do garçom (ultra-rápido)
 
@@ -292,11 +295,36 @@ multi-estabelecimento da v2.0.0. Sem CDN nem assets externos.
   `POST /api/itens/:id/desfazer` (janela de 30s, só o autor),
   `POST /api/demo`, `POST /api/demo/entrar`, `GET /api/ajuda`,
   `GET /ajuda`, `GET /conheca`. Dashboard ganha `vendasUltimos7Dias`;
-  `/api/health` responde versão `3.0.0`.
+  `/api/health` respondeu versão `3.0.0` nessa entrega.
 - Backup inclui `preferenciasGarcom`; backup antigo (sem o campo)
   continua restaurando (compatível).
 - Testes: `test-final.js` (80 checks) fecha a suíte em **347 checks**
   no total (55 + 40 + 82 + 40 + 50 + 80).
+
+## Correção de layout — v3.0.1 (12/12/2026)
+
+Correção a partir de print real do dono no celular (modo demonstração,
+garçom lançando): o painel de confirmação ficava cortado à direita.
+Causa-raiz: a animação de entrada com preenchimento final apagava a
+centralização horizontal da barra fixa. A barra agora é contida por
+`left:0/right:0` com margem automática e animação só no eixo Y.
+
+- Auditoria anti-overflow em telas, modais, toast, tour, dashboard,
+  cardápio público, `/conheca`, `/ajuda`, termos e privacidade:
+  grids `minmax(0,1fr)`, `min-width:0`, quebra de nomes longos,
+  safe-area, altura dinâmica da barra fixa e conteúdo sem ficar atrás
+  da navegação inferior.
+- Cabeçalhos mostram **nome da pessoa**, não login longo; recibo,
+  ticket e extrato de fiado também recebem nomes de exibição.
+- Dinheiro usa espaço inquebrável e separador de milhar
+  (`R$ 12.345,67`), sem separar `R$` do valor.
+- Limites generosos para textos que viram tela (cliente/produto/
+  usuário até 80 caracteres, observação/motivo até 200, categoria até
+  40, opção de mistura até 60), mantendo defesa visual para dados
+  legados maiores.
+- Nova suíte `test-layout.js` com 40 checks: auditoria estática,
+  modelo aritmético de 320/360/390/430px e API/páginas em servidor
+  temporário. Total da suíte: **387 checks**.
 
 ## Catálogo v2 (07/12/2026) — preços novos do dono, 52 produtos
 
@@ -384,6 +412,7 @@ Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
+npm run test:layout       # v3.0.1 layout celular (40 checks: CSS, larguras, nomes, páginas)
 npm run test:final        # v3.0.0 final (80 checks: atalhos, rodada, desfazer, demo, ajuda, /conheca)
 npm run test:fase4        # FASE 4 multi-estabelecimento (50 checks, servidores próprios)
 npm run test:fase3        # FASE 3 offline (40 checks)
@@ -393,7 +422,7 @@ DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
-Total: **347 checks** (55 + 40 + 82 + 40 + 50 + 80), todos em bancos
+Total: **387 checks** (55 + 40 + 82 + 40 + 50 + 80 + 40), todos em bancos
 temporários — nunca no banco entregue/real.
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
@@ -415,12 +444,12 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 ## Arquivos principais
 
 - `server.js` — API REST + SQLite (todas as regras e permissões;
-  3.720 linhas na v3.0.0)
-- `public/index.html` — frontend mobile-first/PWA (193.645 bytes:
+  3.768 linhas na v3.0.1)
+- `public/index.html` — frontend mobile-first/PWA (203.198 bytes:
   design escuro/claro, lançador ultra-rápido, abertura rápida, caixa
   guiado, dashboard, ajuda/tour, demo)
 - `public/manifest.json` (886 bytes) + `public/sw.js` (2.542 bytes,
-  cache `nox-aurea-v7`) — PWA com casca offline (rede primeiro, API
+  cache `nox-aurea-v8`) — PWA com casca offline (rede primeiro, API
   fora do cache)
 - `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` —
   ícones do PWA (952 bytes cada; 192/512/maskable no manifest)
@@ -432,6 +461,7 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 - `test-fase3.js` — teste da FASE 3 (40 checks)
 - `test-fase4.js` — teste da FASE 4 multi-estabelecimento (50 checks)
 - `test-final.js` — teste da v3.0.0 (80 checks)
+- `test-layout.js` — regressão de layout da v3.0.1 (40 checks)
 - `estudo/` — servidor e interface comentados linha de estudo
   (`[ESTUDO]`), guia de leitura no `estudo/README.md`
 - `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)

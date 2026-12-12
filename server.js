@@ -55,6 +55,10 @@
 // (LGPD) com aceite registrado, exportação completa, exclusão do
 // estabelecimento e estrutura de NFC-e desativada sem credenciais
 // (falha de emissão nunca impede o fechamento). Ver MANUAL.md/VENDA.md.
+// v3.0.1 — correção de layout no celular (11/12/2026, print do dono):
+// painel de confirmação cortado (animação apagava o translateX(-50%)),
+// auditoria anti-overflow em todas as telas/páginas públicas e nome do
+// responsável (não o login) nas respostas de comanda/recibo/ticket.
 // v3.0.0 — versão final de mercado (11/12/2026): atalhos do garçom
 // (favoritos, recentes e última mistura por usuário, tabela
 // preferencias_produto), rodada (itens.rodada_id + repetir a última
@@ -71,7 +75,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const VERSAO = '3.0.0';
+const VERSAO = '3.0.1';
 const INICIO = Date.now(); // para o uptime do /api/health
 const PORT = process.env.PORT || 3000;
 let DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'nox-aurea.db');
@@ -454,11 +458,21 @@ function limparDemosExpiradas(excetoSlug = null) {
 // ---- Dinheiro em centavos (FASE 2) ----
 // Toda a API fala centavos inteiros (sufixo Centavos). Reais só
 // aparecem formatados em texto (histórico, CSV, recibo).
-const fmtCentavos = (c) => 'R$ ' + (Number(c || 0) / 100).toFixed(2).replace('.', ',');
+const fmtCentavos = (c) => {
+  const v = Math.round(Number(c || 0));
+  const sinal = v < 0 ? '-' : '';
+  const abs = Math.abs(v);
+  const inteiro = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return sinal + 'R$ ' + inteiro + ',' + String(abs % 100).padStart(2, '0');
+};
 const centavosDeReais = (v) => Math.round((Number(v) || 0) * 100);
 const percentualEmCentavos = (baseCentavos, percentual) => Math.round(baseCentavos * percentual / 100);
 const ehCentavosValido = (v, { permitirZero = true } = {}) =>
   Number.isInteger(v) && (permitirZero ? v >= 0 : v > 0);
+// v3.0.1: teto generoso p/ texto que vira tela (nome/obs/motivo sem
+// limite viravam token gigante e cortavam o layout no celular).
+// Dado legado maior continua exibido com defesa no CSS do frontend.
+const textoCurto = (v, max) => v === undefined || v === null || String(v).length <= max;
 function erroHttp(status, mensagem) { const e = new Error(mensagem); e.status = status; return e; }
 // Configurações vigentes da casa (defaults seguros se algo faltar).
 function configCasa(estabelecimentoId = estabAtual()) {
@@ -894,6 +908,7 @@ app.post('/api/setup', (req, res) => {
   const cardapioInicial = req.body?.cardapioInicial === 'vazio' ? 'vazio' : 'padrao';
   if (!loginValido(login))
     return res.status(400).json({ erro: 'Login inválido: use só letras minúsculas, números, ponto, hífen ou underline.' });
+  if (!textoCurto(nome, 80)) return res.status(400).json({ erro: 'Nome do usuário até 80 caracteres.' });
   if (!senhaValida(senha, 'ADMINISTRADOR'))
     return res.status(400).json({ erro: `A senha do administrador precisa de no mínimo ${SENHA_MIN_ADMIN} caracteres.` });
   if (req.body?.aceiteTermos !== true)
@@ -1150,7 +1165,9 @@ app.get('/api/produtos', auth, (req, res) => {
 
 app.post('/api/produtos', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const { nome, categoria, precoCentavos, precoCustoCentavos, estoque, estoqueMinimo, opcoes } = req.body || {};
-  if (!nome || !ehCentavosValido(precoCentavos) || !estoqueValido(estoque ?? 0) || !estoqueValido(estoqueMinimo ?? 0)
+  if (!nome || !textoCurto(nome, 80) || !textoCurto(categoria, 40)
+      || (Array.isArray(opcoes) && (opcoes.length > 12 || opcoes.some(o => !textoCurto(o, 60))))
+      || !ehCentavosValido(precoCentavos) || !estoqueValido(estoque ?? 0) || !estoqueValido(estoqueMinimo ?? 0)
       || (precoCustoCentavos !== undefined && precoCustoCentavos !== null && !ehCentavosValido(precoCustoCentavos)))
     return res.status(400).json({ erro: 'Valores inválidos: preço e custo em centavos inteiros, estoque inteiro, nada negativo.' });
   const r = db.prepare(`INSERT INTO produtos
@@ -1201,7 +1218,8 @@ app.put('/api/produtos/:id', auth, exigir('ADMINISTRADOR'), (req, res) => {
   const prod = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(req.params.id, estabAtual());
   if (!prod) return res.status(404).json({ erro: 'Produto não encontrado.' });
   const { nome, categoria, precoCentavos, precoCustoCentavos, estoque, estoqueMinimo, ativo } = req.body || {};
-  if ((precoCentavos !== undefined && !ehCentavosValido(precoCentavos))
+  if (!textoCurto(nome, 80) || !textoCurto(categoria, 40)
+      || (precoCentavos !== undefined && !ehCentavosValido(precoCentavos))
       || (precoCustoCentavos !== undefined && precoCustoCentavos !== null && !ehCentavosValido(precoCustoCentavos))
       || (estoque !== undefined && !estoqueValido(estoque))
       || (estoqueMinimo !== undefined && !estoqueValido(estoqueMinimo)))
@@ -1242,12 +1260,26 @@ function pagamentosDaComanda(numero, estabelecimentoId = estabAtual()) {
 }
 // Comanda só existe dentro do próprio estabelecimento: número de outro
 // bar devolve null -> 404 no endpoint, sem vazar que ela existe.
+// Nome de exibição de um login (responsável/autor): a tela mostra o
+// NOME, nunca o login (longo e inquebrável — ex.: demo.garcom.75bb96ac
+// quebrava o cabeçalho da comanda). Fallback: o próprio valor gravado
+// (legado pode ter nome em vez de login). O campo original continua
+// sendo a chave de filtro/permissão — só se ACRESCENTA o *Nome.
+function nomeDoLogin(login, estabelecimentoId = estabAtual()) {
+  if (!login) return login;
+  const u = db.prepare('SELECT nome FROM usuarios WHERE login=? AND estabelecimento_id=?')
+    .get(login, estabelecimentoId);
+  return (u && u.nome) || login;
+}
 function comandaComItens(numero, estabelecimentoId = estabAtual()) {
   const c = db.prepare('SELECT * FROM comandas WHERE numero=? AND estabelecimento_id=?')
     .get(numero, estabelecimentoId);
   if (!c) return null;
-  c.itens = db.prepare(`SELECT i.*, p.nome AS produtoNome, p.categoria
+  c.responsavelNome = nomeDoLogin(c.responsavel, estabelecimentoId);
+  c.itens = db.prepare(`SELECT i.*, p.nome AS produtoNome, p.categoria,
+      COALESCE(u.nome, i.lancadoPor) AS lancadoPorNome
     FROM itens i JOIN produtos p ON p.id=i.produto_id AND p.estabelecimento_id=i.estabelecimento_id
+    LEFT JOIN usuarios u ON u.login=i.lancadoPor AND u.estabelecimento_id=i.estabelecimento_id
     WHERE i.comanda_numero=? AND i.estabelecimento_id=? ORDER BY i.id`).all(numero, estabelecimentoId)
     .map(i => ({ ...i, pago: !!i.pago, subtotalCentavos: i.qtd * i.precoUnitCentavos }));
   const ativos = c.itens.filter(i => i.status === 'ATIVO');
@@ -1441,6 +1473,8 @@ app.get('/api/comandas/:numero', auth, (req, res) => {
 
 app.post('/api/comandas', auth, exigir('PORTARIA', 'CAIXA', 'ADMINISTRADOR'), (req, res) => {
   const { tipo, cliente, obs, clienteId } = req.body || {};
+  if (!textoCurto(cliente, 80) || !textoCurto(obs, 200))
+    return res.status(400).json({ erro: 'Nome/identificação até 80 caracteres e observação até 200.' });
   if (clienteId !== undefined && clienteId !== null
       && !db.prepare('SELECT id FROM clientes WHERE id=? AND ativo=1 AND estabelecimento_id=?').get(clienteId, estabAtual()))
     return res.status(400).json({ erro: 'Cliente vinculado não encontrado ou inativo.' });
@@ -1540,6 +1574,7 @@ app.post('/api/comandas/:numero/itens', auth, exigir('GARCOM', 'ADMINISTRADOR'),
   if (opcoes.length > 0 && !opcoes.includes(opcao))
     return res.status(400).json({ erro: `Escolha uma opção para ${p.nome}: ${opcoes.join(', ')}.` });
   const obsLivre = (req.body?.obs || '').trim();
+  if (obsLivre.length > 200) return res.status(400).json({ erro: 'Observação do item até 200 caracteres.' });
   const obs = opcao ? `Opção: ${opcao}` + (obsLivre ? ` | ${obsLivre}` : '') : obsLivre;
   if (controlaEstoque(p) && p.estoque < qtd)
     return res.status(400).json({ erro: `Estoque insuficiente! Tem ${p.estoque} em estoque.` });
@@ -1583,6 +1618,7 @@ app.post('/api/itens/:id/cancelar', auth, exigir('CAIXA', 'ADMINISTRADOR'), (req
   if (item.pago) return res.status(400).json({ erro: 'Item já pago em pagamento parcial não pode ser cancelado.' });
   const motivo = (req.body?.motivo || '').trim();
   if (!motivo) return res.status(400).json({ erro: 'Motivo do cancelamento é obrigatório.' });
+  if (motivo.length > 200) return res.status(400).json({ erro: 'Motivo do cancelamento até 200 caracteres.' });
   const p = db.prepare('SELECT * FROM produtos WHERE id=? AND estabelecimento_id=?').get(item.produto_id, estabAtual());
   try {
     db.transaction(() => {
@@ -2253,6 +2289,8 @@ app.get('/api/clientes', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => {
 app.post('/api/clientes', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) => {
   const { nome, telefone, limiteFiadoCentavos, cpf } = req.body || {};
   if (!nome || !String(nome).trim()) return res.status(400).json({ erro: 'Nome do cliente é obrigatório.' });
+  if (!textoCurto(nome, 80) || !textoCurto(telefone, 30))
+    return res.status(400).json({ erro: 'Nome do cliente até 80 caracteres e telefone até 30.' });
   if (limiteFiadoCentavos !== undefined && !ehCentavosValido(limiteFiadoCentavos))
     return res.status(400).json({ erro: 'limiteFiadoCentavos precisa ser inteiro maior ou igual a zero.' });
   const r = db.prepare(`INSERT INTO clientes
@@ -2267,6 +2305,8 @@ app.put('/api/clientes/:id', auth, exigir('ADMINISTRADOR', 'CAIXA'), (req, res) 
   const cl = db.prepare('SELECT * FROM clientes WHERE id=? AND estabelecimento_id=?').get(req.params.id, estabAtual());
   if (!cl) return res.status(404).json({ erro: 'Cliente não encontrado.' });
   const { nome, telefone, limiteFiadoCentavos, ativo, cpf } = req.body || {};
+  if (!textoCurto(nome, 80) || !textoCurto(telefone, 30))
+    return res.status(400).json({ erro: 'Nome do cliente até 80 caracteres e telefone até 30.' });
   if (limiteFiadoCentavos !== undefined && !ehCentavosValido(limiteFiadoCentavos))
     return res.status(400).json({ erro: 'limiteFiadoCentavos precisa ser inteiro maior ou igual a zero.' });
   db.prepare('UPDATE clientes SET nome=?, telefone=?, limiteFiadoCentavos=?, ativo=?, cpf=? WHERE id=? AND estabelecimento_id=?')
@@ -2291,6 +2331,7 @@ app.get('/api/clientes/:id/extrato', auth, exigir('ADMINISTRADOR', 'CAIXA'), (re
   for (const m of movimentos) {
     saldo += m.tipo === 'DEBITO' ? m.valorCentavos : -m.valorCentavos;
     m.saldoAposCentavos = saldo;
+    m.registradoPorNome = nomeDoLogin(m.registradoPor);
   }
   res.json({ cliente: clientePublico(cl), saldoFiadoCentavos: saldo, movimentos });
 });
@@ -2612,10 +2653,12 @@ app.get('/api/comandas/:numero/recibo', auth, (req, res) => {
   res.json({
     nomeBar: cfg.nomeBar, textoRecibo: cfg.textoRecibo,
     numero: c.numero, tipo: c.tipo, cliente: c.cliente, responsavel: c.responsavel,
+    responsavelNome: c.responsavelNome || nomeDoLogin(c.responsavel),
     clienteFiado: clienteFiado ? clienteFiado.nome : null,
     abertura: c.abertura, fechamento: c.fechamento, status: c.status,
     itens: c.itens.filter(i => i.status === 'ATIVO').map(i => ({
       qtd: i.qtd, produtoNome: i.produtoNome, obs: i.obs, lancadoPor: i.lancadoPor,
+      lancadoPorNome: i.lancadoPorNome || nomeDoLogin(i.lancadoPor),
       precoUnitCentavos: i.precoUnitCentavos, subtotalCentavos: i.subtotalCentavos, pago: i.pago,
     })),
     subtotalCentavos: c.subtotalCentavos,
@@ -2629,7 +2672,7 @@ app.get('/api/comandas/:numero/recibo', auth, (req, res) => {
       status: c.nfce_status, chave: c.nfce_chave, protocolo: c.nfce_protocolo,
       url: c.nfce_url, erro: c.nfce_erro, emitidaEm: c.nfce_emitida_em,
     },
-    emitidoEm: agora(), emitidoPor: req.usuario.login,
+    emitidoEm: agora(), emitidoPor: req.usuario.login, emitidoPorNome: req.usuario.nome,
   });
 });
 // Ticket de pedido p/ cozinha-bar: itens ativos, SEM preços.
@@ -2640,9 +2683,11 @@ app.get('/api/comandas/:numero/ticket-pedido', auth, (req, res) => {
     return res.status(403).json({ erro: 'Acesso negado: essa comanda fechada não é sua.' });
   res.json({
     nomeBar: configCasa().nomeBar, numero: c.numero, tipo: c.tipo, cliente: c.cliente,
-    responsavel: c.responsavel, abertura: c.abertura, emitidoEm: agora(),
+    responsavel: c.responsavel, responsavelNome: c.responsavelNome || nomeDoLogin(c.responsavel),
+    abertura: c.abertura, emitidoEm: agora(),
     itens: c.itens.filter(i => i.status === 'ATIVO').map(i => ({
-      qtd: i.qtd, produtoNome: i.produtoNome, obs: i.obs, lancadoPor: i.lancadoPor, hora: i.hora,
+      qtd: i.qtd, produtoNome: i.produtoNome, obs: i.obs, lancadoPor: i.lancadoPor,
+      lancadoPorNome: i.lancadoPorNome || nomeDoLogin(i.lancadoPor), hora: i.hora,
     })),
   });
 });
@@ -2853,9 +2898,9 @@ function paginaCardapio(req, res) {
   if (!estab)
     return res.status(404).type('html').send(`<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cardápio indisponível</title>
-<style>body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:40px 20px;text-align:center}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:40px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;overflow-wrap:anywhere}h1{font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}</style>
 </head><body><h1>Cardápio indisponível</h1><p>Este cardápio não está disponível no momento.</p></body></html>`);
   const cardapio = cardapioPublico(estab);
   const secoes = cardapio.abas.map(aba => `
@@ -2863,12 +2908,13 @@ function paginaCardapio(req, res) {
     ${aba.produtos.map(pr => `<div class="item"><span>${escHtml(pr.nome)}</span><b>${fmtCentavos(pr.precoCentavos)}</b></div>`).join('')}`).join('');
   res.type('html').send(`<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cardápio — ${escHtml(cardapio.nomeBar)}</title>
-<style>body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:20px;max-width:640px;margin:0 auto}
-h1{color:#c9a227;letter-spacing:2px;text-align:center}h2{color:#e8c95a;margin:26px 0 8px;font-size:18px}
-.item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #34345a}
-.item b{color:#e8c95a}footer{text-align:center;color:#a9a9c4;margin-top:30px;font-size:13px}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-width:640px;width:100%}
+h1{color:#c9a227;letter-spacing:2px;text-align:center;font-size:clamp(22px,6vw,32px);overflow-wrap:anywhere}h2{color:#e8c95a;margin:26px 0 8px;font-size:18px;overflow-wrap:anywhere}
+.item{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #34345a}
+.item span{min-width:0;overflow-wrap:anywhere}
+.item b{color:#e8c95a;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}footer{text-align:center;color:#a9a9c4;margin-top:30px;font-size:13px}</style>
 </head><body><h1>${escHtml(cardapio.nomeBar)}</h1>${secoes}
 <footer>Preços sujeitos a alteração.</footer></body></html>`);
 }
@@ -2882,11 +2928,11 @@ app.get('/cardapio', paginaCardapio);
 function paginaLegal(titulo, corpoHtml) {
   return `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escHtml(titulo)} — NOX AUREA</title>
-<style>body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:24px;max-width:760px;margin:0 auto;line-height:1.55}
-h1{color:#c9a227}h2{color:#e8c95a;margin-top:26px;font-size:18px}a{color:#e8c95a}
-.preencher{background:#3a2f10;border:1px dashed #c9a227;padding:2px 6px;border-radius:6px}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+h1{color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere}a{color:#e8c95a;overflow-wrap:anywhere}
+.preencher{background:#3a2f10;border:1px dashed #c9a227;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}</style>
 </head><body><h1>${escHtml(titulo)}</h1>
 <p><small>Versão ${TERMOS_VERSAO} — NOX AUREA, sistema de comandas para bares e casas noturnas.</small></p>
 ${corpoHtml}
@@ -3109,10 +3155,10 @@ app.get('/ajuda', (req, res) => {
     <p><b>Atalhos:</b> ${ajuda.atalhos.map(a => escHtml(a)).join(' • ')}</p>`).join('');
   res.type('html').send(`<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ajuda — NOX AUREA</title>
-<style>body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0;padding:24px;max-width:760px;margin:0 auto;line-height:1.55}
-h1{color:#c9a227}h2{color:#e8c95a;margin-top:26px;font-size:18px}a{color:#e8c95a}li{margin:6px 0}</style>
+<style>*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,sans-serif;background:#12121f;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+h1{color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}h2{color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere}a{color:#e8c95a;overflow-wrap:anywhere}ol{padding-left:22px}li{margin:6px 0;overflow-wrap:anywhere}</style>
 </head><body><h1>Ajuda — NOX AUREA</h1>
 <p>Guia rápido por perfil. Dentro do sistema, a ajuda mostra só o seu perfil.</p>
 ${secoes}
@@ -3126,58 +3172,60 @@ ${secoes}
 app.get('/conheca', (req, res) => {
   res.type('html').send(`<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NOX AUREA — sistema de comandas para bares e casas noturnas</title>
 <meta name="description" content="Comandas, lançamento rápido do garçom, caixa, fiado, estoque e relatórios. Teste a demonstração em um clique.">
 <style>
-*{box-sizing:border-box}body{font-family:system-ui,-apple-system,sans-serif;background:#0d0d18;color:#f2ecd9;margin:0;line-height:1.55}
-a{color:#e8c95a}.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,-apple-system,sans-serif;background:#0d0d18;color:#f2ecd9;margin:0;line-height:1.55;overflow-wrap:break-word}img,svg{max-width:100%;height:auto}
+a{color:#e8c95a;overflow-wrap:anywhere}.wrap{max-width:1080px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));width:100%}
 header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.logo{font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800}
+.logo{font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800;min-width:0;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
 .logo small{display:block;letter-spacing:2px;font-size:11px;color:#a9a9c4;font-weight:400}
 .btn{display:inline-block;background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;
- border:0;border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;text-decoration:none}
+ border:0;border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
 .btn.secundario{background:transparent;color:#e8c95a;border:1px solid #c9a227}
-.hero{display:grid;grid-template-columns:1fr;gap:36px;padding:36px 0 56px;align-items:center}
-@media(min-width:860px){.hero{grid-template-columns:1.1fr .9fr}}
-h1{font-size:clamp(32px,6vw,52px);line-height:1.08;margin:0 0 16px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;padding:36px 0 56px;align-items:center}
+.hero>*{min-width:0}
+@media(min-width:860px){.hero{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+h1{font-size:clamp(30px,8vw,52px);line-height:1.08;margin:0 0 16px;overflow-wrap:anywhere}
 h1 em{color:#e8c95a;font-style:normal}
 .sub{color:#cfc9b8;font-size:18px;margin:0 0 26px}
-.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}.ctas>*{min-width:0}
 .nota{color:#a9a9c4;font-size:14px;margin-top:12px}
 .fone{background:#17172a;border:1px solid #34345a;border-radius:28px;padding:16px;max-width:360px;margin:0 auto;width:100%;
  box-shadow:0 24px 60px rgba(0,0,0,.55)}
-.fone .topo{display:flex;justify-content:space-between;color:#a9a9c4;font-size:12px;margin-bottom:12px}
+.fone .topo{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#a9a9c4;font-size:12px;margin-bottom:12px}
 .fone .comanda{background:#1f1f38;border:1px solid #34345a;border-radius:14px;padding:12px;margin-bottom:12px}
 .fone .comanda b{color:#e8c95a}
 .abas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .aba{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #34345a;color:#cfc9b8}
 .aba.ativa{background:#c9a227;color:#1a1607;font-weight:700;border-color:#c9a227}
-.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-.prod{background:#1f1f38;border:1px solid #34345a;border-radius:12px;padding:10px;font-size:13px}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.prod{background:#1f1f38;border:1px solid #34345a;border-radius:12px;padding:10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
 .prod b{display:block;color:#e8c95a;margin-top:2px}
 .barra-fixa{background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;border-radius:12px;
  padding:13px;text-align:center}
 section{padding:44px 0}
-h2{font-size:clamp(24px,4vw,34px);margin:0 0 10px;color:#f2ecd9}
+h2{font-size:clamp(24px,6vw,34px);margin:0 0 10px;color:#f2ecd9;overflow-wrap:anywhere}
 h2 em{color:#e8c95a;font-style:normal}
 .lead{color:#cfc9b8;margin:0 0 26px;max-width:720px}
-.cartoes{display:grid;grid-template-columns:1fr;gap:14px}
-@media(min-width:700px){.cartoes{grid-template-columns:1fr 1fr}}
-@media(min-width:1000px){.cartoes.quatro{grid-template-columns:repeat(4,1fr)}}
-.cartao{background:#17172a;border:1px solid #34345a;border-radius:16px;padding:20px}
+.cartoes{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:700px){.cartoes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:1000px){.cartoes.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cartao{background:#17172a;border:1px solid #34345a;border-radius:16px;padding:20px;min-width:0;overflow-wrap:anywhere}
 .cartao h3{margin:0 0 8px;color:#e8c95a;font-size:18px}
 .cartao p{margin:0;color:#cfc9b8}
 ul.recursos{columns:1;list-style:none;padding:0;margin:0}
 @media(min-width:700px){ul.recursos{columns:2}}
 ul.recursos li{padding:8px 0 8px 26px;position:relative;color:#cfc9b8;break-inside:avoid}
 ul.recursos li:before{content:"✓";position:absolute;left:0;color:#c9a227;font-weight:800}
-.preco{background:#17172a;border:1px solid #c9a227;border-radius:20px;padding:30px;text-align:center}
-.preco .valor{font-size:clamp(30px,6vw,44px);font-weight:800;color:#e8c95a}
+.preco{background:#17172a;border:1px solid #c9a227;border-radius:20px;padding:30px 16px;text-align:center;min-width:0}
+.preco .valor{font-size:clamp(24px,7.5vw,44px);font-weight:800;color:#e8c95a;overflow-wrap:anywhere}
 details{background:#17172a;border:1px solid #34345a;border-radius:14px;padding:16px 20px;margin-bottom:10px}
 summary{cursor:pointer;font-weight:700;color:#f2ecd9}
 details p{color:#cfc9b8;margin:10px 0 0}
-footer{border-top:1px solid #34345a;padding:28px 0 40px;color:#a9a9c4;font-size:14px}
+footer{border-top:1px solid #34345a;padding:28px 0 calc(40px + env(safe-area-inset-bottom));color:#a9a9c4;font-size:14px;overflow-wrap:anywhere}
 #erro-demo{color:#ff9d9d;min-height:20px;margin-top:10px}
 </style></head><body>
 <div class="wrap">

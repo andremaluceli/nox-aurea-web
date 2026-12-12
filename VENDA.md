@@ -1,6 +1,6 @@
 # NOX AUREA — Guia de venda e implantação
 
-Como transformar o NOX AUREA (v3.0.0, multi-estabelecimento, versão final de mercado) num produto
+Como transformar o NOX AUREA (v3.0.1, multi-estabelecimento) num produto
 vendável: implantar num bar novo, custos, preço sugerido, piloto e o
 checklist do que só o dono faz. Valores de mercado consultados em
 dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
@@ -32,6 +32,9 @@ dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
   na portaria (grade de mesas/quartos), caixa guiado com troco ao vivo,
   dashboard com gráfico de 7 dias, ajuda dentro do app por perfil e
   tour do garçom na primeira entrada.
+- **v3.0.1 — correção de layout no celular:** painel de confirmação
+  inteiro na tela, sem corte/overflow em telas estreitas, nomes de
+  pessoas em vez de logins longos e valores sem quebra de linha.
 - **Funil de venda pronto:** página pública **`/conheca`** (sem login,
   sem assets externos: benefícios por perfil, recursos, preço piloto,
   FAQ) com botão para a **demonstração um-clique** — cria um bar de

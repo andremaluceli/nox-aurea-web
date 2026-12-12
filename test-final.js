@@ -75,7 +75,7 @@ const login = (req, l, s) => req('/api/login', null, { login: l, senha: s });
     };
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.0.0', health.status === 200 && health.j.versao === '3.0.0', JSON.stringify(health.j));
+    check('health v3.0.1', health.status === 200 && health.j.versao === '3.0.1', JSON.stringify(health.j));
 
     // ---- /conheca e /ajuda públicas ----
     const conheca = await req('/conheca', null, null, 'GET');
