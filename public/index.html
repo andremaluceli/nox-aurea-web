@@ -4,204 +4,389 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14142a">
+<meta name="description" content="NOX AUREA — sistema de comandas para bar e casa noturna">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NOX AUREA">
 <title>NOX AUREA — Comandas</title>
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.svg">
+<script>
+// Tema + tamanho de fonte ANTES do CSS pintar (sem flash): escuro é o
+// padrão da casa noturna; claro e fonte são escolha do aparelho.
+(function(){try{
+  var t=localStorage.getItem('nox-tema'); if(t==='claro')document.documentElement.dataset.theme='light';
+  var f=parseFloat(localStorage.getItem('nox-fonte')||'1'); if(f>=0.9&&f<=1.25)document.documentElement.style.setProperty('--escala',f);
+}catch(e){}})();
+</script>
 <style>
-:root {
-  --gold: #c9a227; --gold-soft: #e8c95a; --bg: #12121f; --bg2: #14142a;
-  --card: #1f1f38; --card2: #26264a; --line: #34345a; --txt: #f2ecd9;
-  --muted: #a9a9c4; --ok: #4fce7c; --err: #ff6b6b; --red: #b33636;
+/* ================= DESIGN SYSTEM NOX AUREA v3 =================
+   Tokens primeiro: toda cor/medida nasce aqui. Tema escuro padrão
+   (casa noturna: fundo baixo brilho, texto alto contraste, dourado
+   da marca); tema claro via [data-theme="light"]. Fonte escala por
+   --escala (A-/A/A+). Alvos de atendimento >= 56px. */
+:root{
+  --escala:1; --header-h:74px; --nav-h:68px;
+  --gold:#c9a227; --gold-soft:#e8c95a; --gold-ink:#191304;
+  --bg:#0d0d1a; --bg2:#14142a; --card:#1b1b31; --card2:#23233f; --card3:#2b2b4d;
+  --line:#38385e; --txt:#f5efdc; --muted:#b8b8d0; --faint:#8f8fb0;
+  --ok:#57d98a; --ok-bg:#173d27; --err:#ff7b7b; --err-bg:#4a1d24; --red:#c23b3b;
+  --warn:#ffb454; --warn-bg:#4a380f; --info-bg:#1d2b4a;
+  --input-bg:#101020; --header-bg:linear-gradient(135deg,#1a1a2e,#14142a 58%,#2a2008);
+  --shadow:0 4px 18px rgba(0,0,0,.45); --shadow-up:0 -8px 28px rgba(0,0,0,.6);
+  --r:14px; --r-sm:10px; --r-pill:999px;
+  --sp1:6px; --sp2:10px; --sp3:14px; --sp4:18px;
+  --tap:56px; --tap-lg:64px;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--txt); min-height: 100vh; }
-header { background: linear-gradient(135deg, #1a1a2e, #14142a 60%, #241d0c); padding: 16px 16px 14px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid var(--gold); }
-header h1 { font-size: 21px; letter-spacing: 3px; color: var(--gold); font-weight: 800; }
-header small { color: var(--muted); font-size: 12px; }
-main { padding: 14px; max-width: 760px; margin: 0 auto; padding-bottom: 100px; }
-.card { background: var(--card); border-radius: 14px; padding: 15px; margin-bottom: 12px; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
-.card h2 { font-size: 16px; margin-bottom: 10px; color: var(--gold); }
-button { background: var(--gold); color: #14142a; border: none; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 52px; }
-button:active { transform: scale(.97); }
-button.sec { background: var(--card2); color: var(--txt); border: 1px solid var(--line); }
-button.danger { background: var(--red); color: #fff; }
-button:disabled { opacity: .45; }
-button.wide { width: 100%; margin-top: 8px; }
-input, select, textarea { width: 100%; padding: 13px; font-size: 16px; border-radius: 10px; border: 1px solid #555; background: #12121f; color: #fff; margin: 6px 0; }
-input:focus, select:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
-label { font-size: 13px; color: var(--muted); }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.comanda { cursor: pointer; }
-.comanda strong { font-size: 17px; }
-.comanda .total { font-size: 19px; color: var(--ok); font-weight: 700; }
-.item { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: center; }
-.item small { color: var(--muted); }
-.item .cancelado { text-decoration: line-through; opacity: .6; }
-.badge { display: inline-block; background: var(--gold); color: #14142a; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
-.badge.red { background: var(--red); color: #fff; }
-.badge.green { background: #1f5a2e; color: #c8f5d2; }
-.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #1a1a2e; border-top: 2px solid var(--gold); z-index: 20; }
-.tabs button { flex: 1; border-radius: 0; background: transparent; color: #ccc; min-height: 64px; font-size: 13px; padding: 8px 4px; }
-.tabs button.on { color: var(--gold); background: #252542; }
-#msg { position: fixed; left: 14px; right: 14px; bottom: 78px; z-index: 30; padding: 13px 15px; border-radius: 12px; font-size: 15px; font-weight: 600; display: none; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
-#msg.err { display: block; background: #5a1f1f; border: 1px solid #a33; }
-#msg.ok { display: block; background: #1d5a2e; border: 1px solid #3a9e57; }
-.hidden { display: none !important; }
-.big { font-size: 26px; font-weight: 800; }
-.muted { color: var(--muted); font-size: 13px; }
-.row { display: flex; gap: 8px; }
-.row > * { flex: 1; }
+html[data-theme="light"]{
+  --gold:#8a6d00; --gold-soft:#6f5700; --gold-ink:#fff8e1;
+  --bg:#f4f1e8; --bg2:#ece7d8; --card:#ffffff; --card2:#f7f3e8; --card3:#efe8d2;
+  --line:#d8d0ba; --txt:#221d0e; --muted:#5c5540; --faint:#7a725c;
+  --ok:#177245; --ok-bg:#dcf2e4; --err:#b3261e; --err-bg:#fbe3e1; --red:#b3261e;
+  --warn:#8a5a00; --warn-bg:#fbeecb; --info-bg:#e0e9fb;
+  --input-bg:#ffffff; --header-bg:linear-gradient(135deg,#fffdf4,#f3ecd7 58%,#e9dcb4);
+  --shadow:0 4px 16px rgba(80,64,10,.16); --shadow-up:0 -8px 24px rgba(80,64,10,.22);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:calc(16px * var(--escala,1))}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);min-height:100dvh;line-height:1.4}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--gold-soft);outline-offset:2px;border-radius:6px}
+a{color:var(--gold-soft)}
+/* ---- Header ---- */
+header{background:var(--header-bg);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:30;border-bottom:2px solid var(--gold)}
+.header-linha{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
+.logo{font-size:1.3rem;letter-spacing:.22em;color:var(--gold);font-weight:800;white-space:nowrap}
+.logo .diamante{color:var(--gold-soft);font-size:.8em;vertical-align:.18em}
+.header-dir{margin-left:auto;display:flex;align-items:center;gap:8px}
+#quem{display:block;max-width:760px;margin:2px auto 0;color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;padding:6px 10px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--card2);color:var(--muted);white-space:nowrap}
+.status-pill .ponto{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.status-pill.off{color:var(--err);border-color:var(--err)}
+.status-pill.off .ponto{background:var(--err)}
+.status-pill.pend{color:var(--warn);border-color:var(--warn)}
+.btn-icone{min-width:44px;min-height:44px;padding:6px 10px;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:700;cursor:pointer}
+@media (max-width:380px){
+  .logo{font-size:1.02rem;letter-spacing:.13em}
+  .status-pill{font-size:.68rem;padding:5px 8px}
+  .btn-icone{min-width:40px;min-height:40px}
+}
+main{padding:14px;max-width:760px;margin:0 auto;padding-bottom:calc(var(--nav-h) + 130px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border-radius:var(--r);padding:15px;margin-bottom:12px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.card h2{font-size:1.05rem;margin-bottom:10px;color:var(--gold)}
+.card h3{font-size:.98rem;margin:14px 0 4px}
+button{background:var(--gold);color:var(--gold-ink);border:none;border-radius:12px;padding:14px 18px;font-size:1rem;font-weight:700;cursor:pointer;min-height:52px;transition:transform .08s ease,background .15s ease,border-color .15s ease}
+button:active{transform:scale(.97)}
+button.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+button.danger{background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.wide{width:100%;margin-top:8px;min-height:var(--tap)}
+input,select,textarea{width:100%;padding:13px;font-size:max(16px,1rem);border-radius:var(--r-sm);border:1px solid var(--line);background:var(--input-bg);color:var(--txt);margin:6px 0;min-height:52px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+label{font-size:.82rem;color:var(--muted);display:block;margin-top:6px}
+label.check{display:flex;gap:10px;align-items:center;min-height:48px;color:var(--txt);font-size:.95rem}
+label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.comanda{cursor:pointer}
+.comanda strong{font-size:1.05rem}
+.comanda .total{font-size:1.15rem;color:var(--ok);font-weight:800}
+.item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.item small{color:var(--muted)}
+.item .cancelado{text-decoration:line-through;opacity:.6}
+.item.otimista{opacity:.85;border:1px dashed var(--warn);border-radius:var(--r-sm);padding:10px;margin:6px 0;background:var(--warn-bg)}
+.badge{display:inline-block;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:700}
+.badge.red{background:var(--red);color:#fff}
+.badge.green{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+/* ---- Navegação inferior ---- */
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg2);border-top:2px solid var(--gold);z-index:35;overflow-x:auto;scrollbar-width:none;padding-bottom:env(safe-area-inset-bottom)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;min-width:64px;min-height:var(--nav-h);border-radius:0;background:transparent;color:var(--muted);font-size:.72rem;font-weight:600;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-top:3px solid transparent}
+.tabs button .nav-ico{font-size:1.25rem;line-height:1}
+.tabs button.on{color:var(--gold);background:var(--card2);border-top-color:var(--gold)}
+/* ---- Toast ---- */
+#msg{position:fixed;left:14px;right:14px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));z-index:60;padding:13px 15px;border-radius:12px;font-size:.95rem;font-weight:600;display:none;box-shadow:var(--shadow);align-items:center;gap:12px;max-width:732px;margin:0 auto}
+#msg.err{display:flex;background:var(--err-bg);border:1px solid var(--err);color:var(--txt)}
+#msg.ok{display:flex;background:var(--ok-bg);border:1px solid var(--ok);color:var(--txt)}
+#msg .msg-txt{flex:1}
+#msg .msg-acao{min-height:var(--tap);padding:10px 18px;background:var(--gold);color:var(--gold-ink);border-radius:var(--r-pill);font-weight:800;flex:0 0 auto}
+.hidden{display:none !important}
+.big{font-size:1.65rem;font-weight:800}
+.muted{color:var(--muted);font-size:.85rem}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;flex-wrap:wrap}
+.toolbar button{min-height:48px;padding:8px 14px;font-size:.88rem}
+.vazio{text-align:center;color:var(--muted);padding:26px 14px;border:1px dashed var(--line);border-radius:var(--r);margin:10px 0}
+.vazio b{display:block;color:var(--txt);font-size:1.05rem;margin-bottom:4px}
+.skeleton{border-radius:var(--r);background:linear-gradient(100deg,var(--card2) 40%,var(--card3) 50%,var(--card2) 60%);background-size:200% 100%;animation:brilho 1.2s infinite;min-height:76px;margin-bottom:10px}
+@keyframes brilho{to{background-position:-200% 0}}
+@keyframes surgir{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.surge{animation:surgir .22s ease both}
+/* ---- Login / setup / mercado ---- */
+.auth-hero{text-align:center;padding:26px 10px 6px}
+.auth-logo{font-size:2rem;letter-spacing:.24em;color:var(--gold);font-weight:800}
+.auth-sub{color:var(--muted);margin-top:4px}
+.cta-mercado{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.cta-mercado a,.cta-mercado button{display:flex;align-items:center;justify-content:center;min-height:var(--tap);border-radius:12px;font-weight:700;text-decoration:none;padding:12px}
+.cta-mercado a{border:1px solid var(--gold);color:var(--gold-soft);background:transparent}
+#banner-demo{background:var(--info-bg);border:1px solid var(--gold);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+#banner-demo b{color:var(--gold-soft)}
+.demo-perfis{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.demo-perfis button{min-height:48px;padding:8px 14px;font-size:.9rem}
+.demo-perfis button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 /* ---- Lançador (garçom) ---- */
-.chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
-.chips::-webkit-scrollbar { display: none; }
-.chip { flex: 0 0 auto; min-height: 40px; padding: 9px 14px; font-size: 14px; border-radius: 999px; background: var(--card2); color: var(--txt); border: 1px solid var(--line); font-weight: 600; }
-.chip.on { background: var(--gold); color: #14142a; border-color: var(--gold); }
-.busca { margin-bottom: 10px; }
-.prod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-@media (min-width: 560px) { .prod-grid { grid-template-columns: 1fr 1fr 1fr; } }
-.prod { background: var(--card2); border: 2px solid var(--line); border-radius: 13px; padding: 12px 11px; min-height: 76px; text-align: left; color: var(--txt); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
-.prod b { font-size: 15px; line-height: 1.2; }
-.prod .preco { color: var(--gold-soft); font-size: 16px; font-weight: 800; }
-.prod .est { font-size: 12px; color: var(--muted); }
-.prod .est.baixo { color: #ffb454; font-weight: 700; }
-.prod.sel { border-color: var(--gold); background: #322f18; box-shadow: 0 0 0 1px var(--gold); }
-.prod.off { opacity: .45; }
-.prod.off .preco { color: var(--muted); }
-.sec-titulo { font-size: 13px; color: var(--muted); margin: 12px 0 8px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
-.opcao-chip { min-height: 48px; padding: 10px 15px; font-size: 15px; border-radius: 999px; background: var(--card2); color: var(--txt); border: 2px solid var(--line); font-weight: 600; }
-.opcao-chip.on { background: var(--gold); color: #14142a; border-color: var(--gold); }
-.stepper { display: flex; align-items: center; gap: 10px; }
-.stepper button { width: 56px; min-height: 52px; font-size: 24px; padding: 0; }
-.stepper .qtd { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
-.btn-lancar { font-size: 18px; padding: 16px; }
-.btn-lancar small { display: block; font-size: 13px; font-weight: 600; opacity: .75; margin-top: 2px; }
-/* ---- Abas de categoria (garçom) ---- */
-/* Cada aba é uma linha grande: toca e ENTRA na aba (só os produtos
-   daquela classe). O voltar retorna para a lista das abas. */
-.aba-btn { display: flex; justify-content: space-between; align-items: center; width: 100%; background: var(--card2); border: 2px solid var(--line); border-radius: 13px; padding: 15px 14px; margin-bottom: 9px; min-height: 64px; text-align: left; color: var(--txt); }
-.aba-btn b { display: block; font-size: 17px; }
-.aba-btn small { color: var(--muted); font-size: 13px; }
-.aba-seta { color: var(--gold); font-size: 26px; font-weight: 800; }
-/* ---- Barra fixa de confirmação (garçom) ---- */
-/* Aparece quando um item é tocado: mistura + quantidade + confirmar,
-   sempre visível, sem precisar rolar até o fim da lista de itens. */
-.barra-lancar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 64px; width: min(760px, 100%); background: #23233f; border: 1px solid var(--gold); border-bottom: none; border-radius: 16px 16px 0 0; padding: 14px 14px 16px; z-index: 25; box-shadow: 0 -6px 24px rgba(0,0,0,.55); }
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:48px;padding:9px 14px;font-size:.9rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
+.chip.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.busca-linha{display:flex;gap:8px;align-items:stretch;margin-bottom:4px}
+.busca-linha .busca{flex:1;margin:0;min-height:var(--tap)}
+.btn-voz{min-width:var(--tap);min-height:var(--tap);padding:0;font-size:1.3rem;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.btn-voz.ouvindo{background:var(--red);color:#fff;border-color:var(--red)}
+.prod-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media (min-width:560px){.prod-grid{grid-template-columns:1fr 1fr 1fr}}
+.prod-wrap{position:relative}
+.prod{width:100%;height:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:12px 52px 12px 11px;min-height:84px;text-align:left;color:var(--txt);display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.prod b{font-size:.95rem;line-height:1.2}
+.prod .preco{color:var(--gold-soft);font-size:1rem;font-weight:800}
+.prod .est{font-size:.75rem;color:var(--muted)}
+.prod .est.baixo{color:var(--warn);font-weight:700}
+.prod.sel{border-color:var(--gold);background:var(--card3);box-shadow:0 0 0 1px var(--gold)}
+.prod.off{opacity:.45}
+.prod.off .preco{color:var(--muted)}
+.btn-estrela{position:absolute;top:2px;right:2px;width:52px;height:52px;min-height:52px;padding:0;background:transparent;color:var(--faint);font-size:1.5rem;border:none;border-radius:12px}
+.btn-estrela.on{color:var(--gold-soft)}
+.fileira{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.fileira::-webkit-scrollbar{display:none}
+.atalho{flex:0 0 auto;width:132px;min-height:72px;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:10px;text-align:left;color:var(--txt);display:flex;flex-direction:column;gap:2px}
+.atalho b{font-size:.88rem;line-height:1.15}
+.atalho small{color:var(--muted);font-size:.75rem}
+.atalho .preco{color:var(--gold-soft);font-weight:800;font-size:.9rem}
+.atalho.sel{border-color:var(--gold);background:var(--card3)}
+.sec-titulo{font-size:.8rem;color:var(--muted);margin:14px 0 8px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.opcao-chip{min-height:var(--tap);padding:10px 16px;font-size:.95rem;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-weight:600}
+.opcao-chip.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:var(--tap);min-height:var(--tap);font-size:1.5rem;padding:0}
+.stepper .qtd{flex:1;text-align:center;font-size:1.35rem;font-weight:800;min-width:52px}
+.preset-qtd{display:flex;gap:7px;margin-top:10px}
+.preset-qtd button{flex:1;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
+.preset-qtd button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.btn-lancar{font-size:1.12rem;padding:16px;min-height:var(--tap-lg)}
+.btn-lancar small{display:block;font-size:.82rem;font-weight:600;opacity:.8;margin-top:2px}
+.aviso-mistura{color:var(--warn);font-weight:700;margin-top:8px;font-size:.92rem}
+/* Abas de categoria: linha grande, toca e ENTRA; voltar = lista das abas */
+.aba-btn{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card2);border:2px solid var(--line);border-radius:13px;padding:15px 14px;margin-bottom:9px;min-height:var(--tap-lg);text-align:left;color:var(--txt)}
+.aba-btn b{display:block;font-size:1.05rem}
+.aba-btn small{color:var(--muted);font-size:.8rem}
+.aba-seta{color:var(--gold);font-size:1.6rem;font-weight:800}
+.btn-voltar{min-height:var(--tap);padding:10px 18px}
+/* Barra fixa de confirmação: mistura + qtd + confirmar, sempre visível */
+.barra-lancar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));width:min(760px,100%);max-height:62dvh;overflow-y:auto;background:var(--bg2);border:1px solid var(--gold);border-bottom:none;border-radius:16px 16px 0 0;padding:14px 14px 16px;z-index:40;box-shadow:var(--shadow-up);animation:surgir .18s ease both}
+.troca-rapida{margin-bottom:4px}
+.troca-rapida input{min-height:52px;margin:0 0 8px}
+.chip-comanda{flex:0 0 auto;min-height:var(--tap);padding:8px 14px;border-radius:var(--r-pill);background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:700;text-align:left}
+.chip-comanda small{display:block;color:var(--muted);font-weight:500;font-size:.72rem}
+.chip-comanda.atual{border-color:var(--gold);color:var(--gold-soft)}
+.btn-repetir{width:100%;min-height:var(--tap);margin:8px 0 2px;background:var(--card3);color:var(--txt);border:1px solid var(--gold);font-size:1rem}
+/* ---- Detalhe da comanda ---- */
+.detalhe-head{position:sticky;top:var(--header-h);z-index:20;background:var(--card);border:1px solid var(--gold);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.detalhe-head .linha1{display:flex;align-items:center;gap:10px}
+.detalhe-head .num{font-size:1.35rem;font-weight:800;color:var(--gold-soft)}
+.detalhe-head .total{margin-left:auto;text-align:right}
+.detalhe-head .total b{font-size:1.4rem;color:var(--ok)}
+.detalhe-head .total small{display:block;color:var(--muted);font-size:.72rem}
+.btn-fechar-detalhe{min-width:56px;min-height:56px;padding:0;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-size:1.1rem}
+/* ---- Abrir comanda rápido ---- */
+.tipo-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.tipo-chips button{min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1rem}
+.tipo-chips button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.mesas-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
+.mesas-grid button{min-height:var(--tap);padding:6px 2px;background:var(--card2);color:var(--txt);border:2px solid var(--line);font-size:1.05rem}
+.mesas-grid button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.mesas-grid button.ocupada{opacity:.45;border-style:dashed}
+/* ---- Fechamento (caixa) ---- */
+.resumo-fechar{background:var(--card2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0}
+.resumo-fechar .linha{display:flex;justify-content:space-between;padding:3px 0}
+.resumo-fechar .total-linha{border-top:1px dashed var(--line);margin-top:8px;padding-top:10px;font-size:1.1rem}
+.troco-vivo{font-size:1.15rem;font-weight:800;color:var(--ok);min-height:1.4em;margin-top:6px}
+.troco-vivo.falta{color:var(--err)}
+.recebido-presets{display:flex;gap:7px;margin:6px 0}
+.recebido-presets button{flex:1;min-height:56px;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
 /* ---- Modal ---- */
-#modal-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
-#modal { background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 18px 16px 22px; width: 100%; max-width: 560px; }
-#modal h3 { color: var(--gold); font-size: 17px; margin-bottom: 12px; }
-.motivos { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
-/* ---- Mapa de comandas (FASE 2) ---- */
-.mapa { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (min-width: 560px) { .mapa { grid-template-columns: 1fr 1fr 1fr; } }
-.mapa .comanda { margin-bottom: 0; border-left: 8px solid var(--ok); }
-.mapa .comanda.tempo-amarelo { border-left-color: #e8b93a; }
-.mapa .comanda.tempo-vermelho { border-left-color: var(--err); }
-.mapa .tempo { font-size: 12px; color: var(--muted); }
-/* ---- Dashboard / barras (FASE 2) ---- */
-.barra-linha { margin: 8px 0; }
-.barra-linha .rotulo { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 3px; }
-.barra { height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
-.barra > div { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-soft)); border-radius: 7px; }
-.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kpi { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-.kpi small { color: var(--muted); display: block; }
-.kpi b { font-size: 20px; color: var(--gold-soft); }
-.alerta { background: #5a4310; border: 1px solid #e8b93a; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; }
-/* ---- Offline / fila de lançamentos (FASE 3) ---- */
-#banner-offline { background: #5a1f1f; border: 1px solid #ff6b6b; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 700; }
-#banner-offline small { display: block; font-weight: 500; color: #f2c9c9; margin-top: 3px; }
-.fila-falha { color: #ffb4b4; font-weight: 600; }
-.fila-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
-.fila-acoes button { min-height: 38px; padding: 6px 11px; font-size: 14px; }
-.baixo-estoque { color: #ffb454; font-weight: 700; }
-.tabs { overflow-x: auto; }
-.tabs button { flex: 1 0 auto; min-width: 74px; }
-/* ---- Impressão térmica 80mm (FASE 2) ---- */
-#print-area { display: none; }
-@media print {
-  body * { visibility: hidden; }
-  #print-area, #print-area * { visibility: visible; }
-  #print-area { display: block; position: absolute; left: 0; top: 0; width: 80mm; padding: 2mm;
-    font-family: "Courier New", monospace; font-size: 12px; color: #000; background: #fff; }
-  #print-area h2 { text-align: center; font-size: 16px; margin-bottom: 4px; }
-  #print-area .centro { text-align: center; }
-  #print-area .linha { display: flex; justify-content: space-between; gap: 6px; }
-  #print-area hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-  @page { size: 80mm auto; margin: 0; }
+#modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+#modal{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;animation:surgir .2s ease both}
+#modal h3{color:var(--gold);font-size:1.08rem;margin-bottom:12px}
+.motivos{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}
+.motivos .chip{min-height:52px}
+/* ---- Mapa de comandas ---- */
+.mapa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (min-width:560px){.mapa{grid-template-columns:1fr 1fr 1fr}}
+.mapa .comanda{margin-bottom:0;border-left:8px solid var(--ok);min-height:104px}
+.mapa .comanda.tempo-amarelo{border-left-color:var(--warn)}
+.mapa .comanda.tempo-vermelho{border-left-color:var(--err)}
+.mapa .tempo{font-size:.78rem;color:var(--muted)}
+/* ---- Dashboard ---- */
+.barra-linha{margin:8px 0}
+.barra-linha .rotulo{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:3px;gap:8px}
+.barra{height:14px;background:var(--card2);border-radius:7px;overflow:hidden}
+.barra>div{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:7px;transition:width .4s ease}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi small{color:var(--muted);display:block;font-size:.8rem}
+.kpi b{font-size:1.25rem;color:var(--gold-soft)}
+.grafico7{width:100%;height:auto;display:block}
+.grafico7 .barra-svg{fill:var(--gold)}
+.grafico7 .barra-svg.hoje{fill:var(--gold-soft)}
+.grafico7 text{fill:var(--muted);font-size:11px}
+.grafico7 .valor{fill:var(--txt);font-weight:700;font-size:10.5px}
+.grafico7 .grade{stroke:var(--line);stroke-dasharray:3 4}
+.alerta{background:var(--warn-bg);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600}
+/* ---- Offline / fila ---- */
+#banner-offline{background:var(--err-bg);border:1px solid var(--err);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:700}
+#banner-offline small{display:block;font-weight:500;color:var(--muted);margin-top:3px}
+.fila-falha{color:var(--err);font-weight:600}
+.fila-acoes{display:flex;gap:6px;flex-wrap:wrap}
+.fila-acoes button{min-height:56px;padding:8px 14px;font-size:.9rem}
+.baixo-estoque{color:var(--warn);font-weight:700}
+/* ---- Busca/ordenação (admin) ---- */
+.lista-controles{display:flex;gap:8px;margin-bottom:10px}
+.lista-controles input{flex:2;margin:0;min-height:52px}
+.lista-controles select{flex:1;margin:0;min-height:52px;width:auto}
+/* ---- Ajuda / tour ---- */
+.ajuda-passo{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ajuda-passo .n{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--gold);color:var(--gold-ink);font-weight:800;display:flex;align-items:center;justify-content:center}
+.fonte-controles{display:flex;gap:8px}
+.fonte-controles button{flex:1;min-height:var(--tap);background:var(--card2);color:var(--txt);border:2px solid var(--line)}
+.fonte-controles button.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+#tour{position:fixed;left:14px;right:14px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));z-index:80;max-width:560px;margin:0 auto;background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:16px;box-shadow:var(--shadow-up);animation:surgir .2s ease both}
+#tour h3{color:var(--gold);margin-bottom:6px}
+.tour-destaque{outline:3px solid var(--gold-soft) !important;outline-offset:3px}
+.codigo-recuperacao{text-align:center;font-size:1.8rem;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:var(--input-bg);border:2px dashed var(--gold);border-radius:12px;padding:16px 8px;margin:12px 0;word-break:break-all}
+/* ---- Impressão térmica 80mm (não mexer: recibo/ticket) ---- */
+#print-area{display:none}
+@media print{
+  body *{visibility:hidden}
+  #print-area,#print-area *{visibility:visible}
+  #print-area{display:block;position:absolute;left:0;top:0;width:80mm;padding:2mm;
+    font-family:"Courier New",monospace;font-size:12px;color:#000;background:#fff}
+  #print-area h2{text-align:center;font-size:16px;margin-bottom:4px}
+  #print-area .centro{text-align:center}
+  #print-area .linha{display:flex;justify-content:space-between;gap:6px}
+  #print-area hr{border:none;border-top:1px dashed #000;margin:6px 0}
+  @page{size:80mm auto;margin:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s !important;transition-duration:.001s !important}
 }
 </style>
 </head>
 <body>
-<header><h1>NOX AUREA</h1><small id="quem">Comandas • Bar / Casa Noturna</small></header>
+<header id="topo">
+  <div class="header-linha">
+    <div class="logo" aria-label="NOX AUREA">NOX <span class="diamante" aria-hidden="true">◆</span> AUREA</div>
+    <div class="header-dir">
+      <span id="status-conexao" class="status-pill" role="status" aria-label="Estado da conexão"><span class="ponto" aria-hidden="true"></span><span id="status-txt">Online</span></span>
+      <button type="button" class="btn-icone" id="btn-tema" onclick="alternarTema()" aria-label="Alternar tema claro e escuro">☀</button>
+    </div>
+  </div>
+  <small id="quem">Comandas • Bar / Casa Noturna</small>
+</header>
 <main>
-  <div id="msg"></div>
+  <div id="msg" role="status" aria-live="polite"></div>
 
   <!-- SETUP / ONBOARDING (primeira abertura, sem senha padrão) -->
   <section id="tela-setup" class="hidden">
+    <div class="auth-hero"><div class="auth-logo">NOX ◆ AUREA</div><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
     <div class="card"><h2>Primeira abertura</h2>
       <p class="muted">Vamos deixar o bar pronto em 1 minuto. Não existe senha padrão: quem cria as senhas é você.</p>
-      <h3 style="margin:14px 0 4px">1) Nome do bar</h3>
+      <h3>1) Nome do bar</h3>
       <label>Nome do bar (recibo e cardápio público)</label><input id="setup-bar" placeholder="Ex.: Bar do Zé">
-      <h3 style="margin:14px 0 4px">2) Administrador</h3>
+      <h3>2) Administrador</h3>
       <label>Seu nome</label><input id="setup-nome" value="Administrador">
       <label>Login do admin</label><input id="setup-login" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Senha do admin (mín. 8 caracteres)</label><input id="setup-senha" type="password" autocomplete="new-password">
-      <h3 style="margin:14px 0 4px">3) Equipe (opcional, pode criar depois)</h3>
+      <h3>3) Equipe (opcional, pode criar depois)</h3>
       <p class="muted">Marque quem já quer deixar criado. Eles trocam a senha no primeiro acesso.</p>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-portaria" style="width:auto" onchange="document.getElementById('setup-portaria-campos').classList.toggle('hidden', !this.checked)"> Portaria (abre comandas)</label>
+      <label class="check"><input type="checkbox" id="setup-criar-portaria" onchange="document.getElementById('setup-portaria-campos').classList.toggle('hidden', !this.checked)"> Portaria (abre comandas)</label>
       <div id="setup-portaria-campos" class="hidden">
         <label>Login da portaria</label><input id="setup-portaria-login" value="portaria" autocapitalize="none" autocorrect="off" spellcheck="false">
         <label>Senha da portaria (mín. 4)</label><input id="setup-portaria-senha" type="password" autocomplete="new-password">
       </div>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-caixa" style="width:auto" onchange="document.getElementById('setup-caixa-campos').classList.toggle('hidden', !this.checked)"> Caixa (fecha comandas)</label>
+      <label class="check"><input type="checkbox" id="setup-criar-caixa" onchange="document.getElementById('setup-caixa-campos').classList.toggle('hidden', !this.checked)"> Caixa (fecha comandas)</label>
       <div id="setup-caixa-campos" class="hidden">
         <label>Login do caixa</label><input id="setup-caixa-login" value="caixa" autocapitalize="none" autocorrect="off" spellcheck="false">
         <label>Senha do caixa (mín. 4)</label><input id="setup-caixa-senha" type="password" autocomplete="new-password">
       </div>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="setup-criar-garcom" style="width:auto" onchange="document.getElementById('setup-garcom-campos').classList.toggle('hidden', !this.checked)"> Garçom (lança itens)</label>
+      <label class="check"><input type="checkbox" id="setup-criar-garcom" onchange="document.getElementById('setup-garcom-campos').classList.toggle('hidden', !this.checked)"> Garçom (lança itens)</label>
       <div id="setup-garcom-campos" class="hidden">
         <label>Login do garçom</label><input id="setup-garcom-login" value="garcom" autocapitalize="none" autocorrect="off" spellcheck="false">
         <label>Senha do garçom (mín. 4)</label><input id="setup-garcom-senha" type="password" autocomplete="new-password">
       </div>
-      <h3 style="margin:14px 0 4px">4) Cardápio inicial</h3>
-      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="setup-cardapio" value="padrao" checked style="width:auto"> Catálogo padrão (52 produtos, edita depois)</label>
-      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="setup-cardapio" value="vazio" style="width:auto"> Começar vazio (cadastro meus produtos)</label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="setup-demo" style="width:auto"> Criar dados de demonstração (marcados, dá para apagar depois)</label>
-      <h3 style="margin:14px 0 4px">5) Termos</h3>
-      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="setup-aceite" style="width:auto;margin-top:4px">
-        <span>Li e aceito os <a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> e a
-        <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Política de Privacidade</a>.</span></label>
+      <h3>4) Cardápio inicial</h3>
+      <label class="check"><input type="radio" name="setup-cardapio" value="padrao" checked> Catálogo padrão (52 produtos, edita depois)</label>
+      <label class="check"><input type="radio" name="setup-cardapio" value="vazio"> Começar vazio (cadastro meus produtos)</label>
+      <label class="check"><input type="checkbox" id="setup-demo"> Criar dados de demonstração (marcados, dá para apagar depois)</label>
+      <h3>5) Termos</h3>
+      <label class="check" style="align-items:flex-start"><input type="checkbox" id="setup-aceite" style="margin-top:4px">
+        <span>Li e aceito os <a href="/termos" target="_blank" >Termos de Uso</a> e a
+        <a href="/privacidade" target="_blank" >Política de Privacidade</a>.</span></label>
       <button class="wide" onclick="setup()">Criar o bar e o administrador</button>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v2.0.0</p>
+      <div class="cta-mercado">
+        <button type="button" class="sec" onclick="entrarDemo()">▶ Testar demonstração (sem cadastro)</button>
+        <a href="/conheca">Conhecer o NOX AUREA</a>
+      </div>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.0</p>
     </div>
   </section>
 
   <!-- LOGIN -->
   <section id="tela-login" class="hidden">
+    <div class="auth-hero"><div class="auth-logo">NOX ◆ AUREA</div><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
     <div class="card"><h2>Entrar</h2>
       <label>Login</label><input id="login-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
-      <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password">
+      <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
       <button class="wide" onclick="login()">Entrar</button>
       <p class="muted" style="margin-top:8px">3 senhas erradas bloqueiam a conta por 15 minutos.</p>
-      <p style="margin-top:12px;text-align:center"><a href="#" onclick="recuperarForm();return false" style="color:var(--gold-soft);font-size:15px">Esqueci a senha do admin</a></p>
-      <p class="muted" style="margin-top:10px;text-align:center"><a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> • <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Privacidade</a></p>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v2.0.0</p>
+      <p style="margin-top:12px;text-align:center"><a href="#" onclick="recuperarForm();return false">Esqueci a senha do admin</a></p>
+      <div class="cta-mercado">
+        <button type="button" class="sec" onclick="entrarDemo()">▶ Testar demonstração (sem cadastro)</button>
+        <a href="/conheca">Conhecer o NOX AUREA</a>
+      </div>
+      <p class="muted" style="margin-top:12px;text-align:center"><a href="/termos" target="_blank">Termos de Uso</a> • <a href="/privacidade" target="_blank">Privacidade</a></p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.0</p>
     </div>
   </section>
 
   <!-- APP -->
   <section id="tela-app" class="hidden">
+    <div id="banner-demo" class="hidden"></div>
     <div id="banner-offline" class="hidden"></div>
     <div id="fila-offline"></div>
-    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="sec" style="min-height:40px;padding:8px 14px;font-size:14px" onclick="trocarSenhaForm(false)">🔒 Trocar senha</button></div>
+    <div class="toolbar">
+      <button type="button" class="sec btn-instalar hidden" onclick="instalarApp()">⬇ Instalar app</button>
+      <button type="button" class="sec" onclick="trocarSenhaForm(false)">🔒 Trocar senha</button>
+    </div>
     <div id="aba-comandas">
       <div class="row" id="barra-abrir"><button onclick="abrirComandaForm()">+ Abrir comanda</button>
       <button class="sec" onclick="carregar()">Atualizar</button></div>
       <div id="form-abrir" class="card hidden"><h2>Abrir comanda</h2>
-        <label>Tipo</label><select id="ab-tipo"><option>MESA</option><option>QUARTO</option><option>BALCAO</option><option>CLIENTE</option></select>
-        <label>Cliente / Mesa / Quarto</label><input id="ab-cliente" placeholder="Ex.: Mesa 5">
-        <label>Observação</label><input id="ab-obs">
-        <button class="wide" onclick="abrirComanda()">Abrir</button>
+        <div class="tipo-chips" id="ab-tipos" role="group" aria-label="Tipo de comanda">
+          <button type="button" data-tipo="MESA" onclick="escolherTipoAbrir('MESA')">Mesa</button>
+          <button type="button" data-tipo="QUARTO" onclick="escolherTipoAbrir('QUARTO')">Quarto</button>
+          <button type="button" data-tipo="BALCAO" onclick="escolherTipoAbrir('BALCAO')">Balcão</button>
+          <button type="button" data-tipo="CLIENTE" onclick="escolherTipoAbrir('CLIENTE')">Cliente</button>
+        </div>
+        <div id="ab-mesas-wrap">
+          <label id="ab-mesas-rotulo">Toque no número da mesa</label>
+          <div class="mesas-grid" id="ab-mesas"></div>
+        </div>
+        <label>Nome / identificação (opcional)</label><input id="ab-cliente" placeholder="Ex.: Mesa 5, João, Quarto 12">
+        <label>Observação (opcional)</label><input id="ab-obs">
+        <button class="wide" onclick="abrirComanda()">Abrir comanda</button>
       </div>
       <div id="lista-comandas"></div>
       <div id="detalhe" class="hidden"></div>
@@ -216,10 +401,12 @@ label { font-size: 13px; color: var(--muted); }
     <div id="aba-relatorios" class="hidden"><div id="relatorios"></div></div>
     <div id="aba-produtos" class="hidden"><div id="produtos"></div></div>
     <div id="aba-usuarios" class="hidden"><div id="usuarios"></div></div>
+    <div id="aba-ajuda" class="hidden"><div id="ajuda"></div></div>
   </section>
 </main>
 <nav id="tabs" class="tabs hidden"></nav>
-<div id="modal-wrap" class="hidden" onclick="if(event.target===this)fecharModal()"><div id="modal"></div></div>
+<div id="modal-wrap" class="hidden" onclick="if(event.target===this)fecharModal()"><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="tour" class="hidden" role="dialog" aria-label="Tour guiado"></div>
 <div id="print-area"></div>
 <script src="/fila-offline.js"></script>
 <script>
@@ -256,10 +443,338 @@ function erroAmigavel(e) {
   return m || 'Algo deu errado. Tente de novo.';
 }
 let msgTimer = null;
-function showMsg(t, ok) {
+// Toast: mensagem + ação opcional (ex.: Desfazer por 30s após lançar).
+// opcoes: { acaoTexto, onAcao, duracaoMs }. Sem ação, some em 4s.
+function showMsg(t, ok, opcoes = {}) {
   const m = document.getElementById('msg');
-  m.textContent = t; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
-  clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.style.display = 'none'; m.className = ''; }, 4000);
+  m.innerHTML = '';
+  const txt = document.createElement('span');
+  txt.className = 'msg-txt'; txt.textContent = t;
+  m.appendChild(txt);
+  if (opcoes.acaoTexto && typeof opcoes.onAcao === 'function') {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'msg-acao'; b.textContent = opcoes.acaoTexto;
+    b.setAttribute('aria-label', opcoes.acaoTexto);
+    b.onclick = () => { esconderMsg(); opcoes.onAcao(); };
+    m.appendChild(b);
+  }
+  m.className = ok ? 'ok' : 'err'; m.style.display = 'flex';
+  const barra = document.getElementById('barra-lancar');
+  m.style.bottom = barra && !document.getElementById('barra-wrap')?.classList.contains('hidden')
+    ? `calc(var(--nav-h) + ${barra.offsetHeight + 10}px + env(safe-area-inset-bottom))`
+    : '';
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(esconderMsg, opcoes.duracaoMs || (opcoes.acaoTexto ? 30000 : 4000));
+}
+function esconderMsg() {
+  const m = document.getElementById('msg');
+  if (m) { m.style.display = 'none'; m.className = ''; m.innerHTML = ''; }
+  clearTimeout(msgTimer);
+}
+// Vibração curta de sucesso (celular); sem suporte, não faz nada.
+function vibrar(ms = 35) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} }
+
+// ================= TEMA / FONTE / APARÊNCIA (v3) =================
+// Escuro é o padrão (casa noturna). Claro e tamanho de fonte ficam
+// guardados NESTE aparelho — cada celular da equipe escolhe o seu.
+function temaAtual() { return document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'; }
+function aplicarTema(tema) {
+  if (tema === 'claro') document.documentElement.dataset.theme = 'light';
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('nox-tema', tema); } catch {}
+  const b = document.getElementById('btn-tema');
+  if (b) { b.textContent = tema === 'claro' ? '☾' : '☀'; b.setAttribute('aria-label', tema === 'claro' ? 'Usar tema escuro' : 'Usar tema claro'); }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', tema === 'claro' ? '#f3ecd7' : '#14142a');
+}
+function alternarTema() { aplicarTema(temaAtual() === 'claro' ? 'escuro' : 'claro'); atualizarControlesAparencia(); }
+function fonteAtual() {
+  const f = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--escala'));
+  return Number.isFinite(f) && f > 0 ? f : 1;
+}
+function aplicarFonte(escala) {
+  document.documentElement.style.setProperty('--escala', escala);
+  try { localStorage.setItem('nox-fonte', String(escala)); } catch {}
+  atualizarControlesAparencia();
+  atualizarAlturaHeader();
+}
+function atualizarControlesAparencia() {
+  document.querySelectorAll('[data-fonte]').forEach(b =>
+    b.classList.toggle('on', Math.abs(parseFloat(b.dataset.fonte) - fonteAtual()) < 0.01));
+  const bt = document.getElementById('btn-tema-ajuda');
+  if (bt) bt.textContent = temaAtual() === 'claro' ? '☾ Usar tema escuro' : '☀ Usar tema claro';
+}
+// O cabeçalho da comanda gruda logo abaixo do header: a altura real
+// do header (quem + safe-area) vira variável CSS.
+function atualizarAlturaHeader() {
+  const h = document.getElementById('topo');
+  if (h) document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
+}
+window.addEventListener('resize', atualizarAlturaHeader);
+
+// ================= STATUS DE CONEXÃO (sempre visível) =================
+function atualizarStatusConexao() {
+  const pill = document.getElementById('status-conexao');
+  const txt = document.getElementById('status-txt');
+  if (!pill || !txt) return;
+  const offline = !navigator.onLine || servidorInalcancavel;
+  const pendentes = (eu && window.FilaOffline)
+    ? FilaOffline.doUsuario(filaCache, eu.login).filter(l => l.status === 'AGUARDANDO').length : 0;
+  pill.classList.toggle('off', offline);
+  pill.classList.toggle('pend', !offline && pendentes > 0);
+  txt.textContent = offline
+    ? 'Offline' + (pendentes ? ` • ${pendentes} pend.` : '')
+    : (pendentes ? `Online • ${pendentes} pend.` : 'Online');
+  pill.setAttribute('aria-label', offline
+    ? 'Sem conexão. Lançamentos ficam guardados neste aparelho.'
+    : (pendentes ? `Online, com ${pendentes} lançamento(s) pendente(s) de envio.` : 'Online'));
+}
+
+// ================= PWA: instalar =================
+let promptInstalar = null;
+function appInstalado() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+function atualizarBotoesInstalar() {
+  const mostrar = !!promptInstalar && !appInstalado();
+  document.querySelectorAll('.btn-instalar').forEach(b => b.classList.toggle('hidden', !mostrar));
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  promptInstalar = e;
+  atualizarBotoesInstalar();
+});
+window.addEventListener('appinstalled', () => { promptInstalar = null; atualizarBotoesInstalar(); });
+async function instalarApp() {
+  if (!promptInstalar) { showMsg('Para instalar: menu do navegador → "Adicionar à tela inicial".'); return; }
+  promptInstalar.prompt();
+  try { await promptInstalar.userChoice; } catch {}
+  promptInstalar = null;
+  atualizarBotoesInstalar();
+}
+
+// ================= DEMONSTRAÇÃO (v3) =================
+// POST /api/demo cria um bar de demonstração isolado e já entra;
+// o slug/expiração ficam em localStorage 'nox-demo' para trocar de
+// perfil (Garçom/Caixa/Portaria/Admin) sem perder a demo. Backend
+// antigo (404) degrada com aviso, sem quebrar login/setup.
+const DEMO_LS = 'nox-demo';
+function lerDemoLocal() {
+  try { const d = JSON.parse(localStorage.getItem(DEMO_LS) || 'null'); return d && d.slug ? d : null; }
+  catch { return null; }
+}
+function guardarDemo(demo, perfil) {
+  if (!demo) return;
+  const slug = demo.slug || demo.estabelecimentoSlug || '';
+  const expiraEm = demo.expiraEm || demo.expira_em || null;
+  const anterior = lerDemoLocal() || {};
+  if (slug) {
+    try {
+      localStorage.setItem(DEMO_LS, JSON.stringify({
+        slug, expiraEm: expiraEm || anterior.expiraEm || null,
+        perfil: perfil || anterior.perfil || 'GARCOM',
+      }));
+    } catch {}
+  }
+}
+// A demo pode vir no usuário (/api/me) ou no estabelecimento, em
+// formatos variados — tolera ausência e formato.
+function demoDoUsuario(u) {
+  if (!u) return null;
+  if (u.demo && typeof u.demo === 'object') return u.demo;
+  if (u.demo === true || u.demonstracao === true || u.demoExpiraEm)
+    return { slug: u.demoSlug || u.slug || (lerDemoLocal() || {}).slug || '', expiraEm: u.demoExpiraEm || null };
+  return null;
+}
+async function entrarDemo() {
+  const tokenAntes = token;
+  token = ''; // demo nasce limpa, sem misturar com sessão real anterior
+  try {
+    const j = await api('/api/demo', { method: 'POST', body: JSON.stringify({}) });
+    if (!j.token || !j.usuario) throw new Error('A demonstração não retornou um acesso válido.');
+    token = j.token; localStorage.setItem('nox-token', token);
+    guardarDemo(j.demo || demoDoUsuario(j.usuario), j.usuario.perfil);
+    entrar(j.usuario);
+    showMsg('Você está na demonstração do NOX AUREA. Explore à vontade — nada aqui é de verdade.', true);
+  } catch (e) {
+    token = tokenAntes;
+    if (e.status === 404) showMsg('A demonstração ainda não está disponível neste servidor. Use o login normal ou conheça o NOX AUREA.');
+    else showMsg(erroAmigavel(e));
+  }
+}
+async function trocarPerfilDemo(perfil) {
+  const demo = lerDemoLocal();
+  if (!demo) { showMsg('Demonstração não encontrada neste aparelho. Saia e toque em "Testar demonstração".'); return; }
+  try {
+    const j = await api('/api/demo/entrar', { method: 'POST', body: JSON.stringify({ slug: demo.slug, perfil }) });
+    if (!j.token || !j.usuario) throw new Error('Não foi possível trocar de perfil na demonstração.');
+    token = j.token; localStorage.setItem('nox-token', token);
+    guardarDemo(j.demo || demo, j.usuario.perfil);
+    entrar(j.usuario);
+    showMsg('Agora você está vendo a demonstração como ' + rotuloPerfil(j.usuario.perfil) + '.', true);
+  } catch (e) {
+    if (e.status === 404) showMsg('Trocar de perfil na demonstração ainda não está disponível neste servidor.');
+    else showMsg(erroAmigavel(e));
+  }
+}
+async function sairDemo() {
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  try { localStorage.removeItem(DEMO_LS); localStorage.removeItem('nox-token'); } catch {}
+  token = ''; eu = null;
+  try { const est = lerEstadoLocal(); if (est) { est.eu = null; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
+  location.reload();
+}
+function tempoRestanteDemo(expiraEm) {
+  if (!expiraEm) return '';
+  const ms = new Date(expiraEm).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return '';
+  if (ms <= 0) return 'expirada';
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return min + ' min restantes';
+  const h = Math.floor(min / 60);
+  return h + 'h' + String(min % 60).padStart(2, '0') + ' restantes';
+}
+let demoTimer = null;
+function renderBannerDemo() {
+  const el = document.getElementById('banner-demo');
+  if (!el) return;
+  const local = lerDemoLocal();
+  const doUsuario = demoDoUsuario(eu);
+  const demo = doUsuario || (eu && local ? local : null);
+  if (!eu || !demo) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const expiraEm = demo.expiraEm || (local && local.expiraEm) || null;
+  const restante = tempoRestanteDemo(expiraEm);
+  const perfis = [['GARCOM', 'Garçom'], ['CAIXA', 'Caixa'], ['PORTARIA', 'Portaria'], ['ADMINISTRADOR', 'Admin']];
+  el.classList.remove('hidden');
+  el.innerHTML = `<b>🎭 Demonstração</b> — você está vendo como <b>${esc(rotuloPerfil(eu.perfil))}</b>${restante ? ' • ' + esc(restante) : ''}.
+    <span class="muted">Dados de exemplo, isolados do bar de verdade.</span>
+    <div class="demo-perfis" role="group" aria-label="Trocar perfil da demonstração">
+      ${perfis.map(([p, r]) => `<button type="button" class="sec${eu.perfil === p ? ' on' : ''}" aria-pressed="${eu.perfil === p}" onclick="trocarPerfilDemo('${p}')">${r}</button>`).join('')}
+      <button type="button" class="danger" onclick="sairDemo()">Sair da demo</button>
+    </div>`;
+  clearInterval(demoTimer);
+  if (expiraEm) demoTimer = setInterval(renderBannerDemo, 60000);
+}
+const ROTULOS_PERFIL = { GARCOM: 'Garçom', CAIXA: 'Caixa', PORTARIA: 'Portaria', ADMINISTRADOR: 'Administrador' };
+function rotuloPerfil(perfil) { return ROTULOS_PERFIL[perfil] || perfil || ''; }
+
+// ================= AJUDA NO APP (v3) =================
+// GET /api/ajuda traz passos/atalhos do perfil; sem o endpoint
+// (backend antigo/offline), usa o roteiro local equivalente.
+const AJUDA_LOCAL = {
+  GARCOM: {
+    passos: [
+      'Toque numa comanda aberta para entrar nela.',
+      'Escolha a aba do produto (Coquetel Tropical, Cervejas, Doses...). Tocar na aba entra direto nela.',
+      'Toque no item, escolha a mistura se pedir, ajuste a quantidade e toque em Confirmar na barra fixa.',
+      'Errou? Toque em Desfazer no aviso logo após lançar (vale por 30 segundos).',
+      'Sem internet, o lançamento fica guardado no aparelho e é enviado sozinho ao reconectar.',
+    ],
+    atalhos: ['★ fixa favorito', 'Toque longo soma quantidade', 'Repetir rodada', 'Busca por voz'],
+  },
+  CAIXA: {
+    passos: [
+      'Toque numa comanda para ver os itens e o total.',
+      'Em "Fechar comanda / Pagamento", confira taxa e desconto: o total e o troco aparecem ao vivo.',
+      'Pagamento misto divide em várias formas; fiado exige cliente cadastrado.',
+      'Marque itens para dividir ou pagar só uma parte; a comanda continua aberta com o restante.',
+      'Imprima o recibo 80mm ao fechar ou pelo botão no detalhe da comanda.',
+    ],
+    atalhos: ['Troco ao vivo', 'Dividir por pessoas', 'Pagar itens marcados', 'Juntar comandas'],
+  },
+  PORTARIA: {
+    passos: [
+      'Toque em "+ Abrir comanda" e escolha o tipo (Mesa, Quarto, Balcão ou Cliente).',
+      'Toque no número da mesa/quarto ou escreva o nome — nome é opcional.',
+      'A comanda aberta aparece no mapa; o garçom lança os itens nela.',
+      'Comandas antigas mudam de cor no mapa: amarelo após 1h, vermelho após 3h.',
+    ],
+    atalhos: ['Grade de mesas 1–20', 'Último tipo lembrado'],
+  },
+  ADMINISTRADOR: {
+    passos: [
+      'Dashboard mostra vendas, ticket médio, fiado e estoque baixo.',
+      'Produtos: preço, custo, margem, estoque mínimo e inventário em lote.',
+      'Usuários: crie a equipe (Garçom, Caixa, Portaria) — cada um troca a senha no 1º acesso.',
+      'Relatórios exportam CSV e guardam o backup do bar. Baixe backup ao fechar o caixa.',
+      'Configurações: nome do bar, taxa, comissão, cardápio público com QR e NFC-e.',
+    ],
+    atalhos: ['Backup em Relatórios', 'QR do cardápio', 'Auditoria completa'],
+  },
+};
+async function carregarAjuda() {
+  const el = document.getElementById('ajuda');
+  if (!el || !eu) return;
+  el.innerHTML = '<div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div>';
+  let dados = null;
+  try { dados = await api('/api/ajuda'); } catch { dados = null; } // 404/offline: roteiro local
+  const local = AJUDA_LOCAL[eu.perfil] || AJUDA_LOCAL.GARCOM;
+  const passos = (dados && Array.isArray(dados.passos) && dados.passos.length) ? dados.passos : local.passos;
+  const atalhos = (dados && Array.isArray(dados.atalhos) && dados.atalhos.length) ? dados.atalhos : local.atalhos;
+  const textoPasso = (passo) => typeof passo === 'string' ? passo : (passo.texto || passo.titulo || passo.descricao || '');
+  const textoAtalho = (a) => typeof a === 'string' ? a : (a.texto || a.titulo || a.nome || '');
+  el.innerHTML = `
+  <div class="card"><h2>Ajuda — ${esc(rotuloPerfil(eu.perfil))}</h2>
+    ${passos.map((passo, i) => `<div class="ajuda-passo"><span class="n" aria-hidden="true">${i + 1}</span><span>${esc(textoPasso(passo))}</span></div>`).join('')}
+    ${atalhos.length ? `<div class="sec-titulo">Atalhos</div><div class="chips" style="flex-wrap:wrap;overflow:visible">${atalhos.map(a => `<span class="chip">${esc(textoAtalho(a))}</span>`).join('')}</div>` : ''}
+    <p class="muted" style="margin-top:8px">Guia completo: <a href="/ajuda" target="_blank">página de ajuda</a> • <a href="/conheca" target="_blank">conhecer o NOX AUREA</a></p>
+  </div>
+  <div class="card"><h2>Aparência neste aparelho</h2>
+    <label>Tamanho da fonte</label>
+    <div class="fonte-controles" role="group" aria-label="Tamanho da fonte">
+      <button type="button" data-fonte="0.92" onclick="aplicarFonte(0.92)" aria-label="Fonte menor">A-</button>
+      <button type="button" data-fonte="1" onclick="aplicarFonte(1)" aria-label="Fonte normal">A</button>
+      <button type="button" data-fonte="1.15" onclick="aplicarFonte(1.15)" aria-label="Fonte maior">A+</button>
+    </div>
+    <button type="button" class="wide sec" id="btn-tema-ajuda" onclick="alternarTema()">Alternar tema</button>
+    <button type="button" class="wide sec btn-instalar hidden" onclick="instalarApp()">⬇ Instalar o NOX AUREA neste aparelho</button>
+    ${eu.perfil === 'GARCOM' ? '<button type="button" class="wide sec" onclick="iniciarTour(true)">↻ Rever o tour do garçom</button>' : ''}
+  </div>`;
+  atualizarControlesAparencia();
+  atualizarBotoesInstalar();
+}
+
+// ================= TOUR DO GARÇOM (1ª entrada) =================
+const TOUR_PASSOS = [
+  { titulo: 'Suas comandas', texto: 'Toque numa comanda aberta para entrar nela. A cor da borda mostra há quanto tempo ela está aberta.', alvo: '#lista-comandas' },
+  { titulo: 'Abas por classe', texto: 'Dentro da comanda, toque numa aba — Coquetel Tropical, Cervejas, Doses... Tocar entra direto; o voltar retorna para a lista das abas.', alvo: null },
+  { titulo: 'Lançar em 3 toques', texto: 'Toque no item, escolha a mistura se pedir e confirme na barra fixa no rodapé. O preço já aparece no botão.', alvo: null },
+  { titulo: 'Atalhos de salão', texto: '★ fixa favoritos, toque longo soma quantidade, e "Repetir última rodada" relança a rodada inteira. Errou? Desfazer vale por 30 segundos.', alvo: null },
+  { titulo: 'Sem internet, sem perda', texto: 'Offline, o lançamento fica guardado neste aparelho (olhe o indicador no topo) e é enviado sozinho ao reconectar — sem duplicar.', alvo: '#status-conexao' },
+];
+let tourIndice = 0;
+function tourJaVisto() {
+  try { return !!localStorage.getItem('nox-tour-' + (eu ? eu.login : '')); } catch { return true; }
+}
+function iniciarTour(forcar = false) {
+  if (!eu || eu.perfil !== 'GARCOM') return;
+  if (!forcar && tourJaVisto()) return;
+  if (!document.getElementById('modal-wrap').classList.contains('hidden')) return; // troca de senha primeiro
+  tourIndice = 0;
+  mostrarPassoTour();
+}
+function mostrarPassoTour() {
+  const el = document.getElementById('tour');
+  const passo = TOUR_PASSOS[tourIndice];
+  document.querySelectorAll('.tour-destaque').forEach(x => x.classList.remove('tour-destaque'));
+  if (passo.alvo) document.querySelector(passo.alvo)?.classList.add('tour-destaque');
+  el.innerHTML = `<h3>${esc(passo.titulo)} <span class="muted">(${tourIndice + 1}/${TOUR_PASSOS.length})</span></h3>
+    <p>${esc(passo.texto)}</p>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="sec" onclick="encerrarTour()">Pular tour</button>
+      <button type="button" onclick="proximoPassoTour()">${tourIndice === TOUR_PASSOS.length - 1 ? 'Entendi, bora!' : 'Próximo'}</button>
+    </div>`;
+  el.classList.remove('hidden');
+}
+function proximoPassoTour() {
+  tourIndice++;
+  if (tourIndice >= TOUR_PASSOS.length) encerrarTour();
+  else mostrarPassoTour();
+}
+function encerrarTour() {
+  document.getElementById('tour').classList.add('hidden');
+  document.querySelectorAll('.tour-destaque').forEach(x => x.classList.remove('tour-destaque'));
+  try { if (eu) localStorage.setItem('nox-tour-' + eu.login, '1'); } catch {}
 }
 async function api(p, opt = {}) {
   // FASE 3: o erro carrega .rede (fetch falhou/timeout — sem resposta
@@ -287,9 +802,19 @@ async function api(p, opt = {}) {
     // Sessão expirada/inválida (12h) ou conta bloqueada no meio do uso:
     // cai pra tela de login. Senha errada no login/troca de senha NÃO
     // entra aqui (a mensagem do servidor é outra).
-    if (r.status === 401 && token && /sessão|autenticado|bloqueado|inativo/i.test(j.erro || '')) forcarLogin();
     const err = new Error(j.erro || ('Erro ' + r.status));
     err.status = r.status;
+    err.codigo = j.codigo || null;
+    // Demo expirada: limpa token + nox-demo e volta p/ login com aviso
+    // claro (não é senha errada nem sessão comum expirada).
+    if (r.status === 401 && j.codigo === 'DEMO_EXPIRADA') {
+      token = ''; eu = null;
+      try { localStorage.removeItem('nox-token'); localStorage.removeItem(DEMO_LS); } catch {}
+      forcarLogin();
+      showMsg('Sua demonstração expirou. Toque em "Testar demonstração" para começar uma nova, ou faça login com sua conta.');
+      throw err;
+    }
+    if (r.status === 401 && token && /sessão|autenticado|bloqueado|inativo/i.test(j.erro || '')) forcarLogin();
     throw err;
   }
   return j;
@@ -298,6 +823,7 @@ async function api(p, opt = {}) {
 // inalcançável (fetch falhou). Deixa claro que estoque/comandas são
 // o último estado conhecido e que lançar continua funcionando.
 function atualizarBannerOffline() {
+  atualizarStatusConexao();
   const el = document.getElementById('banner-offline');
   if (!el) return;
   const offline = !navigator.onLine || servidorInalcancavel;
@@ -330,38 +856,90 @@ function esconderTelas() { ['tela-setup', 'tela-login', 'tela-app'].forEach(id =
 // Volta pra tela de login limpando a sessão local (expirou/bloqueou).
 function forcarLogin() {
   token = ''; eu = null; localStorage.removeItem('nox-token');
+  document.getElementById('tour')?.classList.add('hidden');
+  document.getElementById('banner-demo')?.classList.add('hidden');
   document.getElementById('tabs').classList.add('hidden');
   esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
 }
 async function boot() {
-  // Versão do sistema no rodapé das telas de setup/login (vem do /api/health).
+  aplicarTema(temaAtual());
+  atualizarAlturaHeader();
+  atualizarStatusConexao();
+  atualizarBotoesInstalar();
+  // Rodapé de versão: v3.0.0 sempre visível; o health só sobrescreve
+  // se trouxer versão igual/maior (backend antigo não rebaixa a tela).
   api('/api/health').then(h => {
-    document.querySelectorAll('.versao-app').forEach(el => { el.textContent = 'NOX AUREA v' + h.versao; });
+    const partes = String(h.versao || '').split('.').map(Number);
+    const maiorOuIgual3 = partes[0] > 3 || (partes[0] === 3);
+    document.querySelectorAll('.versao-app').forEach(el => {
+      el.textContent = 'NOX AUREA v' + (maiorOuIgual3 ? h.versao : '3.0.0');
+    });
   }).catch(() => {});
+  // PRIORIDADE: sessão guardada (demo ou real) vence o setup-needed.
+  // A demo pode existir antes de o dono fazer o setup: com token/nox-demo
+  // válidos, entra direto — onboarding NÃO aparece por cima da demo.
+  const demoGuardada = lerDemoLocal();
+  if (token || demoGuardada) {
+    if (!token && demoGuardada) {
+      // Só o slug guardado (token se perdeu): reentra na demo no
+      // último perfil usado, se ela ainda estiver válida.
+      try {
+        const j = await api('/api/demo/entrar', { method: 'POST',
+          body: JSON.stringify({ slug: demoGuardada.slug, perfil: demoGuardada.perfil || 'GARCOM' }) });
+        if (j.token && j.usuario) {
+          token = j.token; localStorage.setItem('nox-token', token);
+          guardarDemo(j.demo || demoGuardada, j.usuario.perfil);
+          entrar(j.usuario);
+          return;
+        }
+      } catch (e) {
+        if (e.codigo === 'DEMO_EXPIRADA') return; // api() já limpou e avisou
+        try { localStorage.removeItem(DEMO_LS); } catch {}
+        // segue para setup/login abaixo
+      }
+    } else {
+      try {
+        const m = await api('/api/me');
+        entrar(m.usuario);
+        return;
+      } catch (e) {
+        if (e.codigo === 'DEMO_EXPIRADA') return; // api() já limpou e avisou
+        const est = lerEstadoLocal();
+        if (e.rede && est && est.eu) {
+          entrar(est.eu);
+          showMsg('Sem conexão: mostrando o último estado conhecido. Lançamentos ficam guardados e são enviados ao reconectar.');
+          return;
+        }
+        if (!e.rede) {
+          // Sessão inválida: se o bar ainda não foi criado (banco
+          // zerado), o onboarding é o caminho; senão, login.
+          try {
+            const sn = await api('/api/setup-needed');
+            if (sn.setupNeeded) {
+              token = ''; localStorage.removeItem('nox-token');
+              esconderTelas(); document.getElementById('tela-setup').classList.remove('hidden');
+              return;
+            }
+          } catch {}
+          forcarLogin();
+          return;
+        }
+        if (e.rede) {
+          esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
+          showMsg(erroAmigavel(e));
+          return;
+        }
+      }
+    }
+  }
   try {
     const s = await api('/api/setup-needed');
     if (s.setupNeeded) { esconderTelas(); document.getElementById('tela-setup').classList.remove('hidden'); return; }
   } catch (e) {
-    // FASE 3: abrir o app SEM rede com sessão já feita neste aparelho
-    // entra direto no último estado conhecido (banner avisa) e dá
-    // para lançar nas comandas conhecidas — a fila envia ao voltar a
-    // rede. Sem sessão guardada, login precisa de rede.
-    const est = lerEstadoLocal();
-    if (e.rede && token && est && est.eu) {
-      entrar(est.eu);
-      showMsg('Sem conexão: mostrando o último estado conhecido. Lançamentos ficam guardados e são enviados ao reconectar.');
-      return;
-    }
     esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
     showMsg(erroAmigavel(e)); return;
   }
-  if (!token) { esconderTelas(); document.getElementById('tela-login').classList.remove('hidden'); return; }
-  try { const m = await api('/api/me'); entrar(m.usuario); }
-  catch (e) {
-    const est = lerEstadoLocal();
-    if (e.rede && est && est.eu) { entrar(est.eu); showMsg('Sem conexão: mostrando o último estado conhecido.'); }
-    else forcarLogin();
-  }
+  esconderTelas(); document.getElementById('tela-login').classList.remove('hidden');
 }
 async function setup() {
   const senha = document.getElementById('setup-senha').value;
@@ -398,10 +976,10 @@ function mostrarCodigoRecuperacao(codigo, j = {}) {
   const tela = document.getElementById('tela-setup');
   tela.innerHTML = `<div class="card"><h2>Bar criado!</h2>
     ${j.estabelecimento ? `<p style="margin-bottom:8px"><b>${esc(j.estabelecimento.nome)}</b> está pronto.
-      Cardápio público: <a href="${esc(j.estabelecimento.cardapioPath)}" target="_blank" style="color:var(--gold-soft)">${esc(j.estabelecimento.cardapioPath)}</a>
+      Cardápio público: <a href="${esc(j.estabelecimento.cardapioPath)}" target="_blank" >${esc(j.estabelecimento.cardapioPath)}</a>
       ${j.usuariosCriados?.length ? `<br>Usuários criados: ${j.usuariosCriados.map(esc).join(', ')} (trocam a senha no primeiro acesso).` : ''}</p>` : ''}
     <p style="margin-bottom:10px">Este é o seu <b>código de recuperação</b>. Se um dia você esquecer a senha do admin ou bloquear a conta, é ele que destrava tudo.</p>
-    <p style="text-align:center;font-size:30px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:16px 8px;margin:12px 0">${codigo}</p>
+    <p class="codigo-recuperacao">${codigo}</p>
     <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde em lugar seguro — ele não aparece de novo.</p>
     <button class="wide" onclick="location.reload()">Anotei, ir para o login</button></div>`;
   tela.classList.remove('hidden');
@@ -429,7 +1007,7 @@ async function confirmarRecuperar() {
     const j = await api('/api/recuperar-admin', { method: 'POST', body: JSON.stringify({ login: loginRec, codigo, novaSenha: nova }) });
     abrirModal(`<h3>Acesso recuperado!</h3>
       <p style="margin-bottom:10px">Senha do admin redefinida e conta desbloqueada. Este é o seu <b>novo código de recuperação</b> (o antigo não funciona mais):</p>
-      <p style="text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:14px 8px;margin:12px 0">${j.novoCodigoRecuperacao}</p>
+      <p class="codigo-recuperacao">${j.novoCodigoRecuperacao}</p>
       <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde — ele não aparece de novo.</p>
       <button class="wide" onclick="fecharModal()">Anotei</button>`);
   } catch (e) { showMsg(erroAmigavel(e)); }
@@ -440,23 +1018,32 @@ async function login() {
     token = j.token; localStorage.setItem('nox-token', token); entrar(j.usuario);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
+let nomeBarAtual = '';
+function atualizarQuem() {
+  if (!eu) return;
+  document.getElementById('quem').textContent =
+    `${eu.nome} (${rotuloPerfil(eu.perfil)}) • ${eu.login}` + (nomeBarAtual ? ` • ${nomeBarAtual}` : '');
+  atualizarAlturaHeader();
+}
 function entrar(u) {
   eu = u;
-  document.getElementById('quem').textContent = `${u.nome} (${u.perfil}) • ${u.login}`;
+  atualizarQuem();
   esconderTelas(); document.getElementById('tela-app').classList.remove('hidden');
   const tabs = document.getElementById('tabs'); tabs.classList.remove('hidden');
-  const abas = [['comandas', 'Comandas']];
-  // Dashboard/Relatórios/Clientes: CAIXA e ADMIN. Minhas Vendas: GARCOM e ADMIN.
-  // Produtos/Usuários/Config/Auditoria: só ADMIN. (A guarda real é no servidor.)
-  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') abas.push(['dashboard', 'Dashboard']);
-  if (u.perfil === 'GARCOM' || u.perfil === 'ADMINISTRADOR') abas.push(['vendas', 'Minhas Vendas']);
-  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') { abas.push(['relatorios', 'Relatórios']); abas.push(['clientes', 'Clientes']); }
-  if (u.perfil === 'ADMINISTRADOR') { abas.push(['produtos', 'Produtos']); abas.push(['usuarios', 'Usuários']); abas.push(['config', 'Config']); abas.push(['auditoria', 'Auditoria']); }
-  abas.push(['sair', 'Sair']);
-  tabs.innerHTML = abas.map(([id, nome]) => `<button onclick="aba('${id}')" id="tab-${id}">${nome}</button>`).join('');
+  // Navegação inferior por perfil (ícone + rótulo). A guarda real é no servidor.
+  const abas = [['comandas', 'Comandas', '▦']];
+  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') abas.push(['dashboard', 'Painel', '◈']);
+  if (u.perfil === 'GARCOM' || u.perfil === 'ADMINISTRADOR') abas.push(['vendas', 'Vendas', '★']);
+  if (u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') { abas.push(['relatorios', 'Relatórios', '▤']); abas.push(['clientes', 'Clientes', '☺']); }
+  if (u.perfil === 'ADMINISTRADOR') { abas.push(['produtos', 'Produtos', '⬢']); abas.push(['usuarios', 'Equipe', '⚑']); abas.push(['config', 'Config', '⚙']); abas.push(['auditoria', 'Auditoria', '☰']); }
+  abas.push(['ajuda', 'Ajuda', '?']);
+  abas.push(['sair', 'Sair', '⎋']);
+  tabs.innerHTML = abas.map(([id, nome, ico]) =>
+    `<button onclick="aba('${id}')" id="tab-${id}" aria-label="${nome}"><span class="nav-ico" aria-hidden="true">${ico}</span>${nome}</button>`).join('');
   // Abrir comanda: PORTARIA, CAIXA e ADMIN (a guarda real é no servidor).
   document.getElementById('barra-abrir').style.display =
     (u.perfil === 'PORTARIA' || u.perfil === 'CAIXA' || u.perfil === 'ADMINISTRADOR') ? '' : 'none';
+  prepararAbrirComanda();
   aba('comandas');
   if (u.perfil === 'ADMINISTRADOR') checarBannerBackup();
   // FASE 3: guarda quem entrou (p/ abrir offline depois), mostra a
@@ -466,12 +1053,32 @@ function entrar(u) {
   atualizarBannerOffline();
   renderFila();
   sincronizarFila('abertura');
+  // v3: banner de demonstração, nome do bar no header e atalhos do
+  // garçom (favoritos/recentes) — tudo tolerando backend antigo.
+  const demoU = demoDoUsuario(u);
+  if (demoU) guardarDemo(demoU, u.perfil);
+  renderBannerDemo();
+  if (navigator.onLine && token) {
+    api('/api/estabelecimento').then(j => {
+      const est = j.estabelecimento || j;
+      if (est && est.nome) { nomeBarAtual = est.nome; atualizarQuem(); }
+      if (est && (est.demo || est.demoExpiraEm)) {
+        guardarDemo(typeof est.demo === 'object' ? est.demo : { slug: (lerDemoLocal() || {}).slug || est.slug || '', expiraEm: est.demoExpiraEm || null });
+        renderBannerDemo();
+      }
+    }).catch(() => {});
+  }
+  if ((u.perfil === 'GARCOM' || u.perfil === 'ADMINISTRADOR') && typeof carregarAtalhos === 'function')
+    carregarAtalhos();
   // Conta criada pelo admin (ou com senha redefinida): trocar a senha no 1º acesso.
   if (u.trocarSenha && navigator.onLine && !servidorInalcancavel) trocarSenhaForm(true); // offline não trava: troca quando houver rede
+  else if (u.perfil === 'GARCOM') setTimeout(() => iniciarTour(false), 700);
 }
 async function sair() {
+  const eraDemo = !!(demoDoUsuario(eu) || lerDemoLocal());
   try { await api('/api/logout', { method: 'POST' }); } catch {}
   token = ''; localStorage.removeItem('nox-token');
+  if (eraDemo) { try { localStorage.removeItem(DEMO_LS); } catch {} }
   // A fila NÃO é apagada ao sair: lançamento pendente é venda feita.
   // Ele continua guardado e só é enviado quando o MESMO login entrar
   // de novo neste aparelho. O "quem está logado" do cache offline sai.
@@ -501,7 +1108,7 @@ async function confirmarTrocaSenha() {
 }
 function aba(id) {
   if (id === 'sair') return sair();
-  ['comandas', 'dashboard', 'vendas', 'relatorios', 'clientes', 'produtos', 'usuarios', 'config', 'auditoria'].forEach(a => {
+  ['comandas', 'dashboard', 'vendas', 'relatorios', 'clientes', 'produtos', 'usuarios', 'config', 'auditoria', 'ajuda'].forEach(a => {
     document.getElementById('aba-' + a).classList.toggle('hidden', a !== id);
     const t = document.getElementById('tab-' + a); if (t) t.classList.toggle('on', a === id);
   });
@@ -514,6 +1121,10 @@ function aba(id) {
   if (id === 'usuarios') carregarUsuarios();
   if (id === 'config') carregarConfig();
   if (id === 'auditoria') carregarAuditoria();
+  if (id === 'ajuda') carregarAjuda();
+  document.getElementById('barra-wrap')?.classList.toggle('hidden', id !== 'comandas');
+  document.getElementById('tab-' + id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  window.scrollTo({ top: 0 });
 }
 // ================= FILA OFFLINE DE LANÇAMENTOS (FASE 3) =================
 // Lançar sem rede não perde a venda: o lançamento entra numa fila
@@ -592,6 +1203,7 @@ function horaCurta(iso) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 function renderFila() {
+  atualizarStatusConexao();
   const el = document.getElementById('fila-offline');
   if (!el) return;
   if (!eu) { el.innerHTML = ''; return; }
@@ -659,7 +1271,7 @@ async function sincronizarFila(motivo) {
       try {
         await api(`/api/comandas/${l.comandaNumero}/itens`, {
           method: 'POST', timeoutMs: 12000,
-          body: JSON.stringify({ produtoId: l.produtoId, qtd: l.qtd, obs: l.obs || '', opcao: l.opcao || undefined, chaveIdempotencia: l.chave }),
+          body: JSON.stringify({ produtoId: l.produtoId, qtd: l.qtd, obs: l.obs || '', opcao: l.opcao || undefined, chaveIdempotencia: l.chave, ...(l.rodadaId ? { rodadaId: l.rodadaId } : {}) }),
         });
         filaCache = FilaOffline.removerDaFila(filaCache, l.chave);
         enviados++;
@@ -696,8 +1308,11 @@ window.addEventListener('offline', () => { atualizarBannerOffline(); renderFila(
 
 // ---- Modal genérico (substitui os prompt() feios do celular) ----
 function abrirModal(html) {
-  document.getElementById('modal').innerHTML = html;
+  const modal = document.getElementById('modal');
+  modal.innerHTML = html;
   document.getElementById('modal-wrap').classList.remove('hidden');
+  const campo = modal.querySelector('input:not([type="checkbox"]), select, textarea');
+  if (campo && window.matchMedia('(pointer:fine)').matches) campo.focus();
 }
 function fecharModal() { document.getElementById('modal-wrap').classList.add('hidden'); }
 </script>
@@ -714,6 +1329,9 @@ function tempoAberta(abertura) {
   return { texto, classe };
 }
 async function carregar() {
+  const listaEl = document.getElementById('lista-comandas');
+  if (listaEl && !listaEl.innerHTML.trim())
+    listaEl.innerHTML = '<div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div>';
   let produtosNovos = null;
   try {
     produtosNovos = await api('/api/produtos');
@@ -739,26 +1357,99 @@ function renderListaComandas(lista) {
     document.getElementById('lista-comandas').innerHTML = lista.length
       ? '<div class="sec-titulo">Mapa de comandas abertas (' + lista.length + ')</div><div class="mapa">' + lista.map(c => {
         const t = tempoAberta(c.abertura);
+        const nItens = c.itens.filter(i => i.status === 'ATIVO').length;
         return `
-      <div class="card comanda${t.classe}" onclick="verComanda(${c.numero})">
+      <div class="card comanda${t.classe}" role="button" tabindex="0" aria-label="Abrir comanda ${c.numero}, ${esc(c.tipo)} ${esc(c.cliente)}, total ${R$(c.subtotalRestanteCentavos)}"
+        onclick="verComanda(${c.numero})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();verComanda(${c.numero})}">
         <strong>#${c.numero} [${esc(c.tipo)}] ${esc(c.cliente)}</strong><br>
         <span class="badge">${esc(c.responsavel)}</span>
         <span class="tempo">⏱ ${t.texto}</span><br>
-        <span class="muted">${c.itens.filter(i => i.status === 'ATIVO').length} itens</span>
+        <span class="muted">${nItens} ${nItens === 1 ? 'item' : 'itens'}</span>
         <span class="total">${R$(c.subtotalRestanteCentavos)}</span>
       </div>`;
-      }).join('') + '</div>' : '<p class="muted">Nenhuma comanda aberta.</p>';
+      }).join('') + '</div>'
+      : '<div class="vazio"><b>Nenhuma comanda aberta</b>Quando a portaria abrir uma comanda, ela aparece aqui no mapa.</div>';
+    // Grade de mesas da abertura rápida reflete as ocupadas.
+    if (typeof renderAbrirComanda === 'function') renderAbrirComanda();
 }
-function abrirComandaForm() { document.getElementById('form-abrir').classList.toggle('hidden'); }
+// ================= ABRIR COMANDA RÁPIDO (portaria/caixa/admin) =================
+// Tipo em chips grandes (último tipo lembrado neste aparelho), grade
+// de números 1–20 para mesa/quarto (ocupados marcados), nome opcional.
+let abTipo = 'MESA';
+try { const t = localStorage.getItem('nox-ab-tipo'); if (['MESA', 'QUARTO', 'BALCAO', 'CLIENTE'].includes(t)) abTipo = t; } catch {}
+let abNumero = null;
+function prepararAbrirComanda() { renderAbrirComanda(); }
+function renderAbrirComanda() {
+  const wrap = document.getElementById('ab-tipos');
+  if (!wrap) return;
+  wrap.querySelectorAll('[data-tipo]').forEach(b => {
+    b.classList.toggle('on', b.dataset.tipo === abTipo);
+    b.setAttribute('aria-pressed', b.dataset.tipo === abTipo);
+  });
+  const comNumero = abTipo === 'MESA' || abTipo === 'QUARTO';
+  document.getElementById('ab-mesas-wrap')?.classList.toggle('hidden', !comNumero);
+  const rotulo = document.getElementById('ab-mesas-rotulo');
+  if (rotulo) rotulo.textContent = abTipo === 'QUARTO' ? 'Toque no número do quarto' : 'Toque no número da mesa';
+  const grade = document.getElementById('ab-mesas');
+  if (!grade || !comNumero) return;
+  const prefixo = abTipo === 'QUARTO' ? 'Quarto' : 'Mesa';
+  const ocupados = new Set(comandasCache
+    .filter(c => c.tipo === abTipo)
+    .map(c => { const m = String(c.cliente || '').trim().match(new RegExp('^(?:' + prefixo + '\\s*)?(\\d+)$', 'i')); return m ? Number(m[1]) : null; })
+    .filter(n => n !== null));
+  grade.innerHTML = Array.from({ length: 20 }, (_, i) => i + 1).map(n =>
+    `<button type="button" class="${abNumero === n ? 'on' : ''}${ocupados.has(n) ? ' ocupada' : ''}"
+      aria-label="${prefixo} ${n}${ocupados.has(n) ? ' (já tem comanda aberta)' : ''}" aria-pressed="${abNumero === n}"
+      onclick="escolherNumeroAbrir(${n})">${n}</button>`).join('');
+}
+function escolherTipoAbrir(tipo) {
+  abTipo = tipo; abNumero = null;
+  try { localStorage.setItem('nox-ab-tipo', tipo); } catch {}
+  renderAbrirComanda();
+}
+function escolherNumeroAbrir(n) {
+  abNumero = n;
+  const prefixo = abTipo === 'QUARTO' ? 'Quarto' : 'Mesa';
+  document.getElementById('ab-cliente').value = prefixo + ' ' + n;
+  renderAbrirComanda();
+  vibrar(20);
+}
+function abrirComandaForm() {
+  const form = document.getElementById('form-abrir');
+  form.classList.toggle('hidden');
+  if (!form.classList.contains('hidden')) { renderAbrirComanda(); form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
 async function abrirComanda() {
   try {
-    const c = await api('/api/comandas', { method: 'POST', body: JSON.stringify({ tipo: document.getElementById('ab-tipo').value, cliente: document.getElementById('ab-cliente').value, obs: document.getElementById('ab-obs').value }) });
-    showMsg('Comanda #' + c.numero + ' aberta!', true); document.getElementById('form-abrir').classList.add('hidden'); verComanda(c.numero);
+    const c = await api('/api/comandas', { method: 'POST', body: JSON.stringify({
+      tipo: abTipo,
+      cliente: document.getElementById('ab-cliente').value.trim(),
+      obs: document.getElementById('ab-obs').value.trim(),
+    }) });
+    showMsg('Comanda #' + c.numero + ' aberta!', true);
+    vibrar();
+    document.getElementById('form-abrir').classList.add('hidden');
+    document.getElementById('ab-cliente').value = '';
+    document.getElementById('ab-obs').value = '';
+    abNumero = null;
+    await carregar();
+    verComanda(c.numero);
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 let comandaAtual = null; // última comanda aberta no detalhe (p/ fechamento/impressão)
 let clientesCache = [];
+let comandasRecentes = []; // números visitados nesta sessão (troca rápida)
 async function verComanda(num, rolar = true) {
+  num = Number(num);
+  comandasRecentes = [num, ...comandasRecentes.filter(n => n !== num)].slice(0, 8);
+  // Trocar de comanda = rodada nova e seleção limpa (categoria e
+  // busca do lançador ficam, para continuar lançando a mesma classe).
+  if (typeof lancComandaNumero !== 'undefined' && lancComandaNumero !== num) {
+    lancComandaNumero = num;
+    lancRodadaId = window.FilaOffline ? FilaOffline.gerarChaveIdempotencia() : null;
+    lancSel = null; lancOpcao = ''; lancQtd = 1;
+    ultimaRodada = null;
+  }
   try {
     const c = await api('/api/comandas/' + num);
     // Atualiza o último estado conhecido (abrir/lançar offline depois).
@@ -775,6 +1466,12 @@ async function verComanda(num, rolar = true) {
     } else showMsg(erroAmigavel(e));
   }
 }
+function fecharDetalhe() {
+  document.getElementById('detalhe').classList.add('hidden');
+  document.getElementById('detalhe').innerHTML = '';
+  comandaAtual = null;
+  document.getElementById('lista-comandas')?.scrollIntoView({ behavior: 'smooth' });
+}
 function renderDetalhe(c, rolar = true) {
     const num = c.numero;
     comandaAtual = c;
@@ -787,38 +1484,60 @@ function renderDetalhe(c, rolar = true) {
           podeLancar = eu.perfil === 'GARCOM' || eu.perfil === 'ADMINISTRADOR';
     const itensAtivos = c.itens.filter(i => i.status === 'ATIVO');
     const taxaPadrao = c.configEfetiva?.taxaServicoPadraoPercentual ?? 10;
-    document.getElementById('detalhe').classList.remove('hidden');
-    document.getElementById('detalhe').innerHTML = `
-    <div class="card"><h2>Comanda #${c.numero} — ${c.status}</h2>
-      <p>${esc(c.tipo)} • ${esc(c.cliente)} • Resp: ${esc(c.responsavel)}</p>
-      <p style="margin:6px 0 4px"><span class="big">${R$(c.subtotalRestanteCentavos)}</span> <span class="muted">a pagar (subtotal) • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}${c.valorPagoParcialCentavos ? ` • já pago parcial ${R$(c.valorPagoParcialCentavos)}` : ''}</span></p>
+    const tempo = tempoAberta(c.abertura);
+    const detalhe = document.getElementById('detalhe');
+    detalhe.classList.remove('hidden');
+    // Cabeçalho FIXO da comanda (número, tipo/cliente, total parcial,
+    // tempo aberta) + lançador logo abaixo p/ quem lança; itens e
+    // fechamento depois. Quem fecha (caixa) vê itens primeiro.
+    detalhe.innerHTML = `
+    <div class="detalhe-head">
+      <div class="linha1">
+        <button type="button" class="btn-fechar-detalhe" onclick="fecharDetalhe()" aria-label="Voltar para a lista de comandas">←</button>
+        <div>
+          <span class="num">#${c.numero}</span> <span class="badge">${esc(c.status)}</span><br>
+          <span class="muted">${esc(c.tipo)} • ${esc(c.cliente) || 'sem nome'} • Resp: ${esc(c.responsavel)}${tempo.texto ? ' • ⏱ ' + tempo.texto + ' aberta' : ''}</span>
+        </div>
+        <div class="total"><b id="detalhe-total">${R$(c.subtotalRestanteCentavos)}</b>
+          <small id="detalhe-total-nota">a pagar (subtotal) • ${itensAtivos.length} ${itensAtivos.length === 1 ? 'item' : 'itens'}${c.valorPagoParcialCentavos ? ' • já pago ' + R$(c.valorPagoParcialCentavos) : ''}</small></div>
+      </div>
+    </div>
+    ${podeLancar && c.status === 'ABERTA' ? '<div class="card"><div id="lancador"></div></div>' : ''}
+    <div class="card"><h2>Itens (${itensAtivos.length})</h2>
+      <div id="itens-otimmistas"></div>
       ${c.itens.map(i => `<div class="item"><span class="${i.status !== 'ATIVO' ? 'cancelado' : ''}">
-        ${i.status === 'ATIVO' && !i.pago && podeFechar && c.status === 'ABERTA' ? `<input type="checkbox" class="sel-item" value="${i.id}" style="width:auto;margin-right:6px">` : ''}
+        ${i.status === 'ATIVO' && !i.pago && podeFechar && c.status === 'ABERTA' ? `<input type="checkbox" class="sel-item" value="${i.id}" style="width:24px;height:24px;min-height:0;margin-right:6px;vertical-align:middle" aria-label="Marcar item ${esc(i.produtoNome)} para divisão">` : ''}
         ${i.qtd}x ${esc(i.produtoNome)} <small>${R$(i.precoUnitCentavos)} • ${i.status}${i.pago ? ' • PAGO' : ''}${i.obs ? ' • ' + esc(i.obs) : ''}</small></span>
-        <span style="display:flex;gap:6px;align-items:center"><b>${R$(i.subtotalCentavos)}</b>
-        ${i.status === 'ATIVO' && !i.pago && podeCancelar ? `<button class="danger" style="min-height:38px;padding:6px 11px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
-        ${i.status === 'ATIVO' && !i.pago && podeTransferir ? `<button class="sec" style="min-height:38px;padding:6px 11px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><b>${R$(i.subtotalCentavos)}</b>
+        ${i.status === 'ATIVO' && !i.pago && podeCancelar && c.status === 'ABERTA' ? `<button class="danger" style="min-height:56px;padding:8px 14px" onclick="cancelarItem(${i.id}, ${c.numero})">Cancelar</button>` : ''}
+        ${i.status === 'ATIVO' && !i.pago && podeTransferir && c.status === 'ABERTA' ? `<button class="sec" style="min-height:56px;padding:8px 14px" onclick="transferirItem(${i.id}, ${i.qtd}, ${c.numero})">Transferir</button>` : ''}
         </span>
-      </div>`).join('') || '<p class="muted">(sem itens)</p>'}
+      </div>`).join('') || '<div class="vazio"><b>Sem itens ainda</b>Os lançamentos aparecem aqui.</div>'}
       <p style="margin-top:10px">Subtotal: <b>${R$(c.subtotalCentavos)}</b> • Taxa ${taxaPadrao}%: ${R$(Math.round(c.subtotalRestanteCentavos * taxaPadrao / 100))}</p>
       ${c.pagamentos?.length ? `<p class="muted">Pagamentos: ${c.pagamentos.map(pg => `${pg.forma} ${R$(pg.valorCentavos)}${pg.tipo === 'PARCIAL_SELECAO' ? ' (parcial)' : ''}`).join(' + ')}</p>` : ''}
       <div class="row" style="margin-top:10px">
         <button class="sec" onclick="imprimirRecibo(${c.numero})">🖨 Recibo 80mm</button>
         <button class="sec" onclick="imprimirTicket(${c.numero})">🖨 Ticket cozinha/bar</button>
       </div>
-      ${c.status === 'ABERTA' ? `
-      ${podeLancar ? `<div id="lancador"></div>` : ''}
-      ${podeFechar ? `<button class="wide sec" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>` : ''}
-      ${podeFechar ? `<div class="row" style="margin-top:8px">
+    </div>
+    ${c.status === 'ABERTA' && podeFechar ? `
+    <div class="card"><h2>Caixa</h2>
+      <button class="wide" onclick="fecharForm(${c.numero})">Fechar comanda / Pagamento</button>
+      <div class="row" style="margin-top:8px">
         <button class="sec" onclick="calcularSelecao(${c.numero})">Dividir por itens marcados</button>
         <button class="sec" onclick="pagarSelecaoForm(${c.numero})">Pagar itens marcados</button>
-      </div><div id="res-selecao"></div>` : ''}
-      ${podeFechar ? `<button class="wide sec" onclick="juntarForm(${c.numero})">Juntar com outra comanda</button>` : ''}
-      <div id="form-fechar" class="hidden" style="margin-top:10px">
+      </div><div id="res-selecao"></div>
+      <button class="wide sec" onclick="juntarForm(${c.numero})">Juntar com outra comanda</button>
+      <div id="form-fechar" class="hidden" style="margin-top:12px">
+        <div class="resumo-fechar" aria-label="Resumo do fechamento">
+          <div class="linha"><span>Subtotal a pagar</span><b id="fc-res-subtotal">${R$(c.subtotalRestanteCentavos)}</b></div>
+          <div class="linha"><span>Taxa de serviço</span><b id="fc-res-taxa">—</b></div>
+          <div class="linha"><span>Desconto</span><b id="fc-res-desc">—</b></div>
+          <div class="linha total-linha"><span><b>Total a fechar</b></span><b class="big" id="fc-total"></b></div>
+        </div>
         <label>Taxa de serviço % (padrão da casa: ${taxaPadrao}%)</label>
         <input id="fc-taxa-pct" type="number" min="0" max="100" step="0.5" value="${taxaPadrao}" oninput="atualizarTotalFechar()">
         <label>Desconto R$</label><input id="fc-desc" type="text" inputmode="decimal" value="0" oninput="atualizarTotalFechar()">
-        <p style="margin:8px 0">Total a fechar: <b class="big" id="fc-total"></b></p>
         <label>Dividir igualmente por quantas pessoas?</label>
         <div class="row"><input id="fc-pessoas" type="number" min="1" max="100" placeholder="Ex.: 3">
         <button class="sec" onclick="calcularDivisao(${c.numero})">Calcular divisão</button></div>
@@ -830,28 +1549,89 @@ function renderDetalhe(c, rolar = true) {
         </select>
         <div id="fc-simples">
           <label>Forma</label><select id="fc-forma" onchange="modoPagamento()"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
-          <label>Valor recebido R$ (só dinheiro)</label><input id="fc-recebido" type="text" inputmode="decimal" placeholder="Ex.: 100,00">
+          <label>Valor recebido R$ (só dinheiro)</label><input id="fc-recebido" type="text" inputmode="decimal" placeholder="Ex.: 100,00" oninput="atualizarTroco()">
+          <div class="recebido-presets" role="group" aria-label="Valor recebido rápido">
+            <button type="button" onclick="recebidoRapido(5000)">R$ 50</button>
+            <button type="button" onclick="recebidoRapido(10000)">R$ 100</button>
+            <button type="button" onclick="recebidoRapido(20000)">R$ 200</button>
+            <button type="button" onclick="recebidoRapido(0)">Exato</button>
+          </div>
+          <p class="troco-vivo" id="fc-troco" aria-live="polite"></p>
         </div>
         <div id="fc-misto" class="hidden">
           <div id="fc-parcelas"></div>
           <button class="wide sec" onclick="addParcela()">+ Adicionar forma</button>
           <p class="muted" id="fc-soma-parcelas"></p>
+          <p class="troco-vivo" id="fc-troco-misto" aria-live="polite"></p>
         </div>
         <div id="fc-cliente-wrap" class="hidden">
           <label>Cliente do fiado (obrigatório)</label>
           <select id="fc-cliente"><option value="">Selecione o cliente...</option></select>
         </div>
         <button class="wide" onclick="fechar(${c.numero})">Confirmar fechamento</button>
-      </div>` : `<p>Fechada: ${R$(c.totalFinalCentavos)} • ${esc(c.formaPagamento)} • taxa ${R$(c.taxaServicoCentavos)} • desconto ${R$(c.descontoCentavos)}</p>
+        <button class="wide sec" onclick="imprimirRecibo(${c.numero})">🖨 Imprimir recibo 80mm</button>
+      </div>
+    </div>` : ''}
+    ${c.status !== 'ABERTA' ? `<div class="card">
+      <p>Fechada: <b>${R$(c.totalFinalCentavos)}</b> • ${esc(c.formaPagamento)} • taxa ${R$(c.taxaServicoCentavos)} • desconto ${R$(c.descontoCentavos)}</p>
       ${c.demonstracao ? '<p class="muted">[DEMONSTRAÇÃO] comanda de exemplo.</p>' : ''}
-      ${c.nfce_status === 'emitida' ? `<p>🧾 NFC-e emitida${c.nfce_chave ? ' • chave ' + esc(c.nfce_chave) : ''}${c.nfce_url ? ` • <a href="${esc(c.nfce_url)}" target="_blank" style="color:var(--gold-soft)">ver nota</a>` : ''}</p>`
+      ${c.nfce_status === 'emitida' ? `<p>🧾 NFC-e emitida${c.nfce_chave ? ' • chave ' + esc(c.nfce_chave) : ''}${c.nfce_url ? ` • <a href="${esc(c.nfce_url)}" target="_blank">ver nota</a>` : ''}</p>`
         : c.nfce_status ? `<p>🧾 NFC-e: ${esc(c.nfce_status)}${c.nfce_erro ? ' — ' + esc(c.nfce_erro) : ''}</p>
           ${podeFechar ? `<button class="wide sec" onclick="tentarNfce(${c.numero})">🧾 Tentar emitir NFC-e de novo</button>` : ''}`
         : (podeFechar && !String(c.formaPagamento || '').startsWith('JUNTADA')
-          ? `<button class="wide sec" onclick="tentarNfce(${c.numero})">🧾 Emitir NFC-e (se configurada)</button>` : '')}`}
-    </div>`;
-    if (podeLancar && c.status === 'ABERTA') renderLancar(num);
-    if (rolar) document.getElementById('detalhe').scrollIntoView();
+          ? `<button class="wide sec" onclick="tentarNfce(${c.numero})">🧾 Emitir NFC-e (se configurada)</button>` : '')}
+    </div>` : ''}`;
+    if (podeLancar && c.status === 'ABERTA') {
+      renderLancar(num);
+      carregarUltimaRodada(num);
+    }
+    renderOtimmistas(num);
+    if (rolar) detalhe.scrollIntoView();
+}
+// ---- Itens otimistas (enviando / pendente offline) no detalhe ----
+// Aparecem NA HORA ao confirmar, antes da resposta do servidor, e
+// somem quando o item de verdade entra (sem duplicar visual: a
+// reconciliação troca o temporário pela comanda retornada).
+let itensEnviando = []; // {chave, comandaNumero, produtoNome, qtd, opcao, precoUnitCentavos}
+function precoPendente(l) {
+  if (Number.isFinite(l.precoUnitCentavos)) return l.precoUnitCentavos;
+  const prod = produtosCache.find(x => x.id === l.produtoId);
+  return prod ? prod.precoCentavos : 0;
+}
+function pendentesDaComanda(num) {
+  const enviando = itensEnviando.filter(i => i.comandaNumero === num)
+    .map(i => ({ ...i, estado: 'enviando' }));
+  const naFila = (eu && window.FilaOffline)
+    ? FilaOffline.doUsuario(filaCache, eu.login)
+        .filter(l => l.comandaNumero === num && l.status === 'AGUARDANDO')
+        .map(l => ({ chave: l.chave, produtoNome: l.produtoNome, qtd: l.qtd, opcao: l.opcao,
+                     precoUnitCentavos: precoPendente(l), estado: 'pendente' }))
+    : [];
+  // Mesmo lançamento não aparece duas vezes (enviando que caiu p/ fila).
+  const chavesEnviando = new Set(enviando.map(i => i.chave));
+  return [...enviando, ...naFila.filter(i => !chavesEnviando.has(i.chave))];
+}
+function renderOtimmistas(num) {
+  const el = document.getElementById('itens-otimmistas');
+  if (el) {
+    const pendentes = pendentesDaComanda(num);
+    el.innerHTML = pendentes.map(i => `<div class="item otimista">
+      <span>${i.qtd}x ${esc(i.produtoNome)}${i.opcao ? ' (' + esc(i.opcao) + ')' : ''}
+      <span class="badge warn">${i.estado === 'enviando' ? 'ENVIANDO…' : 'PENDENTE OFFLINE'}</span></span>
+      <b>${R$(i.precoUnitCentavos * i.qtd)}</b></div>`).join('');
+  }
+  atualizarTotalDetalhe();
+}
+function atualizarTotalDetalhe() {
+  if (!comandaAtual) return;
+  const totalEl = document.getElementById('detalhe-total');
+  const notaEl = document.getElementById('detalhe-total-nota');
+  if (!totalEl) return;
+  const pendentes = pendentesDaComanda(comandaAtual.numero);
+  const somaPendente = pendentes.reduce((soma, i) => soma + i.precoUnitCentavos * i.qtd, 0);
+  totalEl.textContent = R$(comandaAtual.subtotalRestanteCentavos + somaPendente);
+  if (notaEl && somaPendente > 0)
+    notaEl.textContent = `a pagar (subtotal) • inclui ${R$(somaPendente)} pendente de envio`;
 }
 // ---- Fechamento: total, divisão, misto, fiado ----
 function totalFecharCentavos() {
@@ -862,9 +1642,41 @@ function totalFecharCentavos() {
   return Math.max(0, sub + Math.round(sub * (Number.isFinite(pct) ? pct : 0) / 100) - (Number.isNaN(desc) ? 0 : desc));
 }
 function atualizarTotalFechar() {
+  const total = totalFecharCentavos();
   const el = document.getElementById('fc-total');
-  if (el) el.textContent = R$(totalFecharCentavos());
+  if (el) el.textContent = R$(total);
+  if (comandaAtual) {
+    const pct = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+    const desc = parseReais(document.getElementById('fc-desc')?.value || '0');
+    const taxaEl = document.getElementById('fc-res-taxa');
+    const descEl = document.getElementById('fc-res-desc');
+    if (taxaEl) taxaEl.textContent = R$(Math.round(comandaAtual.subtotalRestanteCentavos * (Number.isFinite(pct) ? pct : 0) / 100));
+    if (descEl) descEl.textContent = '−' + R$(Number.isNaN(desc) ? 0 : desc);
+  }
   atualizarSomaParcelas();
+  atualizarTroco();
+}
+// Troco ao vivo (simples): digita o recebido, o troco aparece na hora.
+function atualizarTroco() {
+  const el = document.getElementById('fc-troco');
+  if (!el) return;
+  const forma = document.getElementById('fc-forma')?.value;
+  const recebidoTxt = document.getElementById('fc-recebido')?.value || '';
+  if (forma !== 'DINHEIRO' || !recebidoTxt.trim()) { el.textContent = ''; el.classList.remove('falta'); return; }
+  const recebido = parseReais(recebidoTxt);
+  const total = totalFecharCentavos();
+  if (Number.isNaN(recebido)) { el.textContent = 'Valor recebido inválido.'; el.classList.add('falta'); return; }
+  if (recebido >= total) { el.textContent = 'Troco: ' + R$(recebido - total); el.classList.remove('falta'); }
+  else { el.textContent = 'Faltam ' + R$(total - recebido); el.classList.add('falta'); }
+}
+function recebidoRapido(centavos) {
+  const input = document.getElementById('fc-recebido');
+  if (!input) return;
+  input.value = reaisTxt(centavos || totalFecharCentavos());
+  const forma = document.getElementById('fc-forma');
+  if (forma) forma.value = 'DINHEIRO';
+  modoPagamento();
+  atualizarTroco();
 }
 async function fecharForm(num) {
   document.getElementById('form-fechar').classList.toggle('hidden');
@@ -889,6 +1701,7 @@ function modoPagamento() {
     : formaSimples === 'FIADO';
   document.getElementById('fc-cliente-wrap')?.classList.toggle('hidden', !temFiado);
   atualizarSomaParcelas();
+  atualizarTroco();
 }
 function addParcela() {
   const wrap = document.getElementById('fc-parcelas');
@@ -898,7 +1711,7 @@ function addParcela() {
   div.innerHTML = `<select class="fc-parcela-forma" onchange="modoPagamento()">
       <option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option><option>FIADO</option></select>
     <input class="fc-parcela-valor" type="text" inputmode="decimal" placeholder="Valor R$" oninput="atualizarSomaParcelas()">
-    <input class="fc-parcela-recebido" type="text" inputmode="decimal" placeholder="Recebido (dinheiro)">`;
+    <input class="fc-parcela-recebido" type="text" inputmode="decimal" placeholder="Recebido (dinheiro)" oninput="atualizarSomaParcelas()">`;
   wrap.appendChild(div);
 }
 function parcelasDaTela() {
@@ -911,9 +1724,17 @@ function parcelasDaTela() {
 }
 function atualizarSomaParcelas() {
   const el = document.getElementById('fc-soma-parcelas');
-  if (!el || document.getElementById('fc-modo')?.value !== 'misto') return;
-  const soma = parcelasDaTela().reduce((s, pg) => s + pg.valorCentavos, 0);
-  el.textContent = `Parcelas: ${R$(soma)} de ${R$(totalFecharCentavos())}${soma === totalFecharCentavos() ? ' ✓' : ' (precisa fechar exato; dinheiro pode passar p/ troco)'}`;
+  const trocoEl = document.getElementById('fc-troco-misto');
+  if (!el || document.getElementById('fc-modo')?.value !== 'misto') { if (trocoEl) trocoEl.textContent = ''; return; }
+  const parcelas = parcelasDaTela();
+  const soma = parcelas.reduce((s, pg) => s + pg.valorCentavos, 0);
+  const total = totalFecharCentavos();
+  el.textContent = `Parcelas: ${R$(soma)} de ${R$(total)}${soma === total ? ' ✓' : soma < total ? ' • faltam ' + R$(total - soma) : ' • passou ' + R$(soma - total) + ' (precisa fechar exato; dinheiro pode passar p/ troco)'}`;
+  // Troco do misto: o que o cliente entregou em dinheiro acima da parcela.
+  const troco = parcelas
+    .filter(pg => pg.forma === 'DINHEIRO' && pg.recebidoCentavos)
+    .reduce((s, pg) => s + Math.max(0, pg.recebidoCentavos - pg.valorCentavos), 0);
+  if (trocoEl) trocoEl.textContent = troco > 0 ? 'Troco: ' + R$(troco) : '';
 }
 async function calcularDivisao(num) {
   const pessoas = Number(document.getElementById('fc-pessoas')?.value);
@@ -1046,26 +1867,38 @@ async function imprimirTicket(num) {
 }
 
 // ================= LANÇADOR (o coração do garçom) =================
-// Abas por classe: o garçom escolhe a aba (Coquetel Tropical, Coquetel
-// Brasil, Cerveja...) e ENTRA nela — só os produtos daquela classe.
-// O voltar retorna para a lista das abas, não para os produtos.
-// O fluxo é: toca no item -> escolhe a mistura (se tiver) -> toca em
-// Confirmar. A confirmação fica numa barra fixa no rodapé, sempre
-// visível, sem rolar até o fim da lista. Trava de duplo toque evita
-// lançar 2x sem querer.
+// REGRAS INEGOCIÁVEIS: abre nas ABAS nesta ordem — Coquetel Tropical,
+// Coquetel Brasil, Coquetel Sunset, Cervejas, Doses, Não Alcoólico,
+// Outros. Tocar numa aba ENTRA direto nela; o voltar retorna para a
+// lista das abas. Nada de lista/grade enorme de produtos. Fluxo:
+// tocar item -> mistura -> Confirmar na barra FIXA sempre visível,
+// com preço no botão e mistura obrigatória bloqueando o Confirmar.
+// v3 soma: favoritos/recentes do servidor em fileiras compactas,
+// última mistura pré-selecionada, presets de quantidade, toque
+// longo, repetir rodada, desfazer 30s, busca com debounce + voz,
+// UI otimista, troca rápida de comanda. Seleção/mistura/qtd/busca
+// atualizam só a barra/classes/corpo — sem reconstruir a tela nem
+// perder o foco da busca.
 let lancBusca = '';
 let lancCategoria = null; // null = lista das abas; com valor = dentro da aba
 let lancQtd = 1;
 let lancSel = null; // id do produto tocado (aguardando confirmar)
 let lancOpcao = ''; // mistura escolhida na barra de confirmação
 let lancando = false;
-let recentes = []; // ids dos produtos lançados nesta sessão (mais recente primeiro)
-// Abas do lançador (ordem e nomes do dono, 07/12/2026): coquetel é o
-// que o cliente paga para as garotas beberem; cerveja, dose e sem
-// álcool são os preços para os clientes. Quarto, serviço, comida,
-// cigarro e couvert não são bebida: caem juntos na aba "Outros".
-// Coquetel Crystal (champanhe e vinho Periquita 375ml) ainda não tem
-// preço — não entra até o dono informar os preços.
+let lancComandaNumero = null;
+let lancRodadaId = null; // rodada da visita atual à comanda (v3)
+let recentes = []; // ids lançados nesta sessão (fallback local)
+let atalhosServidor = { favoritos: [], recentes: [], ultimasMisturas: {} };
+let favoritosSet = new Set();
+let favoritosOpcao = {}; // produtoId -> mistura favorita (objetos enxutos da API)
+let ultimaRodada = null; // {itens, totalCentavos} da comanda aberta
+let buscaTimer = null;
+let toqueLongoTimer = null;
+let toqueLongoDisparouEm = 0;
+// Abas do lançador (ordem e nomes do dono): coquetel é o que o
+// cliente paga para as garotas beberem; cerveja, dose e sem álcool
+// são os preços para os clientes. Quarto, serviço, comida, cigarro
+// e couvert não são bebida: caem juntos na aba "Outros".
 const ABAS = [
   { id: 'COQUETEL TROPICAL', rotulo: 'Coquetel Tropical' },
   { id: 'COQUETEL BRASIL', rotulo: 'Coquetel Brasil' },
@@ -1087,100 +1920,427 @@ function categoriasLancar() {
   const presentes = new Set(produtosCache.filter(p => p.ativo).map(abaDe));
   return ABAS.map(a => a.id).filter(id => presentes.has(id));
 }
+const produtoEsgotado = p => controlaEstoque(p) && p.estoque <= 0;
+
+// ---- Atalhos do garçom (favoritos/recentes/últimas misturas) ----
+// GET /api/garcom/atalhos; favoritos podem vir como ids ou objetos.
+// Backend antigo (404) ou offline: favoritos locais deste aparelho
+// + recentes da sessão — o lançador nunca quebra por falta disso.
+function favoritosLocais() {
+  try { return JSON.parse(localStorage.getItem('nox-favoritos-' + (eu ? eu.login : '')) || '[]'); }
+  catch { return []; }
+}
+function salvarFavoritosLocais() {
+  try { localStorage.setItem('nox-favoritos-' + (eu ? eu.login : ''), JSON.stringify([...favoritosSet])); } catch {}
+}
+async function carregarAtalhos() {
+  favoritosSet = new Set(favoritosLocais().map(Number));
+  try {
+    const j = await api('/api/garcom/atalhos');
+    const favs = Array.isArray(j.favoritos) ? j.favoritos : [];
+    favoritosOpcao = {};
+    favs.forEach(f => {
+      if (f && typeof f === 'object' && f.opcao) favoritosOpcao[Number(f.produtoId ?? f.id)] = f.opcao;
+    });
+    atalhosServidor = {
+      favoritos: favs.map(f => Number(typeof f === 'object' && f !== null ? (f.produtoId ?? f.id) : f)).filter(Boolean),
+      recentes: Array.isArray(j.recentes) ? j.recentes : [],
+      ultimasMisturas: (j.ultimasMisturas && typeof j.ultimasMisturas === 'object') ? j.ultimasMisturas : {},
+    };
+    favoritosSet = new Set(atalhosServidor.favoritos);
+    salvarFavoritosLocais();
+  } catch { /* 404/offline: fica o local */ }
+  if (lancComandaNumero && !document.getElementById('lanc-corpo')?.dataset.dentroAba) renderCorpo(lancComandaNumero);
+  atualizarEstrelas();
+}
+function atualizarEstrelas() {
+  document.querySelectorAll('[data-estrela]').forEach(b => {
+    const id = Number(b.dataset.estrela);
+    const on = favoritosSet.has(id);
+    b.classList.toggle('on', on);
+    b.textContent = on ? '★' : '☆';
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', on ? 'Desafixar dos favoritos' : 'Fixar nos favoritos');
+  });
+}
+async function alternarFavorito(id, evento) {
+  if (evento) { evento.stopPropagation(); evento.preventDefault(); }
+  const era = favoritosSet.has(id);
+  if (era) favoritosSet.delete(id); else favoritosSet.add(id);
+  salvarFavoritosLocais();
+  atualizarEstrelas();
+  if (!lancCategoria && !lancBusca.trim() && lancComandaNumero) renderCorpo(lancComandaNumero);
+  vibrar(20);
+  try {
+    await api('/api/garcom/favoritos/' + id, { method: 'POST', body: JSON.stringify({ favorito: !era }) });
+  } catch (e) {
+    if (e.status === 404 || e.rede) return; // backend antigo/offline: favorito local vale neste aparelho
+    if (era) favoritosSet.add(id); else favoritosSet.delete(id);
+    salvarFavoritosLocais();
+    atualizarEstrelas();
+    if (!lancCategoria && !lancBusca.trim() && lancComandaNumero) renderCorpo(lancComandaNumero);
+    showMsg(erroAmigavel(e));
+  }
+}
+
+// ---- Cards e fileiras ----
 function cardProduto(p, num) {
-  const semEstoque = controlaEstoque(p) && p.estoque <= 0;
+  const semEstoque = produtoEsgotado(p);
   const baixo = controlaEstoque(p) && p.estoque > 0 && p.estoque <= p.estoqueMinimo;
   const sel = lancSel === p.id ? ' sel' : '';
-  return `<button type="button" class="prod${sel}${semEstoque ? ' off' : ''}" ${semEstoque ? 'disabled' : ''} onclick="escolherProduto(${p.id}, ${num})">
-    <b>${p.nome}</b><span class="preco">${R$(p.precoCentavos)}</span>
-    <span class="est${baixo ? ' baixo' : ''}">${semEstoque ? 'Esgotado' : controlaEstoque(p) ? (baixo ? `⚠ só ${p.estoque} restantes` : `est. ${p.estoque}`) : 'serviço'}</span>
+  const fav = favoritosSet.has(p.id);
+  return `<div class="prod-wrap">
+    <button type="button" class="prod${sel}${semEstoque ? ' off' : ''}" data-prod-id="${p.id}"
+      ${semEstoque ? 'disabled aria-disabled="true"' : ''}
+      aria-label="${esc(p.nome)}, ${R$(p.precoCentavos)}${semEstoque ? ', esgotado' : ''}"
+      onclick="escolherProduto(${p.id}, ${num})"
+      onpointerdown="inicioToqueLongo(event, ${p.id}, ${num})"
+      onpointerup="fimToqueLongo()" onpointerleave="fimToqueLongo()" onpointercancel="fimToqueLongo()"
+      oncontextmenu="return false">
+      <b>${esc(p.nome)}</b><span class="preco">${R$(p.precoCentavos)}</span>
+      <span class="est${baixo ? ' baixo' : ''}">${semEstoque ? 'Esgotado' : controlaEstoque(p) ? (baixo ? `⚠ só ${p.estoque} restantes` : `est. ${p.estoque}`) : 'serviço'}</span>
+    </button>
+    <button type="button" class="btn-estrela${fav ? ' on' : ''}" data-estrela="${p.id}"
+      aria-pressed="${fav}" aria-label="${fav ? 'Desafixar dos favoritos' : 'Fixar nos favoritos'}: ${esc(p.nome)}"
+      onclick="alternarFavorito(${p.id}, event)">${fav ? '★' : '☆'}</button>
+  </div>`;
+}
+function atalhoHtml(p, num, opcao, rotuloExtra, qtdSugerida) {
+  const semEstoque = produtoEsgotado(p);
+  const sel = lancSel === p.id ? ' sel' : '';
+  const opcaoSegura = opcao ? `'${String(opcao).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : "''";
+  return `<button type="button" class="atalho${sel}" data-prod-id="${p.id}" ${semEstoque ? 'disabled' : ''}
+    aria-label="${esc(p.nome)}${opcao ? ' com ' + esc(opcao) : ''}, ${R$(p.precoCentavos)}${semEstoque ? ', esgotado' : ''}"
+    onclick="escolherProduto(${p.id}, ${num}, ${opcaoSegura}, ${Number(qtdSugerida) || 1})">
+    <b>${esc(p.nome)}</b>
+    ${rotuloExtra ? `<small>${esc(rotuloExtra)}</small>` : ''}
+    <span class="preco">${R$(p.precoCentavos)}</span>
+    ${semEstoque ? '<small>Esgotado</small>' : ''}
   </button>`;
 }
+function fileirasAtalhosHtml(num) {
+  const favs = [...favoritosSet]
+    .map(id => produtosCache.find(p => p.id === id && p.ativo)).filter(Boolean).slice(0, 8);
+  // Recentes do servidor (produto+opção); sem servidor, os da sessão.
+  let recs = (atalhosServidor.recentes || [])
+    .map(r => {
+      const p = produtosCache.find(x => x.id === Number(r.produtoId) && x.ativo);
+      return p ? { p, opcao: r.opcao || '', qtd: Number(r.qtd) || 1, rotulo: (r.opcao ? 'com ' + r.opcao : '') + (Number(r.qtd) > 1 ? ' • ' + r.qtd + 'x' : '') } : null;
+    }).filter(Boolean).slice(0, 8);
+  if (!recs.length)
+    recs = recentes.map(id => produtosCache.find(p => p.id === id && p.ativo)).filter(Boolean)
+      .slice(0, 8).map(p => ({ p, opcao: '', qtd: 1, rotulo: '' }));
+  return `
+    ${favs.length ? `<div class="sec-titulo">★ Favoritos</div>
+      <div class="fileira" aria-label="Produtos favoritos">${favs.map(p => {
+        const opcaoFav = favoritosOpcao[p.id] || '';
+        return atalhoHtml(p, num, opcaoFav, opcaoFav ? 'com ' + opcaoFav : '');
+      }).join('')}</div>` : ''}
+    ${recs.length ? `<div class="sec-titulo">Recentes</div>
+      <div class="fileira" aria-label="Produtos recentes">${recs.map(r => atalhoHtml(r.p, num, r.opcao, r.rotulo, r.qtd)).join('')}</div>` : ''}`;
+}
+
+// ---- Troca rápida de comanda (sem sair do lançador) ----
+function chipsTrocaRapidaHtml(num, filtro = '') {
+  const termo = filtro.trim().toLowerCase();
+  const porNumero = new Map(comandasCache.map(c => [c.numero, c]));
+  const ordenadas = [...comandasRecentes.map(n => porNumero.get(n)).filter(Boolean),
+                     ...comandasCache.filter(c => !comandasRecentes.includes(c.numero))];
+  const filtradas = ordenadas.filter(c => !termo ||
+    String(c.numero).includes(termo) ||
+    String(c.cliente || '').toLowerCase().includes(termo) ||
+    String(c.tipo || '').toLowerCase().includes(termo)).slice(0, 8);
+  let html = filtradas.map(c => `<button type="button" class="chip-comanda${c.numero === num ? ' atual' : ''}"
+      aria-label="Ir para a comanda ${c.numero}, ${esc(c.tipo)} ${esc(c.cliente)}"
+      onclick="verComanda(${c.numero}, false)">#${c.numero} ${esc(c.cliente) || esc(c.tipo)}
+      <small>${esc(c.tipo)} • ${R$(c.subtotalRestanteCentavos)}</small></button>`).join('');
+  const numeroBuscado = Number(termo);
+  if (termo && Number.isInteger(numeroBuscado) && numeroBuscado > 0 && !porNumero.has(numeroBuscado))
+    html += `<button type="button" class="chip-comanda" onclick="verComanda(${numeroBuscado}, false)">Abrir #${numeroBuscado}<small>buscar no servidor</small></button>`;
+  return html || '<span class="muted">Nenhuma comanda aberta com esse nome/número.</span>';
+}
+function filtrarTrocaRapida(num, valor) {
+  const el = document.getElementById('troca-chips');
+  if (el) el.innerHTML = chipsTrocaRapidaHtml(num, valor);
+}
+
+// ---- Estrutura do lançador (montada 1x; corpo/barra atualizam sós) ----
 function renderLancar(num) {
   const el = document.getElementById('lancador');
   if (!el) return;
-  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
-  const opcs = sel ? opcoesDoProduto(sel.id) : [];
+  lancComandaNumero = num;
+  const vozSuportada = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   el.innerHTML = `
-    <div class="sec-titulo">Lançar item</div>
-    <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." value="${lancBusca.replace(/"/g, '&quot;')}" oninput="lancBusca=this.value;renderCorpo(${num})">
+    <div class="sec-titulo" style="margin-top:0">Lançar item na #${num}</div>
+    <div class="troca-rapida">
+      <input type="search" id="troca-busca" placeholder="Trocar de comanda: número ou nome..." aria-label="Trocar de comanda por número ou nome"
+        oninput="filtrarTrocaRapida(${num}, this.value)">
+      <div class="fileira" id="troca-chips" aria-label="Comandas abertas recentes" style="padding-bottom:4px">${chipsTrocaRapidaHtml(num)}</div>
+    </div>
+    <div id="repetir-wrap">${botaoRepetirHtml(num)}</div>
+    <div class="busca-linha">
+      <input class="busca" id="lc-busca" type="search" placeholder="🔍 Buscar produto..." aria-label="Buscar produto"
+        value="${esc(lancBusca)}" oninput="buscaProduto(${num}, this.value)">
+      ${vozSuportada ? `<button type="button" class="btn-voz" id="btn-voz" onclick="buscaPorVoz(${num})" aria-label="Buscar produto por voz">🎤</button>` : ''}
+    </div>
     <div id="lanc-corpo"></div>
-    ${sel ? `<div id="barra-lancar" class="barra-lancar">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div><b>${sel.nome}</b> <span class="muted">${R$(sel.precoCentavos)} un.</span></div>
-        <button type="button" class="sec" style="min-height:40px;padding:6px 12px" onclick="lancSel=null;lancOpcao='';renderLancar(${num})">✕</button>
-      </div>
-      ${opcs.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${opcs.map(o => `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" onclick="escolherOpcao('${o.replace(/'/g, "\\'")}', ${num})">${o}</button>`).join('')}</div>` : ''}
-      <div class="row" style="align-items:center;margin-top:10px">
-        <div class="stepper">
-          <button type="button" class="sec" onclick="mudarQtd(-1, ${num})">−</button>
-          <span class="qtd" id="lc-qtd-txt">${lancQtd}x</span>
-          <button type="button" class="sec" onclick="mudarQtd(1, ${num})">+</button>
-        </div>
-        <input id="lc-obs" placeholder="Obs (opcional)" style="margin:0">
-      </div>
-      <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})" ${opcs.length && !lancOpcao ? 'disabled' : ''}>
-        ${opcs.length && !lancOpcao ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.precoCentavos * lancQtd)}`}
-      </button>
-    </div>` : ''}`;
+    <div id="barra-wrap"></div>`;
   renderCorpo(num);
+  renderBarra(num);
 }
-// O lançador tem 3 telas: busca ativa -> resultados; sem aba escolhida
-// -> a LISTA DAS ABAS (categorias); dentro de uma aba -> só os
-// produtos daquela classe, com voltar para a lista das abas.
+function botaoRepetirHtml(num) {
+  if (!ultimaRodada || !Array.isArray(ultimaRodada.itens) || !ultimaRodada.itens.length) return '';
+  const qtd = ultimaRodada.itens.reduce((soma, i) => soma + (Number(i.qtd) || 0), 0);
+  return `<button type="button" class="btn-repetir" onclick="repetirRodadaForm(${num})"
+    aria-label="Repetir última rodada, ${qtd} itens, ${R$(ultimaRodada.totalCentavos)}">
+    ↻ Repetir última rodada — ${qtd} ${qtd === 1 ? 'item' : 'itens'} • ${R$(ultimaRodada.totalCentavos)}</button>`;
+}
+async function carregarUltimaRodada(num) {
+  try {
+    const j = await api(`/api/comandas/${num}/ultima-rodada`);
+    if (lancComandaNumero !== num) return;
+    ultimaRodada = (j && Array.isArray(j.itens) && j.itens.length) ? j : null;
+  } catch { ultimaRodada = null; } // 404 backend antigo: sem botão, sem quebrar
+  const wrap = document.getElementById('repetir-wrap');
+  if (wrap && lancComandaNumero === num) wrap.innerHTML = botaoRepetirHtml(num);
+}
+function repetirRodadaForm(num) {
+  if (!ultimaRodada || !ultimaRodada.itens?.length) return;
+  abrirModal(`<h3>Repetir última rodada na #${num}?</h3>
+    ${ultimaRodada.itens.map(i => `<div class="item"><span>${i.qtd}x ${esc(i.produtoNome)}${i.opcao ? ' (' + esc(i.opcao) + ')' : ''}</span><b>${R$(i.subtotalCentavos)}</b></div>`).join('')}
+    <p style="margin:12px 0">Total da rodada: <b class="big">${R$(ultimaRodada.totalCentavos)}</b></p>
+    <div class="row"><button type="button" class="sec" onclick="fecharModal()">Voltar</button>
+    <button type="button" id="btn-confirmar-repetir" onclick="confirmarRepetirRodada(${num})">Repetir rodada</button></div>`);
+}
+async function confirmarRepetirRodada(num) {
+  const btn = document.getElementById('btn-confirmar-repetir');
+  if (btn) btn.disabled = true;
+  try {
+    const chave = FilaOffline.gerarChaveIdempotencia();
+    const j = await api(`/api/comandas/${num}/repetir-rodada`, {
+      method: 'POST', timeoutMs: 12000,
+      body: JSON.stringify({ chaveIdempotencia: chave }),
+    });
+    fecharModal();
+    vibrar();
+    const total = j.comanda ? j.comanda.subtotalRestanteCentavos : null;
+    showMsg(`↻ Rodada repetida na #${num}${j.totalCentavos != null ? ' • ' + R$(j.totalCentavos) : ''}${total != null ? ' • Total da comanda ' + R$(total) : ''}`, true);
+    if (j.comanda) {
+      comandasCache = comandasCache.map(x => x.numero === num ? j.comanda : x);
+      renderDetalhe(j.comanda, false);
+    } else verComanda(num, false);
+    carregar();
+    carregarAtalhos();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    if (e.status === 404) { fecharModal(); showMsg('Repetir rodada ainda não está disponível neste servidor. Lance os itens pela aba.'); }
+    else if (e.rede) showMsg('Sem conexão: a rodada NÃO foi repetida. Tente de novo quando a rede voltar (não entra na fila para não duplicar).');
+    else showMsg(erroAmigavel(e));
+  }
+}
+
+// Corpo do lançador: busca -> resultados; sem aba -> favoritos/
+// recentes + LISTA DAS ABAS; dentro da aba -> só aquela classe.
 function renderCorpo(num) {
   const corpo = document.getElementById('lanc-corpo');
   if (!corpo) return;
   const busca = lancBusca.trim().toLowerCase();
+  corpo.dataset.dentroAba = lancCategoria ? '1' : '';
   if (busca) {
     const achados = produtosCache.filter(p => p.ativo && p.nome.toLowerCase().includes(busca));
     corpo.innerHTML = `<div class="sec-titulo">Resultados (${achados.length})</div>
-      <div class="prod-grid">${achados.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
+      <div class="prod-grid">${achados.map(p => cardProduto(p, num)).join('') ||
+        '<div class="vazio"><b>Nada encontrado</b>Confira o nome ou volte para as abas.</div>'}</div>`;
     return;
   }
   if (!lancCategoria) {
-    const recents = recentes.map(id => produtosCache.find(p => p.id === id)).filter(Boolean).slice(0, 6);
     const cats = categoriasLancar();
     corpo.innerHTML = `
-      ${recents.length ? `<div class="sec-titulo">Recentes</div><div class="prod-grid">${recents.map(p => cardProduto(p, num)).join('')}</div>` : ''}
+      ${fileirasAtalhosHtml(num)}
       <div class="sec-titulo">Escolha a aba</div>
       <div>${cats.map(c => {
         const n = produtosCache.filter(p => p.ativo && abaDe(p) === c).length;
-        return `<button type="button" class="aba-btn" onclick="lancCategoria='${c}';renderLancar(${num})"><span><b>${rotuloAba(c)}</b><small>${n} ${n === 1 ? 'item' : 'itens'}</small></span><span class="aba-seta">›</span></button>`;
-      }).join('')}
-      <button type="button" class="aba-btn" onclick="lancCategoria='TODAS';renderLancar(${num})"><span><b>Ver todas</b><small>${produtosCache.filter(p => p.ativo).length} itens</small></span><span class="aba-seta">›</span></button></div>`;
+        return `<button type="button" class="aba-btn" onclick="entrarAba('${c}', ${num})" aria-label="Entrar na aba ${rotuloAba(c)}, ${n} itens"><span><b>${rotuloAba(c)}</b><small>${n} ${n === 1 ? 'item' : 'itens'}</small></span><span class="aba-seta" aria-hidden="true">›</span></button>`;
+      }).join('')}</div>`;
     return;
   }
-  const ps = produtosCache.filter(p => p.ativo && (lancCategoria === 'TODAS' || abaDe(p) === lancCategoria));
-  const titulo = lancCategoria === 'TODAS' ? 'Todos os produtos' : rotuloAba(lancCategoria);
+  const ps = produtosCache.filter(p => p.ativo && abaDe(p) === lancCategoria);
   corpo.innerHTML = `
-    <button type="button" class="chip" onclick="lancCategoria=null;lancSel=null;lancOpcao='';renderLancar(${num})">← Abas</button>
-    <div class="sec-titulo">${titulo} (${ps.length})</div>
-    <div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('') || '<p class="muted">Nenhum produto encontrado.</p>'}</div>`;
+    <button type="button" class="chip btn-voltar" onclick="voltarAbas(${num})" aria-label="Voltar para a lista de abas">← Abas</button>
+    <div class="sec-titulo">${rotuloAba(lancCategoria)} (${ps.length})</div>
+    <div class="prod-grid">${ps.map(p => cardProduto(p, num)).join('') ||
+      '<div class="vazio"><b>Aba vazia</b>Nenhum produto ativo nesta classe.</div>'}</div>`;
+}
+function entrarAba(categoria, num) {
+  lancCategoria = categoria;
+  renderCorpo(num);
+}
+function voltarAbas(num) {
+  lancCategoria = null;
+  lancSel = null; lancOpcao = '';
+  renderCorpo(num);
+  renderBarra(num);
+}
+// Busca com debounce curto: digitar não reconstrói a tela a cada tecla
+// e o foco fica no campo (só o corpo muda).
+function buscaProduto(num, valor) {
+  lancBusca = valor;
+  clearTimeout(buscaTimer);
+  buscaTimer = setTimeout(() => renderCorpo(num), 120);
+}
+function buscaPorVoz(num) {
+  const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reconhecimento) return;
+  const btn = document.getElementById('btn-voz');
+  try {
+    const rec = new Reconhecimento();
+    rec.lang = 'pt-BR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    if (btn) { btn.classList.add('ouvindo'); btn.setAttribute('aria-label', 'Ouvindo... fale o nome do produto'); }
+    rec.onresult = (evento) => {
+      const texto = evento.results?.[0]?.[0]?.transcript || '';
+      if (texto) {
+        lancBusca = texto.trim();
+        const campo = document.getElementById('lc-busca');
+        if (campo) campo.value = lancBusca;
+        renderCorpo(num);
+      }
+    };
+    rec.onerror = () => showMsg('Não consegui ouvir. Tente de novo ou digite a busca.');
+    rec.onend = () => { if (btn) { btn.classList.remove('ouvindo'); btn.setAttribute('aria-label', 'Buscar produto por voz'); } };
+    rec.start();
+  } catch { showMsg('Busca por voz indisponível neste aparelho.'); }
+}
+
+// ---- Barra fixa de confirmação ----
+function renderBarra(num) {
+  const wrap = document.getElementById('barra-wrap');
+  if (!wrap) return;
+  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
+  if (!sel) { wrap.innerHTML = ''; return; }
+  const opcs = opcoesDoProduto(sel.id);
+  const obsAtual = document.getElementById('lc-obs')?.value || '';
+  wrap.innerHTML = `<div id="barra-lancar" class="barra-lancar" role="region" aria-label="Confirmar lançamento">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div><b>${esc(sel.nome)}</b> <span class="muted">${R$(sel.precoCentavos)} un.</span></div>
+      <button type="button" class="sec" style="min-width:56px;min-height:56px;padding:6px 12px" onclick="limparSelecao(${num})" aria-label="Cancelar seleção">✕</button>
+    </div>
+    ${opcs.length ? `<div class="sec-titulo" style="margin:10px 0 6px">Mistura</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Escolha a mistura">${opcs.map(o =>
+        `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" data-opcao="${esc(o)}" aria-pressed="${lancOpcao === o}"
+          onclick="escolherOpcao('${String(o).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', ${num})">${esc(o)}</button>`).join('')}</div>
+      <p class="aviso-mistura" id="aviso-mistura" ${lancOpcao ? 'hidden' : ''}>⚠ Escolha a mistura para confirmar.</p>` : ''}
+    <div class="preset-qtd" role="group" aria-label="Quantidade rápida">
+      ${[1, 2, 3, 4].map(q => `<button type="button" data-preset-qtd="${q}" class="${lancQtd === q ? 'on' : ''}" aria-pressed="${lancQtd === q}" onclick="definirQtd(${q}, ${num})">${q}x</button>`).join('')}
+    </div>
+    <div class="row" style="align-items:center;margin-top:10px">
+      <div class="stepper">
+        <button type="button" class="sec" onclick="mudarQtd(-1, ${num})" aria-label="Diminuir quantidade">−</button>
+        <span class="qtd" id="lc-qtd-txt" aria-live="polite">${lancQtd}x</span>
+        <button type="button" class="sec" onclick="mudarQtd(1, ${num})" aria-label="Aumentar quantidade">+</button>
+      </div>
+      <input id="lc-obs" placeholder="Obs (opcional)" aria-label="Observação opcional" style="margin:0" value="${esc(obsAtual)}">
+    </div>
+    <button type="button" class="wide btn-lancar" id="btn-lancar" onclick="lancarSelecionado(${num})"></button>
+  </div>`;
+  atualizarBarra(num);
+}
+// Atualiza SÓ textos/classes da barra (mistura, qtd, confirmar).
+function atualizarBarra(num) {
+  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
+  if (!sel) return;
+  document.querySelectorAll('[data-opcao]').forEach(b => {
+    const on = b.dataset.opcao === lancOpcao;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  const aviso = document.getElementById('aviso-mistura');
+  if (aviso) aviso.hidden = !!lancOpcao;
+  document.querySelectorAll('[data-preset-qtd]').forEach(b => {
+    const on = Number(b.dataset.presetQtd) === lancQtd;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  const qtdTxt = document.getElementById('lc-qtd-txt');
+  if (qtdTxt) qtdTxt.textContent = lancQtd + 'x';
+  const btn = document.getElementById('btn-lancar');
+  if (btn) {
+    const opcs = opcoesDoProduto(sel.id);
+    const bloqueado = opcs.length > 0 && !lancOpcao;
+    btn.disabled = bloqueado || lancando;
+    btn.innerHTML = bloqueado
+      ? 'Escolha a mistura acima<small>Confirmar libera depois da mistura</small>'
+      : `Confirmar — ${lancQtd}x ${esc(sel.nome)}${lancOpcao ? ' (' + esc(lancOpcao) + ')' : ''} • ${R$(sel.precoCentavos * lancQtd)}<small>na comanda #${num}</small>`;
+    btn.setAttribute('aria-label', bloqueado
+      ? 'Escolha a mistura para confirmar'
+      : `Confirmar ${lancQtd} vezes ${sel.nome} na comanda ${num}, ${R$(sel.precoCentavos * lancQtd)}`);
+  }
+}
+function limparSelecao(num) {
+  lancSel = null; lancOpcao = ''; lancQtd = 1;
+  document.querySelectorAll('[data-prod-id].sel').forEach(el => el.classList.remove('sel'));
+  renderBarra(num);
+}
+function definirQtd(qtd, num) {
+  lancQtd = Math.max(1, Math.min(99, qtd));
+  atualizarBarra(num);
 }
 function mudarQtd(d, num) {
   lancQtd = Math.max(1, Math.min(99, lancQtd + d));
-  const t = document.getElementById('lc-qtd-txt'); if (t) t.textContent = lancQtd + 'x';
-  const b = document.getElementById('btn-lancar');
-  const sel = lancSel ? produtosCache.find(p => p.id === lancSel) : null;
-  if (b && sel) {
-    const opcs = opcoesDoProduto(sel.id);
-    b.innerHTML = (opcs.length && !lancOpcao) ? 'Escolha a mistura acima' : `Confirmar — ${lancQtd}x ${sel.nome} • ${R$(sel.precoCentavos * lancQtd)}`;
-  }
+  atualizarBarra(num);
 }
-function escolherProduto(id, num) {
+function escolherProduto(id, num, opcaoPreferida = '', qtdSugerida = 1) {
   if (lancando) return;
+  // O clique que segue um toque longo não desseleciona.
+  if (Date.now() - toqueLongoDisparouEm < 450) return;
+  const p = produtosCache.find(x => x.id === id);
+  if (!p || produtoEsgotado(p)) return;
+  if (lancSel === id && !opcaoPreferida) { limparSelecao(num); return; }
+  selecionarProduto(id, num, opcaoPreferida, qtdSugerida);
+}
+function selecionarProduto(id, num, opcaoPreferida = '', qtdSugerida = 1) {
   const p = produtosCache.find(x => x.id === id);
   if (!p) return;
-  // Tocar no item só SELECIONA (não lança): a confirmação é na barra
-  // fixa no rodapé — item -> mistura -> confirmar, sem rolar a tela.
-  lancSel = (lancSel === id) ? null : id; // tocar de novo desseleciona
-  lancOpcao = '';
-  renderLancar(num);
+  const trocou = lancSel !== id;
+  lancSel = id;
+  if (trocou) lancQtd = Math.max(1, Math.min(99, Number(qtdSugerida) || 1));
+  // Mistura: a do atalho/recente manda; senão a última usada neste
+  // produto (servidor); senão nenhuma (Confirmar bloqueia e avisa).
+  const opcs = opcoesDoProduto(id);
+  const ultima = atalhosServidor.ultimasMisturas[id] ?? atalhosServidor.ultimasMisturas[String(id)] ?? '';
+  lancOpcao = opcs.includes(opcaoPreferida) ? opcaoPreferida
+    : opcs.includes(ultima) ? ultima : '';
+  document.querySelectorAll('[data-prod-id]').forEach(el =>
+    el.classList.toggle('sel', Number(el.dataset.prodId) === id));
+  renderBarra(num);
+}
+// Toque longo no produto: soma 1 na quantidade da seleção (com
+// vibração de feedback), sem disparar o clique de selecionar/desselecionar.
+function inicioToqueLongo(evento, id, num) {
+  fimToqueLongo();
+  toqueLongoTimer = setTimeout(() => {
+    toqueLongoDisparouEm = Date.now();
+    const p = produtosCache.find(x => x.id === id);
+    if (!p || produtoEsgotado(p) || lancando) return;
+    if (lancSel === id) {
+      lancQtd = Math.min(99, lancQtd + 1);
+      atualizarBarra(num);
+    } else {
+      selecionarProduto(id, num);
+      lancQtd = Math.min(99, lancQtd + 1);
+      atualizarBarra(num);
+    }
+    vibrar(60);
+    showMsg(`${lancQtd}x ${p.nome} selecionado. Toque em Confirmar na barra.`, true);
+  }, 500);
+}
+function fimToqueLongo() {
+  if (toqueLongoTimer) { clearTimeout(toqueLongoTimer); toqueLongoTimer = null; }
 }
 function escolherOpcao(opcao, num) {
   lancOpcao = opcao;
-  renderLancar(num); // redesenha a barra com a mistura marcada e o Confirmar liberado
+  atualizarBarra(num);
 }
 function lancarSelecionado(num) {
   if (!lancSel) { showMsg('Toque num produto pra lançar.'); return; }
@@ -1193,48 +2353,96 @@ async function lancarAgora(num, produtoId, opcao) {
   const p = produtosCache.find(x => x.id === produtoId);
   if (!p) return;
   lancando = true;
+  atualizarBarra(num);
   const obs = (document.getElementById('lc-obs')?.value || '').trim();
   const qtd = lancQtd;
-  // FASE 3: todo lançamento nasce com chave de idempotência (UUID do
-  // aparelho) — online ou offline é o MESMO caminho. Se a rede cair
-  // no meio (o servidor pode ter gravado e a resposta se perdeu), o
-  // lançamento entra na fila com a mesma chave e o reenvio é
-  // deduplicado no servidor: nunca duplica item nem estoque.
+  // Todo lançamento nasce com chave de idempotência (UUID do aparelho)
+  // e rodadaId da visita — online ou offline é o MESMO caminho. Se a
+  // rede cair no meio, entra na fila com a mesma chave e o servidor
+  // deduplica o reenvio: nunca duplica item nem estoque.
   let pendente = null;
   const concluirLocal = () => {
     recentes = [produtoId, ...recentes.filter(id => id !== produtoId)].slice(0, 12);
+    if (opcao) atalhosServidor.ultimasMisturas[produtoId] = opcao;
     lancQtd = 1; lancSel = null; lancOpcao = '';
   };
   try {
     pendente = FilaOffline.criarLancamentoPendente({
       comandaNumero: num, produtoId, produtoNome: p.nome, qtd,
       opcao: opcao || '', obs, login: eu.login,
+      rodadaId: lancRodadaId || undefined,
+      precoUnitCentavos: p.precoCentavos,
     });
+    // UI otimista: o item temporário aparece na hora no detalhe.
+    itensEnviando.push({ chave: pendente.chave, comandaNumero: num, produtoNome: p.nome,
+                         qtd, opcao: opcao || '', precoUnitCentavos: p.precoCentavos });
+    renderOtimmistas(num);
     if (!navigator.onLine) { const e = new Error('offline'); e.rede = true; throw e; }
-    await api(`/api/comandas/${num}/itens`, {
+    const j = await api(`/api/comandas/${num}/itens`, {
       method: 'POST', timeoutMs: 12000,
-      body: JSON.stringify({ produtoId, qtd, obs, opcao: opcao || undefined, chaveIdempotencia: pendente.chave }),
+      body: JSON.stringify({ produtoId, qtd, obs, opcao: opcao || undefined,
+                             chaveIdempotencia: pendente.chave,
+                             ...(lancRodadaId ? { rodadaId: lancRodadaId } : {}) }),
     });
+    itensEnviando = itensEnviando.filter(i => i.chave !== pendente.chave);
     concluirLocal();
-    showMsg(`✓ ${qtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}`, true);
-    await carregar(); // atualiza estoque e lista de comandas
-    verComanda(num, false); // reabre o detalhe sem rolar a tela
+    vibrar();
+    const totalComanda = j.comanda ? j.comanda.subtotalRestanteCentavos : null;
+    // Desfazer por 30s (só online confirmado; offline não promete).
+    showMsg(`✓ ${qtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} na #${num}${totalComanda != null ? ' • Total ' + R$(totalComanda) : ''}`, true,
+      j.itemId ? { acaoTexto: 'Desfazer', duracaoMs: 30000,
+                   onAcao: () => desfazerLancamento(j.itemId, num) } : {});
+    if (j.comanda) {
+      comandasCache = comandasCache.some(x => x.numero === num)
+        ? comandasCache.map(x => x.numero === num ? j.comanda : x) : [...comandasCache, j.comanda];
+      salvarEstadoLocal({ comandas: comandasCache });
+      renderDetalhe(j.comanda, false); // reconcilia sem duplicar o otimista
+    } else {
+      renderOtimmistas(num);
+      verComanda(num, false);
+    }
+    carregar(); // estoque/lista em segundo plano
+    carregarUltimaRodada(num);
+    carregarAtalhos();
   } catch (e) {
+    itensEnviando = itensEnviando.filter(i => !pendente || i.chave !== pendente.chave);
     if (e.rede && pendente) {
       // Sem rede: guarda na fila persistente deste aparelho. A venda
-      // não se perde; a lista de pendências mostra o que aguarda.
+      // não se perde; o item fica visível como PENDENTE OFFLINE.
       await enfileirarLancamento(pendente);
       concluirLocal();
       servidorInalcancavel = true; atualizarBannerOffline();
       showMsg(`📴 Sem conexão: ${qtd}x ${p.nome}${opcao ? ' (' + opcao + ')' : ''} guardado neste aparelho para a comanda #${num}. Será enviado ao reconectar.`);
-      renderLancar(num);
+      document.querySelectorAll('[data-prod-id].sel').forEach(el => el.classList.remove('sel'));
+      renderBarra(num);
+      renderOtimmistas(num);
+      if (!lancCategoria && !lancBusca.trim()) renderCorpo(num);
     } else {
       // Erro de negócio (sem estoque, comanda fechada, mistura
-      // inválida): mostra na hora, NÃO enfileira — quem lançou está
-      // aqui para corrigir.
+      // inválida): mostra na hora, NÃO enfileira.
+      renderOtimmistas(num);
       showMsg(erroAmigavel(e));
     }
-  } finally { lancando = false; }
+  } finally {
+    lancando = false;
+    atualizarBarra(num);
+  }
+}
+async function desfazerLancamento(itemId, num) {
+  try {
+    const j = await api(`/api/itens/${itemId}/desfazer`, { method: 'POST', body: JSON.stringify({}) });
+    vibrar();
+    showMsg('Lançamento desfeito. Estoque devolvido.', true);
+    if (j.comanda) {
+      comandasCache = comandasCache.map(x => x.numero === num ? j.comanda : x);
+      renderDetalhe(j.comanda, false);
+    } else verComanda(num, false);
+    carregar();
+    carregarUltimaRodada(num);
+  } catch (e) {
+    if (e.status === 404) showMsg('Desfazer ainda não está disponível neste servidor. Peça ao caixa para cancelar o item.');
+    else showMsg(erroAmigavel(e));
+  }
 }
 function cancelarItem(id, num) {
   const motivos = ['Cliente desistiu', 'Pedido errado', 'Produto em falta', 'Erro de lançamento'];
@@ -1361,26 +2569,59 @@ async function buscarRelatorios() {
       <p>Caixa (sem fiado): <b>${R$(r.caixaCentavos)}</b></p>`;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
+let produtosBusca = '';
+let produtosOrdem = 'nome';
+function renderListaProdutosAdmin() {
+  const el = document.getElementById('produtos-lista');
+  if (!el) return;
+  const termo = produtosBusca.trim().toLowerCase();
+  let ps = produtosCache.filter(prod => !termo ||
+    prod.nome.toLowerCase().includes(termo) || String(prod.categoria).toLowerCase().includes(termo));
+  const ordenadores = {
+    'nome': (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'),
+    'preco-desc': (a, b) => b.precoCentavos - a.precoCentavos,
+    'preco-asc': (a, b) => a.precoCentavos - b.precoCentavos,
+    'estoque-asc': (a, b) => a.estoque - b.estoque,
+    'margem-desc': (a, b) => (b.margemCentavos ?? -Infinity) - (a.margemCentavos ?? -Infinity),
+  };
+  ps = [...ps].sort(ordenadores[produtosOrdem] || ordenadores.nome);
+  el.innerHTML = ps.map(prod => `<div class="item"><span>${esc(prod.nome)} <small>${esc(prod.categoria)} • est. ${prod.estoque}${prod.estoqueBaixo ? ' <span class="baixo-estoque">⚠ BAIXO (mín. ' + prod.estoqueMinimo + ')</span>' : ''}
+      ${prod.precoCustoCentavos != null ? `<br>custo ${R$(prod.precoCustoCentavos)} • margem ${R$(prod.margemCentavos)} (${prod.margemPercentual}%)` : '<br>sem custo cadastrado'}</small></span>
+      <span style="text-align:right">${R$(prod.precoCentavos)}<br>
+      <button class="sec" style="min-height:52px;padding:8px 14px" onclick="editarProdutoForm(${prod.id})">Editar</button></span></div>`).join('')
+    || '<div class="vazio"><b>Nenhum produto encontrado</b>Ajuste a busca.</div>';
+}
 async function carregarProdutos() {
+  const el = document.getElementById('produtos');
+  if (el && !el.innerHTML.trim()) el.innerHTML = '<div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div>';
   try {
     const ps = await api('/api/produtos');
     produtosCache = ps;
     document.getElementById('produtos').innerHTML = `<div class="card"><h2>Produtos e estoque (ADMIN)</h2>
-      ${ps.map(p => `<div class="item"><span>${esc(p.nome)} <small>${esc(p.categoria)} • est. ${p.estoque}${p.estoqueBaixo ? ' <span class="baixo-estoque">⚠ BAIXO (mín. ' + p.estoqueMinimo + ')</span>' : ''}
-        ${p.precoCustoCentavos != null ? `<br>custo ${R$(p.precoCustoCentavos)} • margem ${R$(p.margemCentavos)} (${p.margemPercentual}%)` : '<br>sem custo cadastrado'}</small></span>
-        <span style="text-align:right">${R$(p.precoCentavos)}<br>
-        <button class="sec" style="min-height:36px;padding:6px 10px" onclick="editarProdutoForm(${p.id})">Editar</button></span></div>`).join('')}
+      <div class="lista-controles">
+        <input type="search" placeholder="Buscar produto ou categoria..." aria-label="Buscar produto" value="${esc(produtosBusca)}"
+          oninput="produtosBusca=this.value;renderListaProdutosAdmin()">
+        <select aria-label="Ordenar produtos" onchange="produtosOrdem=this.value;renderListaProdutosAdmin()">
+          <option value="nome" ${produtosOrdem === 'nome' ? 'selected' : ''}>Nome</option>
+          <option value="preco-desc" ${produtosOrdem === 'preco-desc' ? 'selected' : ''}>Maior preço</option>
+          <option value="preco-asc" ${produtosOrdem === 'preco-asc' ? 'selected' : ''}>Menor preço</option>
+          <option value="estoque-asc" ${produtosOrdem === 'estoque-asc' ? 'selected' : ''}>Menor estoque</option>
+          <option value="margem-desc" ${produtosOrdem === 'margem-desc' ? 'selected' : ''}>Maior margem</option>
+        </select>
+      </div>
+      <div id="produtos-lista"></div>
       <label style="margin-top:10px">Entrada de estoque — ID do produto</label><input id="est-id" type="number"><label>Quantidade</label><input id="est-qtd" type="number">
       <button class="wide" onclick="entradaEstoque()">Dar entrada</button></div>
     <div class="card"><h2>Inventário rápido (contagem em lote)</h2>
       <p class="muted">Confira a prateleira, ajuste os números e salve tudo de uma vez. As diferenças ficam no histórico.</p>
-      ${ps.filter(p => p.ativo).map(p => `<div class="item"><span>${esc(p.nome)} <small>atual ${p.estoque}</small></span>
-        <input class="inv-contagem" data-id="${p.id}" type="number" min="0" value="${p.estoque}" style="width:90px;margin:0"></div>`).join('')}
+      ${ps.filter(prod => prod.ativo).map(prod => `<div class="item"><span>${esc(prod.nome)} <small>atual ${prod.estoque}</small></span>
+        <input class="inv-contagem" data-id="${prod.id}" type="number" min="0" value="${prod.estoque}" style="width:90px;margin:0" aria-label="Contagem de ${esc(prod.nome)}"></div>`).join('')}
       <button class="wide" onclick="salvarInventario()">Salvar contagem</button></div>
     <div class="card"><h2>Margem dos produtos vendidos</h2>
       <div class="row"><div><label>De</label><input id="mg-de" type="date"></div>
       <div><label>Até</label><input id="mg-ate" type="date"></div></div>
       <button class="wide" onclick="buscarMargem()">Ver margem</button><div id="mg-res"></div></div>`;
+    renderListaProdutosAdmin();
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 function editarProdutoForm(id) {
@@ -1438,17 +2679,44 @@ async function entradaEstoque() {
   try { await api(`/api/produtos/${document.getElementById('est-id').value}/entrada`, { method: 'POST', body: JSON.stringify({ qtd: Number(document.getElementById('est-qtd').value) }) }); showMsg('Entrada registrada!', true); carregarProdutos(); }
   catch (e) { showMsg(erroAmigavel(e)); }
 }
+let usuariosCache = [];
+let usuariosBusca = '';
+let usuariosOrdem = 'nome';
+function renderListaUsuarios() {
+  const el = document.getElementById('usuarios-lista');
+  if (!el) return;
+  const termo = usuariosBusca.trim().toLowerCase();
+  let us = usuariosCache.filter(u => !termo ||
+    u.nome.toLowerCase().includes(termo) || u.login.toLowerCase().includes(termo) ||
+    rotuloPerfil(u.perfil).toLowerCase().includes(termo));
+  us = [...us].sort(usuariosOrdem === 'perfil'
+    ? (a, b) => rotuloPerfil(a.perfil).localeCompare(rotuloPerfil(b.perfil), 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR')
+    : (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  el.innerHTML = us.map(u => `<div class="item"><span>${esc(u.nome)} (${esc(u.login)}) — ${esc(rotuloPerfil(u.perfil))} ${u.bloqueado ? '<span class="badge red">BLOQUEADO</span>' : ''} ${u.ativo ? '' : '<span class="badge red">INATIVO</span>'}</span>
+    <span>${u.bloqueado ? `<button class="sec" style="min-height:52px;padding:8px 14px" onclick="desbloquear(${u.id})">Desbloquear</button>` : ''}</span></div>`).join('')
+    || '<div class="vazio"><b>Nenhum usuário encontrado</b>Ajuste a busca.</div>';
+}
 async function carregarUsuarios() {
+  const el = document.getElementById('usuarios');
+  if (el && !el.innerHTML.trim()) el.innerHTML = '<div class="skeleton" aria-hidden="true"></div>';
   try {
-    const us = await api('/api/usuarios');
+    usuariosCache = await api('/api/usuarios');
     document.getElementById('usuarios').innerHTML = `<div class="card"><h2>Usuários (ADMIN)</h2>
-      ${us.map(u => `<div class="item"><span>${u.nome} (${u.login}) — ${u.perfil} ${u.bloqueado ? '<span class="badge red">BLOQUEADO</span>' : ''} ${u.ativo ? '' : '<span class="badge red">INATIVO</span>'}</span>
-      <span>${u.bloqueado ? `<button class="sec" style="min-height:36px;padding:6px 10px" onclick="desbloquear(${u.id})">Desbloquear</button>` : ''}</span></div>`).join('')}
+      <div class="lista-controles">
+        <input type="search" placeholder="Buscar nome, login ou perfil..." aria-label="Buscar usuário" value="${esc(usuariosBusca)}"
+          oninput="usuariosBusca=this.value;renderListaUsuarios()">
+        <select aria-label="Ordenar usuários" onchange="usuariosOrdem=this.value;renderListaUsuarios()">
+          <option value="nome" ${usuariosOrdem === 'nome' ? 'selected' : ''}>Nome</option>
+          <option value="perfil" ${usuariosOrdem === 'perfil' ? 'selected' : ''}>Perfil</option>
+        </select>
+      </div>
+      <div id="usuarios-lista"></div>
       <h2 style="margin-top:14px">Criar usuário</h2>
       <label>Nome</label><input id="us-nome"><label>Login</label><input id="us-login" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Perfil</label><select id="us-perfil"><option>GARCOM</option><option>CAIXA</option><option>ADMINISTRADOR</option><option>PORTARIA</option></select>
       <label>Senha (mín. 4; administrador mín. 8)</label><input id="us-senha" type="password">
       <button class="wide" onclick="criarUsuario()">Criar</button></div>`;
+    renderListaUsuarios();
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function criarUsuario() {
@@ -1465,7 +2733,41 @@ function barrasHtml(mapaCentavos) {
     <div class="barra"><div style="width:${Math.round(v / max * 100)}%"></div></div></div>`).join('')
     || '<p class="muted">Sem dados no período.</p>';
 }
+// Gráfico de barras SVG próprio (sem biblioteca): vendas dos
+// últimos 7 dias quando a API traz vendasUltimos7Dias.
+function grafico7DiasHtml(dias) {
+  const lista = (Array.isArray(dias) ? dias : []).slice(-7);
+  if (!lista.length) return '';
+  const max = Math.max(1, ...lista.map(d => Number(d.totalCentavos) || 0));
+  const largura = 340, altura = 170, base = 138, topo = 26;
+  const passo = largura / lista.length;
+  const larguraBarra = Math.min(34, passo * 0.58);
+  const rotuloDia = (dia) => {
+    const m = String(dia || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(dia || '');
+    const data = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    return data.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+  };
+  const barras = lista.map((d, i) => {
+    const valor = Number(d.totalCentavos) || 0;
+    const h = Math.max(2, Math.round((valor / max) * (base - topo)));
+    const x = Math.round(i * passo + (passo - larguraBarra) / 2);
+    const y = base - h;
+    const hoje = i === lista.length - 1;
+    return `<rect class="barra-svg${hoje ? ' hoje' : ''}" x="${x}" y="${y}" width="${Math.round(larguraBarra)}" height="${h}" rx="4"><title>${esc(String(d.dia || ''))}: ${R$(valor)}</title></rect>
+      <text class="valor" x="${Math.round(i * passo + passo / 2)}" y="${y - 5}" text-anchor="middle">${valor ? Math.round(valor / 100) : ''}</text>
+      <text x="${Math.round(i * passo + passo / 2)}" y="${base + 16}" text-anchor="middle">${esc(rotuloDia(d.dia))}</text>`;
+  }).join('');
+  return `<svg class="grafico7" viewBox="0 0 ${largura} ${altura}" role="img"
+    aria-label="Gráfico de vendas dos últimos ${lista.length} dias, maior dia ${R$(max)}">
+    <line class="grade" x1="0" y1="${topo}" x2="${largura}" y2="${topo}"></line>
+    <line class="grade" x1="0" y1="${base}" x2="${largura}" y2="${base}"></line>
+    ${barras}</svg>
+    <p class="muted">Valores em R$ por dia (passe o dedo/mouse para o valor exato).</p>`;
+}
 async function carregarDashboard() {
+  const el = document.getElementById('dashboard');
+  if (el && !el.innerHTML.trim()) el.innerHTML = '<div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div>';
   try {
     const d = await api('/api/dashboard');
     document.getElementById('dashboard').innerHTML = `
@@ -1482,6 +2784,8 @@ async function carregarDashboard() {
       </div>
       <p class="muted" style="margin-top:8px">Fiado conta como venda pelo total fechado e aparece separado: vendido no fiado no mês ${R$(d.fiado.vendidoNoMesCentavos)}.</p>
     </div>
+    ${Array.isArray(d.vendasUltimos7Dias) && d.vendasUltimos7Dias.length
+      ? `<div class="card"><h2>Vendas dos últimos 7 dias</h2>${grafico7DiasHtml(d.vendasUltimos7Dias)}</div>` : ''}
     <div class="card"><h2>Vendas por forma de pagamento (mês)</h2>${barrasHtml(d.porFormaCentavos)}</div>
     <div class="card"><h2>Top 5 produtos do mês</h2>
       ${barrasHtml(Object.fromEntries(d.topProdutos.map(pr => [`${pr.nome} (${pr.qtd}x)`, pr.receitaCentavos])))}
@@ -1497,7 +2801,29 @@ async function carregarDashboard() {
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 // ================= CLIENTES E FIADO (CAIXA/ADMIN) =================
+let clientesBusca = '';
+let clientesOrdem = 'nome';
+function renderListaClientes() {
+  const el = document.getElementById('clientes-lista');
+  if (!el) return;
+  const termo = clientesBusca.trim().toLowerCase();
+  let lista = clientesCache.filter(cl => !termo ||
+    cl.nome.toLowerCase().includes(termo) || String(cl.telefone || '').includes(termo));
+  lista = [...lista].sort(clientesOrdem === 'saldo'
+    ? (a, b) => b.saldoFiadoCentavos - a.saldoFiadoCentavos
+    : (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  el.innerHTML = lista.map(cl => `<div class="item"><span>${esc(cl.nome)} ${cl.ativo ? '' : '<span class="badge red">INATIVO</span>'}
+      <small>${esc(cl.telefone || '')} • limite ${R$(cl.limiteFiadoCentavos)} • em aberto ${R$(cl.saldoFiadoCentavos)}</small></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="sec" style="min-height:52px;padding:8px 14px" onclick="extratoCliente(${cl.id})">Extrato</button>
+        ${cl.saldoFiadoCentavos > 0 ? `<button style="min-height:52px;padding:8px 14px" onclick="baixaForm(${cl.id})">Baixa</button>` : ''}
+        <button class="sec" style="min-height:52px;padding:8px 14px" onclick="editarClienteForm(${cl.id})">Editar</button>
+      </span></div>`).join('')
+    || '<div class="vazio"><b>Nenhum cliente encontrado</b>Ajuste a busca ou cadastre abaixo.</div>';
+}
 async function carregarClientes() {
+  const el = document.getElementById('clientes');
+  if (el && !el.innerHTML.trim()) el.innerHTML = '<div class="skeleton" aria-hidden="true"></div>';
   try {
     clientesCache = await api('/api/clientes');
     const fiado = await api('/api/fiado');
@@ -1508,19 +2834,22 @@ async function carregarClientes() {
         || '<p class="muted">Ninguém devendo. 🎉</p>'}
     </div>
     <div class="card"><h2>Clientes</h2>
-      ${clientesCache.map(cl => `<div class="item"><span>${esc(cl.nome)} ${cl.ativo ? '' : '<span class="badge red">INATIVO</span>'}
-        <small>${esc(cl.telefone || '')} • limite ${R$(cl.limiteFiadoCentavos)} • em aberto ${R$(cl.saldoFiadoCentavos)}</small></span>
-        <span style="display:flex;gap:6px">
-          <button class="sec" style="min-height:38px;padding:6px 11px" onclick="extratoCliente(${cl.id})">Extrato</button>
-          ${cl.saldoFiadoCentavos > 0 ? `<button style="min-height:38px;padding:6px 11px" onclick="baixaForm(${cl.id})">Baixa</button>` : ''}
-          <button class="sec" style="min-height:38px;padding:6px 11px" onclick="editarClienteForm(${cl.id})">Editar</button>
-        </span></div>`).join('') || '<p class="muted">Nenhum cliente cadastrado.</p>'}
+      <div class="lista-controles">
+        <input type="search" placeholder="Buscar nome ou telefone..." aria-label="Buscar cliente" value="${esc(clientesBusca)}"
+          oninput="clientesBusca=this.value;renderListaClientes()">
+        <select aria-label="Ordenar clientes" onchange="clientesOrdem=this.value;renderListaClientes()">
+          <option value="nome" ${clientesOrdem === 'nome' ? 'selected' : ''}>Nome</option>
+          <option value="saldo" ${clientesOrdem === 'saldo' ? 'selected' : ''}>Maior saldo</option>
+        </select>
+      </div>
+      <div id="clientes-lista"></div>
       <h2 style="margin-top:14px">Novo cliente</h2>
       <label>Nome</label><input id="cl-nome">
       <label>Telefone</label><input id="cl-telefone" inputmode="tel">
       <label>Limite de fiado R$</label><input id="cl-limite" type="text" inputmode="decimal" placeholder="Ex.: 200,00">
       <button class="wide" onclick="criarCliente()">Cadastrar cliente</button>
     </div>`;
+    renderListaClientes();
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function criarCliente() {
@@ -1609,7 +2938,7 @@ async function carregarConfig() {
     <div class="card"><h2>Cardápio público (QR da mesa)</h2>
       <p class="muted" style="margin-bottom:8px">Link do cardápio do seu bar (sem login, só nome e preço).
       Imprima o QR e cole na mesa.</p>
-      <p style="word-break:break-all"><a href="${esc(linkCardapio)}" target="_blank" style="color:var(--gold-soft)">${esc(linkCardapio)}</a></p>
+      <p style="word-break:break-all"><a href="${esc(linkCardapio)}" target="_blank" >${esc(linkCardapio)}</a></p>
       <div id="cfg-qr" style="text-align:center;margin:10px 0"></div>
       <div class="row"><button class="sec" onclick="copiarLinkCardapio('${esc(linkCardapio)}')">Copiar link</button>
       <button class="sec" onclick="imprimirQrCardapio()">🖨 Imprimir QR</button></div>
@@ -1656,8 +2985,8 @@ async function carregarConfig() {
       <p class="muted" style="margin-bottom:8px">Exportação completa dos dados do seu estabelecimento
       (JSON). Guarde o arquivo em lugar seguro: ele contém hashes de senha e segredos de configuração.</p>
       <button class="wide sec" onclick="baixarExportacao()">⬇ Exportar todos os dados</button>
-      <p class="muted" style="margin-top:10px"><a href="/termos" target="_blank" style="color:var(--gold-soft)">Termos de Uso</a> •
-      <a href="/privacidade" target="_blank" style="color:var(--gold-soft)">Política de Privacidade</a></p>
+      <p class="muted" style="margin-top:10px"><a href="/termos" target="_blank" >Termos de Uso</a> •
+      <a href="/privacidade" target="_blank" >Política de Privacidade</a></p>
     </div>
     <div class="card"><h2>Código de recuperação do admin</h2>
       <p class="muted" style="margin-bottom:8px">Perdeu o papel com o código, ou o admin foi criado antes de existir código de recuperação? Gere um novo aqui, com a sua senha atual. O código anterior para de funcionar na hora e o novo aparece <b>uma única vez</b> — anote e guarde.</p>
@@ -1754,7 +3083,7 @@ async function confirmarNovoCodigo() {
     const j = await api('/api/me/codigo-recuperacao', { method: 'POST', body: JSON.stringify({ senhaAtual }) });
     abrirModal(`<h3>Novo código de recuperação</h3>
       <p style="margin-bottom:10px">Este é o seu <b>novo código de recuperação</b>. O anterior não funciona mais. Se esquecer a senha do admin ou bloquear a conta, é ele que destrava tudo.</p>
-      <p style="text-align:center;font-size:28px;font-weight:800;letter-spacing:2px;color:var(--gold-soft);background:#12121f;border:2px dashed var(--gold);border-radius:12px;padding:14px 8px;margin:12px 0">${j.codigoRecuperacao}</p>
+      <p class="codigo-recuperacao">${j.codigoRecuperacao}</p>
       <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde em lugar seguro — ele não aparece de novo.</p>
       <button class="wide" onclick="fecharModal()">Anotei</button>`);
   } catch (e) { showMsg(erroAmigavel(e)); }

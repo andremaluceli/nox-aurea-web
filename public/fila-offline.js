@@ -51,6 +51,11 @@
       qtd: Number(dados.qtd) || 1,
       opcao: dados.opcao || '',
       obs: dados.obs || '',
+      // v3: rodada da visita à comanda (repetir rodada agrupa por ela)
+      // e preço unitário p/ o total otimista offline. Filas antigas
+      // sem esses campos continuam válidas (undefined/null).
+      rodadaId: dados.rodadaId || null,
+      precoUnitCentavos: Number.isFinite(dados.precoUnitCentavos) ? dados.precoUnitCentavos : null,
       login: String(dados.login || ''),
       criadoEm: dados.agoraIso || new Date().toISOString(),
       ordem: 0, // preenchido pelo enfileirar (posição na fila do aparelho)
