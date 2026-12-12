@@ -1,4 +1,4 @@
-// PWA + offline de verdade (v3.0.1).
+// PWA + offline de verdade (v3.1.0).
 //
 // Estratégia — nunca servir versão velha para sempre:
 // - Navegação (abrir o app) e arquivos da casca (/, fila-offline.js,
@@ -6,7 +6,7 @@
 //   do servidor (e a cópia do cache é atualizada). Sem rede, cai
 //   para a última cópia guardada — o app abre offline e o index
 //   mostra o último estado conhecido e a fila de pendências.
-// - Cache VERSIONADO (nox-aurea-v8): a cada versão nova do sistema o
+// - Cache VERSIONADO (nox-aurea-v9): a cada versão nova do sistema o
 //   nome muda e a ativação apaga os caches antigos na hora
 //   (skipWaiting + clients.claim: a versão nova assume sem esperar
 //   fechar todas as abas).
@@ -17,8 +17,8 @@
 // - Páginas do servidor (/conheca, /ajuda, /termos...): rede
 //   primeiro com cópia de reserva; offline sem cópia, o navegador
 //   mostra o erro dele (não fingimos que é o app).
-const CACHE = 'nox-aurea-v8';
-const CASCA = ['/', '/manifest.json', '/icon.svg', '/icon-192.svg', '/icon-512.svg', '/fila-offline.js'];
+const CACHE = 'nox-aurea-v9';
+const CASCA = ['/', '/manifest.json', '/icon.svg', '/icon-192.svg', '/icon-512.svg', '/icon-192.png', '/icon-512.png', '/fila-offline.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting()));
 });
@@ -33,13 +33,20 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return; // externo: navegador cuida
   if (url.pathname.startsWith('/api/')) return; // API nunca vai para o cache
   // Rede primeiro, cache só como reserva offline (e atualiza a cópia).
-  e.respondWith(fetch(e.request).then((r) => {
-    if (r.ok) {
+  // Timeout de 3,5s: Wi-Fi ligado com servidor inalcançável não pode
+  // pendurar a abertura do app — cai para a cópia guardada.
+  const ehCasca = CASCA.includes(url.pathname);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3500);
+  e.respondWith(fetch(e.request, { signal: ctrl.signal }).then((r) => {
+    clearTimeout(timer);
+    if (r.ok && ehCasca) {
       const copia = r.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copia));
+      e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copia)));
     }
     return r;
   }).catch(async () => {
+    clearTimeout(timer);
     const guardado = await caches.match(e.request);
     if (guardado) return guardado;
     if (e.request.mode === 'navigate' && url.pathname === '/') {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#14142a">
+<meta name="theme-color" content="#0b0c1d">
 <meta name="description" content="NOX AUREA — sistema de comandas para bar e casa noturna">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <title>NOX AUREA — Comandas</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon-192.svg">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <script>
 // Tema + tamanho de fonte ANTES do CSS pintar (sem flash): escuro é o
 // padrão da casa noturna; claro e fonte são escolha do aparelho.
@@ -29,12 +29,16 @@
    --escala (A-/A/A+). Alvos de atendimento >= 56px. */
 :root{
   --escala:1; --header-h:74px; --nav-h:68px; --barra-h:0px;
-  --gold:#c9a227; --gold-soft:#e8c95a; --gold-ink:#191304;
-  --bg:#0d0d1a; --bg2:#14142a; --card:#1b1b31; --card2:#23233f; --card3:#2b2b4d;
-  --line:#38385e; --txt:#f5efdc; --muted:#b8b8d0; --faint:#8f8fb0;
+  --gold:#c9a227; --gold-soft:#eecf6e; --gold-ink:#1a1304;
+  --gold-grad:linear-gradient(180deg,#f0d47a,#c9a227 58%,#a8841a);
+  --gold-texto:linear-gradient(100deg,#f4e2a0,#d9b23c 45%,#f0d47a 70%,#b8912a);
+  --serif:Georgia,'Times New Roman','Noto Serif',serif;
+  --bg:#070812; --bg2:#0b0c1d; --card:#11122a; --card2:#171836; --card3:#1f2044;
+  --line:#2e2f55; --line-gold:rgba(201,162,39,.38);
+  --txt:#f6efdb; --muted:#bdbdd4; --faint:#9494b4;
   --ok:#57d98a; --ok-bg:#173d27; --err:#ff7b7b; --err-bg:#4a1d24; --red:#c23b3b;
   --warn:#ffb454; --warn-bg:#4a380f; --info-bg:#1d2b4a;
-  --input-bg:#101020; --header-bg:linear-gradient(135deg,#1a1a2e,#14142a 58%,#2a2008);
+  --input-bg:#0a0b1c; --header-bg:linear-gradient(120deg,#12132e,#0b0c1d 55%,#241a05);
   --shadow:0 4px 18px rgba(0,0,0,.45); --shadow-up:0 -8px 28px rgba(0,0,0,.6);
   --r:14px; --r-sm:10px; --r-pill:999px;
   --sp1:6px; --sp2:10px; --sp3:14px; --sp4:18px;
@@ -42,11 +46,14 @@
 }
 html[data-theme="light"]{
   --gold:#8a6d00; --gold-soft:#6f5700; --gold-ink:#fff8e1;
-  --bg:#f4f1e8; --bg2:#ece7d8; --card:#ffffff; --card2:#f7f3e8; --card3:#efe8d2;
-  --line:#d8d0ba; --txt:#221d0e; --muted:#5c5540; --faint:#7a725c;
+  --gold-grad:linear-gradient(180deg,#a8841a,#8a6d00 58%,#6f5700);
+  --gold-texto:linear-gradient(100deg,#6f5700,#8a6d00 50%,#6f5700);
+  --bg:#f6efdd; --bg2:#efe5cb; --card:#fffdf4; --card2:#f8f1de; --card3:#f0e4c4;
+  --line:#ddd0ac; --line-gold:rgba(138,109,0,.45);
+  --txt:#241d0c; --muted:#5c5540; --faint:#7a725c;
   --ok:#177245; --ok-bg:#dcf2e4; --err:#b3261e; --err-bg:#fbe3e1; --red:#b3261e;
   --warn:#8a5a00; --warn-bg:#fbeecb; --info-bg:#e0e9fb;
-  --input-bg:#ffffff; --header-bg:linear-gradient(135deg,#fffdf4,#f3ecd7 58%,#e9dcb4);
+  --input-bg:#fffdf4; --header-bg:linear-gradient(120deg,#fffdf4,#f6efdd 55%,#e9d9a8);
   --shadow:0 4px 16px rgba(80,64,10,.16); --shadow-up:0 -8px 24px rgba(80,64,10,.22);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -329,6 +336,85 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
   .kpis{gap:8px}
   .kpi{padding:10px}
 }
+
+/* ================= IDENTIDADE NOX AUREA — NOITE DOURADA (v3.1.0) ====
+   Noite profunda (tinta azulada) + dourado de acao e detalhe fino.
+   Operacao primeiro: contraste alto, alvos grandes, barra inteira.
+   O brilho e discreto e nao custa desempenho (gradientes CSS). */
+body{background:
+  radial-gradient(120% 60% at 50% -10%, rgba(201,162,39,.13), transparent 60%),
+  radial-gradient(90% 50% at 100% 0%, rgba(64,64,160,.18), transparent 55%),
+  var(--bg);background-attachment:fixed}
+html[data-theme="light"] body{background:
+  radial-gradient(120% 60% at 50% -10%, rgba(201,162,39,.22), transparent 60%),
+  var(--bg);background-attachment:fixed}
+::selection{background:var(--gold);color:var(--gold-ink)}
+header{border-bottom:1px solid var(--line-gold);
+  box-shadow:0 1px 0 rgba(201,162,39,.25),0 10px 28px rgba(0,0,0,.35)}
+.logo{font-family:var(--serif);font-weight:700;letter-spacing:.24em;
+  background:var(--gold-texto);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:var(--gold)}
+.logo .diamante{font-size:.62em;vertical-align:.32em}
+#quem{letter-spacing:.06em;text-transform:uppercase;font-size:.68rem}
+.card{background:linear-gradient(180deg,var(--card2),var(--card) 46%);
+  border-color:var(--line);border-top-color:var(--line-gold);
+  box-shadow:var(--shadow),inset 0 1px 0 rgba(240,212,122,.07)}
+.card h2{font-family:var(--serif);letter-spacing:.04em;font-weight:700;
+  display:flex;align-items:center;gap:10px}
+.card h2::after{content:"";flex:1 1 auto;height:1px;
+  background:linear-gradient(90deg,var(--line-gold),transparent)}
+button{background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,246,214,.55),0 4px 14px rgba(201,162,39,.22)}
+button.sec{background:linear-gradient(180deg,var(--card3),var(--card2));box-shadow:none}
+button.danger{background:linear-gradient(180deg,#d84a4a,#b02e2e);color:#fff}
+input,select,textarea{border-color:var(--line)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(201,162,39,.22)}
+.auth-hero{padding-top:34px}
+.auth-logo{font-family:var(--serif);font-weight:700;letter-spacing:.2em;
+  font-size:clamp(1.7rem,9vw,2.4rem);
+  background:var(--gold-texto);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:var(--gold);
+  filter:drop-shadow(0 2px 14px rgba(201,162,39,.28))}
+.auth-logo .diamante{font-size:.55em;vertical-align:.38em}
+.auth-assinatura{font-family:var(--serif);font-style:italic;color:var(--gold-soft);
+  letter-spacing:.14em;margin-top:2px}
+.auth-sub{margin-top:8px}
+.tabs{background:linear-gradient(180deg,var(--bg2),var(--card));
+  border-top:1px solid var(--line-gold);box-shadow:0 -8px 26px rgba(0,0,0,.4)}
+.tabs button.on{color:var(--gold-soft);border-top-color:var(--gold);
+  background:linear-gradient(180deg,rgba(201,162,39,.16),transparent)}
+#msg{z-index:90;border:1px solid var(--line-gold)}
+.aba-btn,.prod,.atalho{background:linear-gradient(180deg,var(--card3),var(--card2));
+  border-color:var(--line)}
+.aba-btn{border-left:3px solid var(--line-gold)}
+.aba-btn b{font-family:var(--serif);letter-spacing:.02em}
+.aba-seta{color:var(--gold-soft)}
+.prod.sel,.atalho.sel{border-color:var(--gold);
+  box-shadow:0 0 0 1px var(--gold),0 6px 20px rgba(201,162,39,.28)}
+.prod .preco,.atalho .preco{font-size:clamp(.82rem,4.4vw,1rem);white-space:nowrap}
+.chip.on,.opcao-chip.on,.preset-qtd button.on,.tipo-chips button.on,.mesas-grid button.on{
+  background:var(--gold-grad);color:var(--gold-ink);border-color:var(--gold)}
+.barra-lancar{background:linear-gradient(180deg,var(--card3),var(--bg2) 30%);
+  border-color:var(--gold);box-shadow:var(--shadow-up),0 0 0 1px rgba(201,162,39,.35),0 -6px 34px rgba(201,162,39,.16)}
+.btn-lancar{position:sticky;bottom:0;z-index:2;font-size:1.16rem;
+  box-shadow:inset 0 1px 0 rgba(255,246,214,.6),0 -8px 22px rgba(0,0,0,.45),0 6px 22px rgba(201,162,39,.35)}
+.detalhe-head{background:linear-gradient(180deg,var(--card3),var(--card));
+  border-color:var(--line-gold)}
+.detalhe-head .num{font-family:var(--serif)}
+.comanda .total{font-size:clamp(1rem,5.4vw,1.15rem)}
+.mapa .comanda{border-top-color:var(--line-gold)}
+#modal{background:linear-gradient(180deg,var(--card2),var(--card));
+  border-top:2px solid var(--gold)}
+#modal h3{font-family:var(--serif);letter-spacing:.03em}
+.kpi{background:linear-gradient(180deg,var(--card3),var(--card2));border-top-color:var(--line-gold)}
+.kpi b{white-space:nowrap;font-size:clamp(.92rem,4.8vw,1.25rem)}
+.big{white-space:nowrap;font-size:clamp(1.25rem,7vw,1.65rem)}
+.badge{background:var(--gold-grad)}
+.sec-titulo{color:var(--gold-soft);letter-spacing:.12em}
+.codigo-recuperacao{font-family:var(--serif)}
+.vazio{border-color:var(--line-gold)}
+.status-pill{border-color:var(--line-gold)}
+@media (max-width:380px){.btn-icone{min-width:44px;min-height:44px}}
+.sel-item{width:28px;height:28px}
 /* ---- Impressão térmica 80mm (não mexer: recibo/ticket) ---- */
 #print-area{display:none}
 @media print{
@@ -363,7 +449,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
 
   <!-- SETUP / ONBOARDING (primeira abertura, sem senha padrão) -->
   <section id="tela-setup" class="hidden">
-    <div class="auth-hero"><div class="auth-logo">NOX ◆ AUREA</div><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
+    <div class="auth-hero"><div class="auth-logo">NOX <span class="diamante" aria-hidden="true">◆</span> AUREA</div><p class="auth-assinatura">— noite dourada —</p><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
     <div class="card"><h2>Primeira abertura</h2>
       <p class="muted">Vamos deixar o bar pronto em 1 minuto. Não existe senha padrão: quem cria as senhas é você.</p>
       <h3>1) Nome do bar</h3>
@@ -397,30 +483,30 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
       <label class="check" style="align-items:flex-start"><input type="checkbox" id="setup-aceite" style="margin-top:4px">
         <span>Li e aceito os <a href="/termos" target="_blank" >Termos de Uso</a> e a
         <a href="/privacidade" target="_blank" >Política de Privacidade</a>.</span></label>
-      <button class="wide" onclick="setup()">Criar o bar e o administrador</button>
+      <button class="wide" onclick="comGuard(this, setup)">Criar o bar e o administrador</button>
       <div class="cta-mercado">
-        <button type="button" class="sec" onclick="entrarDemo()">▶ Testar demonstração (sem cadastro)</button>
+        <button type="button" class="sec" onclick="comGuard(this, entrarDemo)">▶ Testar demonstração (sem cadastro)</button>
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.1</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.0</p>
     </div>
   </section>
 
   <!-- LOGIN -->
   <section id="tela-login" class="hidden">
-    <div class="auth-hero"><div class="auth-logo">NOX ◆ AUREA</div><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
+    <div class="auth-hero"><div class="auth-logo">NOX <span class="diamante" aria-hidden="true">◆</span> AUREA</div><p class="auth-assinatura">— noite dourada —</p><p class="auth-sub">Comandas para bar e casa noturna — rápido no salão, certo no caixa.</p></div>
     <div class="card"><h2>Entrar</h2>
       <label>Login</label><input id="login-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
-      <button class="wide" onclick="login()">Entrar</button>
+      <button class="wide" onclick="comGuard(this, login)">Entrar</button>
       <p class="muted" style="margin-top:8px">3 senhas erradas bloqueiam a conta por 15 minutos.</p>
       <p style="margin-top:12px;text-align:center"><a href="#" onclick="recuperarForm();return false">Esqueci a senha do admin</a></p>
       <div class="cta-mercado">
-        <button type="button" class="sec" onclick="entrarDemo()">▶ Testar demonstração (sem cadastro)</button>
+        <button type="button" class="sec" onclick="comGuard(this, entrarDemo)">▶ Testar demonstração (sem cadastro)</button>
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
       <p class="muted" style="margin-top:12px;text-align:center"><a href="/termos" target="_blank">Termos de Uso</a> • <a href="/privacidade" target="_blank">Privacidade</a></p>
-      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.0.1</p>
+      <p class="muted versao-app" style="margin-top:10px;text-align:center">NOX AUREA v3.1.0</p>
     </div>
   </section>
 
@@ -449,7 +535,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
         </div>
         <label>Nome / identificação (opcional)</label><input id="ab-cliente" placeholder="Ex.: Mesa 5, João, Quarto 12">
         <label>Observação (opcional)</label><input id="ab-obs">
-        <button class="wide" onclick="abrirComanda()">Abrir comanda</button>
+        <button class="wide" onclick="comGuard(this, abrirComanda)">Abrir comanda</button>
       </div>
       <div id="lista-comandas"></div>
       <div id="detalhe" class="hidden"></div>
@@ -468,7 +554,7 @@ label.check input{width:24px;height:24px;min-height:0;margin:0;flex:0 0 auto}
   </section>
 </main>
 <nav id="tabs" class="tabs hidden"></nav>
-<div id="modal-wrap" class="hidden" onclick="if(event.target===this)fecharModal()"><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="modal-wrap" class="hidden" onclick="if(event.target===this && modalFechavel)fecharModal()"><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="tour" class="hidden" role="dialog" aria-label="Tour guiado"></div>
 <div id="print-area"></div>
 <script src="/fila-offline.js"></script>
@@ -494,12 +580,20 @@ const R$ = centavos => {
 };
 const reaisTxt = centavos => (Number(centavos || 0) / 100).toFixed(2).replace('.', ',');
 function parseReais(txt) {
-  let limpo = String(txt ?? '').trim().replace(/\s/g, '');
-  if (limpo.includes(',')) limpo = limpo.replace(/\./g, '').replace(',', '.'); // 1.234,56 -> 1234.56
+  // Aceita o jeito brasileiro de digitar: "1.234,56", "2.000" (milhar
+  // sem centavos = dois mil reais, NAO dois reais), "23,50", "23.50",
+  // "R$ 100,00". Rejeita negativo e notacao cientifica ("1e3").
+  let limpo = String(txt ?? '').trim().replace(/R\$/gi, '').replace(/\s/g, '');
   if (!limpo) return 0;
+  if (/^-/.test(limpo) || /[eE]/.test(limpo)) return NaN;
+  if (limpo.includes(',')) limpo = limpo.replace(/\./g, '').replace(',', '.'); // 1.234,56 -> 1234.56
+  else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) limpo = limpo.replace(/\./g, ''); // 2.000 -> 2000
+  if (!/^\d+(\.\d{1,2})?$/.test(limpo)) return NaN;
   const v = Number(limpo);
   return Number.isFinite(v) ? Math.round(v * 100) : NaN;
 }
+// Busca sem acento: "energetico" acha "Energético" (digitado ou por voz).
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const esc = t => String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Mensagens amigáveis: o servidor já devolve textos em pt-BR; aqui só
 // traduzimos falhas de rede/sessão, que antes apareciam cruas.
@@ -512,9 +606,17 @@ function erroAmigavel(e) {
   return m || 'Algo deu errado. Tente de novo.';
 }
 let msgTimer = null;
+let msgFila = []; // avisos esperando a vez (Desfazer de 30s nao e apagado)
+let msgComAcaoAte = 0;
 // Toast: mensagem + ação opcional (ex.: Desfazer por 30s após lançar).
 // opcoes: { acaoTexto, onAcao, duracaoMs }. Sem ação, some em 4s.
 function showMsg(t, ok, opcoes = {}) {
+  // Se ha um aviso COM ACAO na tela (Desfazer 30s) e este nao tem acao,
+  // ele espera na fila em vez de apagar o botao antes da hora.
+  if (!opcoes.acaoTexto && Date.now() < msgComAcaoAte && msgFila.length < 3) {
+    msgFila.push([t, ok, opcoes]); return;
+  }
+  msgComAcaoAte = opcoes.acaoTexto ? Date.now() + (opcoes.duracaoMs || 30000) : 0;
   const m = document.getElementById('msg');
   m.innerHTML = '';
   const txt = document.createElement('span');
@@ -540,6 +642,21 @@ function esconderMsg() {
   const m = document.getElementById('msg');
   if (m) { m.style.display = 'none'; m.className = ''; m.innerHTML = ''; }
   clearTimeout(msgTimer);
+  msgComAcaoAte = 0;
+  const proxima = msgFila.shift();
+  if (proxima) showMsg(proxima[0], proxima[1], proxima[2]);
+}
+// Guard anti duplo-toque: desabilita o botao que chamou durante a
+// acao (abrir comanda/fechar/login nao disparam duas vezes no toque
+// rapido da portaria/caixa). Uso: onclick="comGuard(this, abrirComanda)".
+const guardAtivos = new Set();
+async function comGuard(btn, fn, ...args) {
+  const chave = fn.name || 'acao';
+  if (guardAtivos.has(chave)) return;
+  guardAtivos.add(chave);
+  if (btn) btn.disabled = true;
+  try { return await fn(...args); }
+  finally { guardAtivos.delete(chave); if (btn && document.contains(btn)) btn.disabled = false; }
 }
 // Vibração curta de sucesso (celular); sem suporte, não faz nada.
 function vibrar(ms = 35) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} }
@@ -555,7 +672,7 @@ function aplicarTema(tema) {
   const b = document.getElementById('btn-tema');
   if (b) { b.textContent = tema === 'claro' ? '☾' : '☀'; b.setAttribute('aria-label', tema === 'claro' ? 'Usar tema escuro' : 'Usar tema claro'); }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', tema === 'claro' ? '#f3ecd7' : '#14142a');
+  if (meta) meta.setAttribute('content', tema === 'claro' ? '#f6efdd' : '#0b0c1d');
 }
 function alternarTema() { aplicarTema(temaAtual() === 'claro' ? 'escuro' : 'claro'); atualizarControlesAparencia(); }
 function fonteAtual() {
@@ -569,8 +686,10 @@ function aplicarFonte(escala) {
   atualizarAlturaHeader();
 }
 function atualizarControlesAparencia() {
-  document.querySelectorAll('[data-fonte]').forEach(b =>
-    b.classList.toggle('on', Math.abs(parseFloat(b.dataset.fonte) - fonteAtual()) < 0.01));
+  document.querySelectorAll('[data-fonte]').forEach(b => {
+    const on = Math.abs(parseFloat(b.dataset.fonte) - fonteAtual()) < 0.01;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  });
   const bt = document.getElementById('btn-tema-ajuda');
   if (bt) bt.textContent = temaAtual() === 'claro' ? '☾ Usar tema escuro' : '☀ Usar tema claro';
 }
@@ -715,7 +834,7 @@ async function sairDemo() {
   try { await api('/api/logout', { method: 'POST' }); } catch {}
   try { localStorage.removeItem(DEMO_LS); localStorage.removeItem('nox-token'); } catch {}
   token = ''; eu = null;
-  try { const est = lerEstadoLocal(); if (est) { est.eu = null; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
+  try { const est = lerEstadoLocal(); if (est) { est.eu = null; est.comandas = []; est.produtos = []; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
   location.reload();
 }
 function tempoRestanteDemo(expiraEm) {
@@ -743,8 +862,8 @@ function renderBannerDemo() {
   el.innerHTML = `<b>🎭 Demonstração</b> — você está vendo como <b>${esc(rotuloPerfil(eu.perfil))}</b>${restante ? ' • ' + esc(restante) : ''}.
     <span class="muted">Dados de exemplo, isolados do bar de verdade.</span>
     <div class="demo-perfis" role="group" aria-label="Trocar perfil da demonstração">
-      ${perfis.map(([p, r]) => `<button type="button" class="sec${eu.perfil === p ? ' on' : ''}" aria-pressed="${eu.perfil === p}" onclick="trocarPerfilDemo('${p}')">${r}</button>`).join('')}
-      <button type="button" class="danger" onclick="sairDemo()">Sair da demo</button>
+      ${perfis.map(([p, r]) => `<button type="button" class="sec${eu.perfil === p ? ' on' : ''}" aria-pressed="${eu.perfil === p}" onclick="comGuard(this, trocarPerfilDemo, '${p}')">${r}</button>`).join('')}
+      <button type="button" class="danger" onclick="comGuard(this, sairDemo)">Sair da demo</button>
     </div>`;
   clearInterval(demoTimer);
   if (expiraEm) demoTimer = setInterval(renderBannerDemo, 60000);
@@ -940,7 +1059,15 @@ function lerEstadoLocal() {
 function salvarEstadoLocal(parcial = {}) {
   try {
     const atual = lerEstadoLocal() || {};
-    const novo = { ...atual, ...parcial, eu: eu || atual.eu || null, salvoEm: new Date().toISOString() };
+    // O cache offline e DESTE login/bar: trocou de usuario ou de bar
+    // (ex.: saiu da demo e entrou no bar de verdade), comandas e
+    // produtos do anterior sao descartados — nunca mostrar/lancar
+    // na comanda de outro bar com o login novo.
+    const dono = eu ? eu.login : (atual.donoLogin || null);
+    const mesmoDono = !atual.donoLogin || !dono || atual.donoLogin === dono;
+    const base = mesmoDono ? atual : {};
+    const novo = { ...base, ...parcial, eu: eu || base.eu || null,
+                   donoLogin: dono, salvoEm: new Date().toISOString() };
     if (Array.isArray(novo.produtos))
       novo.produtos = novo.produtos.map(({ precoCustoCentavos, margemCentavos, margemPercentual, ...resto }) => resto);
     localStorage.setItem(ESTADO_LS, JSON.stringify(novo));
@@ -948,8 +1075,18 @@ function salvarEstadoLocal(parcial = {}) {
 }
 function esconderTelas() { ['tela-setup', 'tela-login', 'tela-app'].forEach(id => document.getElementById(id).classList.add('hidden')); }
 // Volta pra tela de login limpando a sessão local (expirou/bloqueou).
+function resetarDetalhe() {
+  // Troca de perfil/sessao nao herda detalhe, selecao nem barra do
+  // perfil anterior (portaria nao ve lancador do garcom, etc.).
+  if (typeof lancSel !== 'undefined') { lancSel = null; lancOpcao = ''; lancQtd = 1; }
+  if (typeof comandaAtual !== 'undefined') comandaAtual = null;
+  const det = document.getElementById('detalhe');
+  if (det) { det.classList.add('hidden'); det.innerHTML = ''; }
+  document.documentElement.style.setProperty('--barra-h', '0px');
+}
 function forcarLogin() {
   token = ''; eu = null; localStorage.removeItem('nox-token');
+  fecharModal(true); esconderMsg(); resetarDetalhe();
   document.getElementById('tour')?.classList.add('hidden');
   document.getElementById('banner-demo')?.classList.add('hidden');
   document.getElementById('tabs').classList.add('hidden');
@@ -961,13 +1098,13 @@ async function boot() {
   atualizarAlturaHeader();
   atualizarStatusConexao();
   atualizarBotoesInstalar();
-  // Rodapé de versão: v3.0.1 sempre visível; o health só sobrescreve
+  // Rodapé de versão: v3.1.0 sempre visível; o health só sobrescreve
   // se trouxer versão igual/maior (backend antigo não rebaixa a tela).
   api('/api/health').then(h => {
     const partes = String(h.versao || '').split('.').map(Number);
     const maiorOuIgual3 = partes[0] > 3 || (partes[0] === 3);
     document.querySelectorAll('.versao-app').forEach(el => {
-      el.textContent = 'NOX AUREA v' + (maiorOuIgual3 ? h.versao : '3.0.1');
+      el.textContent = 'NOX AUREA v' + (maiorOuIgual3 ? h.versao : '3.1.0');
     });
   }).catch(() => {});
   // PRIORIDADE: sessão guardada (demo ou real) vence o setup-needed.
@@ -989,7 +1126,10 @@ async function boot() {
         }
       } catch (e) {
         if (e.codigo === 'DEMO_EXPIRADA') return; // api() já limpou e avisou
-        try { localStorage.removeItem(DEMO_LS); } catch {}
+        // Erro de rede NAO destroi a demo guardada: so 404 (demo nao
+        // existe mais) limpa o slug. Offline, segue p/ login e a demo
+        // continua la para a proxima abertura com rede.
+        if (e.status === 404) { try { localStorage.removeItem(DEMO_LS); } catch {} }
         // segue para setup/login abaixo
       }
     } else {
@@ -1088,7 +1228,7 @@ function recuperarForm() {
     <label>Nova senha do admin (mín. 8 caracteres)</label><input id="md-rec-senha" type="password" autocomplete="new-password">
     <label>Repita a nova senha</label><input id="md-rec-senha2" type="password" autocomplete="new-password">
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="confirmarRecuperar()">Recuperar</button></div>`);
+    <button onclick="comGuard(this, confirmarRecuperar)">Recuperar</button></div>`);
 }
 async function confirmarRecuperar() {
   const codigo = document.getElementById('md-rec-codigo')?.value || '';
@@ -1104,7 +1244,7 @@ async function confirmarRecuperar() {
       <p style="margin-bottom:10px">Senha do admin redefinida e conta desbloqueada. Este é o seu <b>novo código de recuperação</b> (o antigo não funciona mais):</p>
       <p class="codigo-recuperacao">${j.novoCodigoRecuperacao}</p>
       <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde — ele não aparece de novo.</p>
-      <button class="wide" onclick="fecharModal()">Anotei</button>`);
+      <button class="wide" onclick="fecharModal()">Anotei</button>`, { fechavel: false });
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function login() {
@@ -1130,6 +1270,7 @@ function atualizarQuem() {
 }
 function entrar(u) {
   eu = u;
+  resetarDetalhe(); fecharModal(true);
   atualizarQuem();
   esconderTelas(); document.getElementById('tela-app').classList.remove('hidden');
   const tabs = document.getElementById('tabs'); tabs.classList.remove('hidden');
@@ -1185,7 +1326,7 @@ async function sair() {
   // A fila NÃO é apagada ao sair: lançamento pendente é venda feita.
   // Ele continua guardado e só é enviado quando o MESMO login entrar
   // de novo neste aparelho. O "quem está logado" do cache offline sai.
-  try { const est = lerEstadoLocal(); if (est) { est.eu = null; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
+  try { const est = lerEstadoLocal(); if (est) { est.eu = null; est.comandas = []; est.produtos = []; localStorage.setItem(ESTADO_LS, JSON.stringify(est)); } } catch {}
   location.reload();
 }
 // Trocar a própria senha. Se obrigatória (1º acesso), não dá para fechar sem trocar.
@@ -1197,7 +1338,8 @@ function trocarSenhaForm(obrigatoria) {
     <label>Nova senha (mín. ${min} caracteres)</label><input id="md-senha-nova" type="password" autocomplete="new-password">
     <label>Repita a nova senha</label><input id="md-senha-nova2" type="password" autocomplete="new-password">
     <div class="row" style="margin-top:12px">${obrigatoria ? '' : '<button class="sec" onclick="fecharModal()">Voltar</button>'}
-    <button onclick="confirmarTrocaSenha()">Trocar senha</button></div>`);
+    <button onclick="comGuard(this, confirmarTrocaSenha)">Trocar senha</button></div>`,
+    { fechavel: !obrigatoria });
 }
 async function confirmarTrocaSenha() {
   const atual = document.getElementById('md-senha-atual')?.value || '';
@@ -1213,7 +1355,8 @@ function aba(id) {
   if (id === 'sair') return sair();
   ['comandas', 'dashboard', 'vendas', 'relatorios', 'clientes', 'produtos', 'usuarios', 'config', 'auditoria', 'ajuda'].forEach(a => {
     document.getElementById('aba-' + a).classList.toggle('hidden', a !== id);
-    const t = document.getElementById('tab-' + a); if (t) t.classList.toggle('on', a === id);
+    const t = document.getElementById('tab-' + a);
+    if (t) { t.classList.toggle('on', a === id); t.setAttribute('aria-current', a === id ? 'page' : 'false'); }
   });
   if (id === 'comandas') carregar();
   if (id === 'dashboard') carregarDashboard();
@@ -1250,17 +1393,34 @@ function idbAbrir() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error('sem IndexedDB'));
     const rq = indexedDB.open('nox-aurea', 1);
+    // Outra aba com versao antiga pode bloquear a abertura para
+    // sempre: timeout + onblocked caem para o localStorage.
+    const timer = setTimeout(() => reject(new Error('IndexedDB demorou demais')), 3000);
     rq.onupgradeneeded = () => { rq.result.createObjectStore('fila', { keyPath: 'chave' }); };
-    rq.onsuccess = () => resolve(rq.result);
-    rq.onerror = () => reject(rq.error);
+    rq.onsuccess = () => { clearTimeout(timer); resolve(rq.result); };
+    rq.onerror = () => { clearTimeout(timer); reject(rq.error); };
+    rq.onblocked = () => { clearTimeout(timer); reject(new Error('IndexedDB bloqueado por outra aba')); };
   });
 }
+const filaRemovidas = new Set(); // chaves removidas NESTA aba (merge nao ressuscita)
 let filaPersistindo = Promise.resolve();
 function filaPersistirTudo() {
-  // Serializa as gravações; a fila é pequena, reescrever tudo é seguro.
+  // Serializa as gravacoes e faz MERGE com o que outra aba/instancia
+  // gravou: item enfileirado na outra aba nao some porque esta aba
+  // persistiu uma copia velha. Remocoes desta aba (filaRemovidas)
+  // nao ressuscitam.
   filaPersistindo = filaPersistindo.then(async () => {
     try {
       const db = await idbAbrir();
+      const existentes = await new Promise((resolve, reject) => {
+        const rq = db.transaction('fila').objectStore('fila').getAll();
+        rq.onsuccess = () => resolve(rq.result || []); rq.onerror = () => reject(rq.error);
+      });
+      const minhasChaves = new Set(filaCache.map(l => l.chave));
+      const deOutraAba = existentes.filter(l => l && l.chave
+        && !minhasChaves.has(l.chave) && !filaRemovidas.has(l.chave));
+      if (deOutraAba.length && window.FilaOffline)
+        filaCache = FilaOffline.ordenar([...filaCache, ...deOutraAba]);
       await new Promise((resolve, reject) => {
         const tx = db.transaction('fila', 'readwrite');
         const st = tx.objectStore('fila');
@@ -1289,13 +1449,24 @@ async function filaCarregar() {
   try { doLs = JSON.parse(localStorage.getItem(FILA_LS) || '[]'); } catch { doLs = []; }
   const porChave = new Map();
   for (const l of [...doLs, ...doIdb]) if (l && l.chave) porChave.set(l.chave, l); // IndexedDB vence
-  filaCache = FilaOffline.ordenar([...porChave.values()]);
+  filaCache = window.FilaOffline ? FilaOffline.ordenar([...porChave.values()]) : [...porChave.values()];
   renderFila();
   atualizarBannerOffline();
 }
 const filaPronta = filaCarregar();
 async function enfileirarLancamento(pendente) {
   await filaPronta;
+  if (!window.FilaOffline) {
+    // fila-offline.js nao carregou: guarda cru no localStorage para
+    // a venda nao se perder; na proxima abertura com o script, entra.
+    try {
+      const atual = JSON.parse(localStorage.getItem(FILA_LS) || '[]');
+      if (!atual.some(l => l.chave === pendente.chave)) atual.push(pendente);
+      localStorage.setItem(FILA_LS, JSON.stringify(atual));
+    } catch {}
+    filaCache = [...filaCache, pendente];
+    return true;
+  }
   const r = FilaOffline.enfileirar(filaCache, pendente);
   filaCache = r.fila;
   await filaPersistirTudo();
@@ -1310,7 +1481,7 @@ function renderFila() {
   atualizarStatusConexao();
   const el = document.getElementById('fila-offline');
   if (!el) return;
-  if (!eu) { el.innerHTML = ''; return; }
+  if (!eu || !window.FilaOffline) { el.innerHTML = ''; return; }
   const minhas = FilaOffline.doUsuario(filaCache, eu.login);
   const outros = FilaOffline.deOutros(filaCache, eu.login);
   if (!minhas.length && !outros.length) { el.innerHTML = ''; return; }
@@ -1350,6 +1521,7 @@ function descartarFalhaForm(chave) {
 }
 async function confirmarDescartarFalha(chave) {
   filaCache = FilaOffline.removerDaFila(filaCache, chave);
+  filaRemovidas.add(chave);
   await filaPersistirTudo();
   fecharModal(); renderFila(); atualizarBannerOffline();
   showMsg('Lançamento com falha descartado deste aparelho.', true);
@@ -1358,14 +1530,31 @@ async function confirmarDescartarFalha(chave) {
 // marca FALHA visível e segue para o próximo; sem rede/sessão/5xx
 // para e mantém o resto aguardando (tentar depois não duplica, pela
 // chave de idempotência).
+let filaRetryTimer = null;
+let filaRetryEsperaMs = 15000;
+function agendarRetryFila() {
+  // Servidor fora com Wi-Fi ligado nao dispara evento 'online':
+  // tenta de novo sozinho com espera crescente (15s -> 30s -> 60s).
+  clearTimeout(filaRetryTimer);
+  if (!eu || !token) return;
+  const aguardando = window.FilaOffline
+    ? FilaOffline.doUsuario(filaCache, eu.login).some(l => l.status === 'AGUARDANDO') : false;
+  if (!aguardando) { filaRetryEsperaMs = 15000; return; }
+  filaRetryTimer = setTimeout(() => sincronizarFila('retry'), filaRetryEsperaMs);
+  filaRetryEsperaMs = Math.min(60000, filaRetryEsperaMs * 2);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) sincronizarFila('visibilidade');
+});
 async function sincronizarFila(motivo) {
   if (!window.FilaOffline || sincronizandoFila || !eu || !token) return;
+  sincronizandoFila = true; // SINCRONO, antes de qualquer await (corrida)
+  try {
   await filaPronta;
   if (!eu || !token) return;
   const loginInicio = eu.login;
   if (!FilaOffline.proximoParaEnviar(filaCache, loginInicio)) { renderFila(); return; }
-  if (!navigator.onLine) { atualizarBannerOffline(); renderFila(); return; }
-  sincronizandoFila = true;
+  if (!navigator.onLine) { atualizarBannerOffline(); renderFila(); agendarRetryFila(); return; }
   let enviados = 0, falhasNovas = 0;
   try {
     for (;;) {
@@ -1378,6 +1567,7 @@ async function sincronizarFila(motivo) {
           body: JSON.stringify({ produtoId: l.produtoId, qtd: l.qtd, obs: l.obs || '', opcao: l.opcao || undefined, chaveIdempotencia: l.chave, ...(l.rodadaId ? { rodadaId: l.rodadaId } : {}) }),
         });
         filaCache = FilaOffline.removerDaFila(filaCache, l.chave);
+        filaRemovidas.add(l.chave);
         enviados++;
       } catch (e) {
         const classe = FilaOffline.classificarErroEnvio(e);
@@ -1393,7 +1583,6 @@ async function sincronizarFila(motivo) {
       renderFila(); atualizarBannerOffline();
     }
   } finally {
-    sincronizandoFila = false;
     await filaPersistirTudo();
     renderFila(); atualizarBannerOffline();
   }
@@ -1401,24 +1590,63 @@ async function sincronizarFila(motivo) {
     showMsg(`✓ ${enviados} lançamento(s) pendente(s) enviado(s) e confirmado(s)!`, true);
     if (typeof carregar === 'function') carregar();
     const det = document.getElementById('detalhe');
-    if (comandaAtual && det && !det.classList.contains('hidden') && typeof verComanda === 'function')
+    const naComanda = comandaAtual && det && !det.classList.contains('hidden')
+      && !document.getElementById('aba-comandas')?.classList.contains('hidden');
+    if (naComanda && typeof verComanda === 'function')
       verComanda(comandaAtual.numero, false);
   }
   if (falhasNovas)
     showMsg(`⚠ ${falhasNovas} lançamento(s) pendente(s) foram recusados pelo servidor. Veja o motivo na lista de pendências — nada foi perdido sem aviso.`);
+  if (enviados) filaRetryEsperaMs = 15000;
+  agendarRetryFila();
+  } finally {
+    sincronizandoFila = false;
+  }
 }
 window.addEventListener('online', () => { atualizarBannerOffline(); sincronizarFila('online'); });
 window.addEventListener('offline', () => { atualizarBannerOffline(); renderFila(); });
 
 // ---- Modal genérico (substitui os prompt() feios do celular) ----
-function abrirModal(html) {
+// opcoes.fechavel=false: toque fora e Escape NAO fecham (troca de
+// senha obrigatoria, codigo de recuperacao que so aparece uma vez).
+let modalFechavel = true;
+let modalFocoAnterior = null;
+function abrirModal(html, opcoes = {}) {
   const modal = document.getElementById('modal');
+  modalFechavel = opcoes.fechavel !== false;
+  modalFocoAnterior = document.activeElement;
   modal.innerHTML = html;
   document.getElementById('modal-wrap').classList.remove('hidden');
+  associarRotulos(modal);
   const campo = modal.querySelector('input:not([type="checkbox"]), select, textarea');
   if (campo && window.matchMedia('(pointer:fine)').matches) campo.focus();
 }
-function fecharModal() { document.getElementById('modal-wrap').classList.add('hidden'); }
+function fecharModal(forcar) {
+  if (!modalFechavel && !forcar) return;
+  modalFechavel = true;
+  document.getElementById('modal-wrap').classList.add('hidden');
+  if (modalFocoAnterior && document.contains(modalFocoAnterior)) {
+    try { modalFocoAnterior.focus(); } catch {}
+  }
+  modalFocoAnterior = null;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.getElementById('modal-wrap').classList.contains('hidden'))
+    fecharModal();
+});
+// Rotulos associados aos campos (leitor de tela + tocar no rotulo
+// foca o campo). Roda no boot e sempre que um modal abre.
+let rotuloSeq = 0;
+function associarRotulos(raiz) {
+  (raiz || document).querySelectorAll('label:not([for])').forEach(label => {
+    if (label.querySelector('input, select, textarea')) return; // checkbox ja envolve
+    let el = label.nextElementSibling;
+    while (el && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el = el.nextElementSibling;
+    if (!el) return;
+    if (!el.id) el.id = 'campo-' + (++rotuloSeq);
+    label.setAttribute('for', el.id);
+  });
+}
 </script>
 <script>
 let produtosCache = [];
@@ -1449,7 +1677,8 @@ async function carregar() {
     // (banner offline avisa). Dá para abrir a comanda e lançar —
     // o lançamento vai para a fila e é enviado ao reconectar.
     const est = lerEstadoLocal();
-    if (e.rede && est && (Array.isArray(est.comandas) || Array.isArray(est.produtos))) {
+    if (e.rede && est && (!est.donoLogin || !eu || est.donoLogin === eu.login)
+        && (Array.isArray(est.comandas) || Array.isArray(est.produtos))) {
       produtosCache = produtosNovos || est.produtos || produtosCache;
       comandasCache = est.comandas || [];
       renderListaComandas(comandasCache);
@@ -1543,8 +1772,10 @@ async function abrirComanda() {
 let comandaAtual = null; // última comanda aberta no detalhe (p/ fechamento/impressão)
 let clientesCache = [];
 let comandasRecentes = []; // números visitados nesta sessão (troca rápida)
+let verComandaSeq = 0;
 async function verComanda(num, rolar = true) {
   num = Number(num);
+  const seq = ++verComandaSeq; // resposta velha nao sobrescreve a tela
   comandasRecentes = [num, ...comandasRecentes.filter(n => n !== num)].slice(0, 8);
   // Trocar de comanda = rodada nova e seleção limpa (categoria e
   // busca do lançador ficam, para continuar lançando a mesma classe).
@@ -1556,12 +1787,14 @@ async function verComanda(num, rolar = true) {
   }
   try {
     const c = await api('/api/comandas/' + num);
+    if (seq !== verComandaSeq) return; // usuario ja foi para outra comanda
     // Atualiza o último estado conhecido (abrir/lançar offline depois).
     comandasCache = comandasCache.some(x => x.numero === c.numero)
       ? comandasCache.map(x => (x.numero === c.numero ? c : x)) : [...comandasCache, c];
     salvarEstadoLocal({ comandas: comandasCache });
     renderDetalhe(c, rolar);
   } catch (e) {
+    if (seq !== verComandaSeq) return;
     const conhecida = comandasCache.find(x => x.numero === Number(num))
       || (lerEstadoLocal()?.comandas || []).find(x => x.numero === Number(num));
     if (e.rede && conhecida) {
@@ -1571,6 +1804,7 @@ async function verComanda(num, rolar = true) {
   }
 }
 function fecharDetalhe() {
+  lancSel = null; lancOpcao = ''; lancQtd = 1; // selecao nao sobrevive ao voltar
   document.documentElement.style.setProperty('--barra-h', '0px');
   document.getElementById('detalhe').classList.add('hidden');
   document.getElementById('detalhe').innerHTML = '';
@@ -1579,6 +1813,25 @@ function fecharDetalhe() {
 }
 function renderDetalhe(c, rolar = true) {
     const num = c.numero;
+    // Re-render da MESMA comanda (lancar/desfazer/sincronizar) nao
+    // apaga o que o caixa ja digitou/marcou.
+    const preservar = (comandaAtual && comandaAtual.numero === num) ? {
+      marcados: itensMarcados(),
+      fecharAberto: !document.getElementById('form-fechar')?.classList.contains('hidden')
+        && !!document.getElementById('form-fechar'),
+      taxa: document.getElementById('fc-taxa-pct')?.value,
+      desc: document.getElementById('fc-desc')?.value,
+      pessoas: document.getElementById('fc-pessoas')?.value,
+      modo: document.getElementById('fc-modo')?.value,
+      forma: document.getElementById('fc-forma')?.value,
+      recebido: document.getElementById('fc-recebido')?.value,
+      cliente: document.getElementById('fc-cliente')?.value,
+      parcelas: [...document.querySelectorAll('.fc-parcela')].map(div => ({
+        forma: div.querySelector('.fc-parcela-forma')?.value,
+        valor: div.querySelector('.fc-parcela-valor')?.value,
+        recebido: div.querySelector('.fc-parcela-recebido')?.value,
+      })),
+    } : null;
     comandaAtual = c;
     if (!produtosCache.length) { const est = lerEstadoLocal(); if (est && est.produtos) produtosCache = est.produtos; }
     // Botões por perfil (a guarda real é no servidor; aqui é só esconder):
@@ -1677,7 +1930,7 @@ function renderDetalhe(c, rolar = true) {
           <label>Cliente do fiado (obrigatório)</label>
           <select id="fc-cliente"><option value="">Selecione o cliente...</option></select>
         </div>
-        <button class="wide" onclick="fechar(${c.numero})">Confirmar fechamento</button>
+        <button class="wide" onclick="comGuard(this, fechar, ${c.numero})">Confirmar fechamento</button>
         <button class="wide sec" onclick="imprimirRecibo(${c.numero})">🖨 Imprimir recibo 80mm</button>
       </div>
     </div>` : ''}
@@ -1695,6 +1948,33 @@ function renderDetalhe(c, rolar = true) {
       carregarUltimaRodada(num);
     }
     renderOtimmistas(num);
+    if (preservar) {
+      document.querySelectorAll('.sel-item').forEach(el => {
+        el.checked = preservar.marcados.includes(Number(el.value));
+      });
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+      set('fc-taxa-pct', preservar.taxa); set('fc-desc', preservar.desc);
+      set('fc-pessoas', preservar.pessoas); set('fc-modo', preservar.modo);
+      set('fc-forma', preservar.forma); set('fc-recebido', preservar.recebido);
+      if (preservar.fecharAberto) {
+        document.getElementById('form-fechar')?.classList.remove('hidden');
+        if (preservar.parcelas.length) {
+          const wrap = document.getElementById('fc-parcelas');
+          if (wrap) wrap.innerHTML = '';
+          preservar.parcelas.forEach(parc => {
+            addParcela();
+            const div = document.querySelector('.fc-parcela:last-child');
+            if (div) {
+              div.querySelector('.fc-parcela-forma').value = parc.forma || 'DINHEIRO';
+              div.querySelector('.fc-parcela-valor').value = parc.valor || '';
+              div.querySelector('.fc-parcela-recebido').value = parc.recebido || '';
+            }
+          });
+        }
+        modoPagamento(); atualizarTotalFechar();
+        set('fc-cliente', preservar.cliente);
+      }
+    }
     if (rolar) detalhe.scrollIntoView();
 }
 // ---- Itens otimistas (enviando / pendente offline) no detalhe ----
@@ -1745,22 +2025,24 @@ function atualizarTotalDetalhe() {
 // ---- Fechamento: total, divisão, misto, fiado ----
 function totalFecharCentavos() {
   if (!comandaAtual) return 0;
-  const pct = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+  const pctBruto = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+  const pct = Number.isFinite(pctBruto) ? Math.max(0, Math.min(100, pctBruto)) : 0;
   const desc = parseReais(document.getElementById('fc-desc')?.value || '0');
   const sub = comandaAtual.subtotalRestanteCentavos;
-  return Math.max(0, sub + Math.round(sub * (Number.isFinite(pct) ? pct : 0) / 100) - (Number.isNaN(desc) ? 0 : desc));
+  return Math.max(0, sub + Math.round(sub * pct / 100) - (Number.isNaN(desc) ? 0 : Math.max(0, desc)));
 }
 function atualizarTotalFechar() {
   const total = totalFecharCentavos();
   const el = document.getElementById('fc-total');
   if (el) el.textContent = R$(total);
   if (comandaAtual) {
-    const pct = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+    const pctBruto = Number(document.getElementById('fc-taxa-pct')?.value ?? 0);
+    const pct = Number.isFinite(pctBruto) ? Math.max(0, Math.min(100, pctBruto)) : 0;
     const desc = parseReais(document.getElementById('fc-desc')?.value || '0');
     const taxaEl = document.getElementById('fc-res-taxa');
     const descEl = document.getElementById('fc-res-desc');
-    if (taxaEl) taxaEl.textContent = R$(Math.round(comandaAtual.subtotalRestanteCentavos * (Number.isFinite(pct) ? pct : 0) / 100));
-    if (descEl) descEl.textContent = '−' + R$(Number.isNaN(desc) ? 0 : desc);
+    if (taxaEl) taxaEl.textContent = R$(Math.round(comandaAtual.subtotalRestanteCentavos * pct / 100));
+    if (descEl) descEl.textContent = '−' + R$(Number.isNaN(desc) ? 0 : Math.max(0, desc));
   }
   atualizarSomaParcelas();
   atualizarTroco();
@@ -1885,17 +2167,21 @@ async function pagarSelecaoForm(num) {
         <select id="md-parcial-cliente"><option value="">Selecione...</option>
         ${clientesCache.filter(cl => cl.ativo).map(cl => `<option value="${cl.id}">${esc(cl.nome)} — em aberto ${R$(cl.saldoFiadoCentavos)} / limite ${R$(cl.limiteFiadoCentavos)}</option>`).join('')}</select></div>
       <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-      <button onclick="confirmarPagarSelecao(${num}, ${d.totalCentavos})">Registrar pagamento</button></div>`);
+      <button onclick="comGuard(this, confirmarPagarSelecao, ${num}, ${d.totalCentavos})">Registrar pagamento</button></div>`);
     window._parcialItemIds = itemIds;
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function confirmarPagarSelecao(num, totalCentavos) {
   const forma = document.getElementById('md-parcial-forma').value;
-  const recebido = parseReais(document.getElementById('md-parcial-recebido').value);
+  const recebidoTxt = document.getElementById('md-parcial-recebido').value.trim();
+  const recebido = recebidoTxt ? parseReais(recebidoTxt) : totalCentavos;
+  if (forma === 'DINHEIRO' && (Number.isNaN(recebido) || recebido < totalCentavos)) {
+    showMsg('Valor recebido inválido ou menor que o total da seleção.'); return;
+  }
   try {
     const j = await api(`/api/comandas/${num}/pagamento-parcial`, { method: 'POST', body: JSON.stringify({
       itemIds: window._parcialItemIds, formaPagamento: forma,
-      ...(forma === 'DINHEIRO' ? { recebidoCentavos: recebido || totalCentavos } : {}),
+      ...(forma === 'DINHEIRO' ? { recebidoCentavos: recebido } : {}),
       ...(forma === 'FIADO' ? { clienteId: Number(document.getElementById('md-parcial-cliente').value) || undefined } : {}),
     }) });
     fecharModal();
@@ -1909,15 +2195,42 @@ async function fechar(num) {
     taxaServicoPercentual: Number(document.getElementById('fc-taxa-pct').value),
     descontoCentavos: parseReais(document.getElementById('fc-desc').value),
   };
-  if (Number.isNaN(corpo.descontoCentavos)) { showMsg('Desconto inválido.'); return; }
+  if (Number.isNaN(corpo.descontoCentavos) || corpo.descontoCentavos < 0) { showMsg('Desconto inválido.'); return; }
+  if (!Number.isFinite(corpo.taxaServicoPercentual)
+      || corpo.taxaServicoPercentual < 0 || corpo.taxaServicoPercentual > 100) {
+    showMsg('Taxa de serviço inválida: use de 0 a 100%.'); return;
+  }
+  const totalFechar = totalFecharCentavos();
   if (misto) {
+    // Parcela digitada invalida/negativa NAO some em silencio.
+    const brutas = [...document.querySelectorAll('.fc-parcela')].map(div => ({
+      forma: div.querySelector('.fc-parcela-forma').value,
+      valorTxt: div.querySelector('.fc-parcela-valor').value.trim(),
+      recebidoTxt: div.querySelector('.fc-parcela-recebido').value.trim(),
+    })).filter(x => x.valorTxt || x.recebidoTxt);
+    for (const b of brutas) {
+      const v = parseReais(b.valorTxt);
+      if (!b.valorTxt || Number.isNaN(v) || v <= 0) { showMsg('Confira os valores das parcelas: tem parcela inválida.'); return; }
+      if (b.forma === 'DINHEIRO' && b.recebidoTxt) {
+        const r = parseReais(b.recebidoTxt);
+        if (Number.isNaN(r) || r < v) { showMsg('Valor recebido em dinheiro menor que a parcela. Confira.'); return; }
+      }
+    }
     corpo.parcelas = parcelasDaTela();
     if (!corpo.parcelas.length) { showMsg('Informe os valores das parcelas.'); return; }
+    const somaParcelas = corpo.parcelas.reduce((soma, pg) => soma + pg.valorCentavos, 0);
+    if (somaParcelas !== totalFechar) {
+      showMsg(`As parcelas somam ${R$(somaParcelas)} e o total é ${R$(totalFechar)}. Ajuste para fechar exato.`); return;
+    }
   } else {
     corpo.formaPagamento = document.getElementById('fc-forma').value;
     if (corpo.formaPagamento === 'DINHEIRO') {
-      corpo.recebidoCentavos = parseReais(document.getElementById('fc-recebido').value);
-      if (!corpo.recebidoCentavos) { showMsg('Informe o valor recebido em dinheiro.'); return; }
+      const recebidoTxt = document.getElementById('fc-recebido').value.trim();
+      corpo.recebidoCentavos = recebidoTxt ? parseReais(recebidoTxt) : totalFechar;
+      if (Number.isNaN(corpo.recebidoCentavos)) { showMsg('Valor recebido inválido.'); return; }
+      if (corpo.recebidoCentavos < totalFechar) {
+        showMsg(`Valor recebido menor que o total: faltam ${R$(totalFechar - corpo.recebidoCentavos)}.`); return;
+      }
     }
   }
   const clienteId = Number(document.getElementById('fc-cliente')?.value);
@@ -1925,7 +2238,7 @@ async function fechar(num) {
   try {
     const j = await api(`/api/comandas/${num}/fechar`, { method: 'POST', body: JSON.stringify(corpo) });
     showMsg(`Comanda fechada! Total ${R$(j.totalGeralCentavos)}${j.trocoCentavos ? ' • Troco ' + R$(j.trocoCentavos) : ''}`, true);
-    document.getElementById('detalhe').classList.add('hidden');
+    fecharDetalhe();
     carregar();
     if (j.imprimirAutomatico) imprimirRecibo(num);
     else abrirModal(`<h3>Comanda #${num} fechada</h3>
@@ -2003,7 +2316,7 @@ let favoritosOpcao = {}; // produtoId -> mistura favorita (objetos enxutos da AP
 let ultimaRodada = null; // {itens, totalCentavos} da comanda aberta
 let buscaTimer = null;
 let toqueLongoTimer = null;
-let toqueLongoDisparouEm = 0;
+let toqueLongoSuprimirClique = false;
 // Abas do lançador (ordem e nomes do dono): coquetel é o que o
 // cliente paga para as garotas beberem; cerveja, dose e sem álcool
 // são os preços para os clientes. Quarto, serviço, comida, cigarro
@@ -2042,6 +2355,13 @@ function favoritosLocais() {
 function salvarFavoritosLocais() {
   try { localStorage.setItem('nox-favoritos-' + (eu ? eu.login : ''), JSON.stringify([...favoritosSet])); } catch {}
 }
+function favoritosPendentes() {
+  try { return JSON.parse(localStorage.getItem('nox-fav-pend-' + (eu ? eu.login : '')) || '{}'); }
+  catch { return {}; }
+}
+function salvarFavoritosPendentes(obj) {
+  try { localStorage.setItem('nox-fav-pend-' + (eu ? eu.login : ''), JSON.stringify(obj)); } catch {}
+}
 async function carregarAtalhos() {
   favoritosSet = new Set(favoritosLocais().map(Number));
   try {
@@ -2057,6 +2377,16 @@ async function carregarAtalhos() {
       ultimasMisturas: (j.ultimasMisturas && typeof j.ultimasMisturas === 'object') ? j.ultimasMisturas : {},
     };
     favoritosSet = new Set(atalhosServidor.favoritos);
+    // Favorito marcado/desmarcado offline manda sobre a lista do
+    // servidor e e reenviado agora que ha rede.
+    const pend = favoritosPendentes();
+    for (const [idTxt, fav] of Object.entries(pend)) {
+      const id = Number(idTxt);
+      if (fav) favoritosSet.add(id); else favoritosSet.delete(id);
+      api('/api/garcom/favoritos/' + id, { method: 'POST', body: JSON.stringify({ favorito: !!fav }) })
+        .then(() => { const p2 = favoritosPendentes(); delete p2[idTxt]; salvarFavoritosPendentes(p2); })
+        .catch(() => {});
+    }
     salvarFavoritosLocais();
   } catch { /* 404/offline: fica o local */ }
   if (lancComandaNumero && !document.getElementById('lanc-corpo')?.dataset.dentroAba) renderCorpo(lancComandaNumero);
@@ -2083,7 +2413,11 @@ async function alternarFavorito(id, evento) {
   try {
     await api('/api/garcom/favoritos/' + id, { method: 'POST', body: JSON.stringify({ favorito: !era }) });
   } catch (e) {
-    if (e.status === 404 || e.rede) return; // backend antigo/offline: favorito local vale neste aparelho
+    if (e.rede) { // offline: guarda pendente p/ reenviar (nao some no proximo carregar)
+      const pend = favoritosPendentes(); pend[id] = !era; salvarFavoritosPendentes(pend);
+      return;
+    }
+    if (e.status === 404) return; // backend antigo: favorito local vale neste aparelho
     if (era) favoritosSet.add(id); else favoritosSet.delete(id);
     salvarFavoritosLocais();
     atualizarEstrelas();
@@ -2117,10 +2451,9 @@ function cardProduto(p, num) {
 function atalhoHtml(p, num, opcao, rotuloExtra, qtdSugerida) {
   const semEstoque = produtoEsgotado(p);
   const sel = lancSel === p.id ? ' sel' : '';
-  const opcaoSegura = opcao ? `'${String(opcao).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : "''";
-  return `<button type="button" class="atalho${sel}" data-prod-id="${p.id}" ${semEstoque ? 'disabled' : ''}
+  return `<button type="button" class="atalho${sel}" data-prod-id="${p.id}" data-opcao-atalho="${esc(opcao || '')}" data-qtd-atalho="${Number(qtdSugerida) || 1}" ${semEstoque ? 'disabled' : ''}
     aria-label="${esc(p.nome)}${opcao ? ' com ' + esc(opcao) : ''}, ${R$(p.precoCentavos)}${semEstoque ? ', esgotado' : ''}"
-    onclick="escolherProduto(${p.id}, ${num}, ${opcaoSegura}, ${Number(qtdSugerida) || 1})">
+    onclick="escolherProduto(${p.id}, ${num}, this.dataset.opcaoAtalho, Number(this.dataset.qtdAtalho) || 1)">
     <b>${esc(p.nome)}</b>
     ${rotuloExtra ? `<small>${esc(rotuloExtra)}</small>` : ''}
     <span class="preco">${R$(p.precoCentavos)}</span>
@@ -2151,14 +2484,14 @@ function fileirasAtalhosHtml(num) {
 
 // ---- Troca rápida de comanda (sem sair do lançador) ----
 function chipsTrocaRapidaHtml(num, filtro = '') {
-  const termo = filtro.trim().toLowerCase();
+  const termo = semAcento(filtro.trim());
   const porNumero = new Map(comandasCache.map(c => [c.numero, c]));
   const ordenadas = [...comandasRecentes.map(n => porNumero.get(n)).filter(Boolean),
                      ...comandasCache.filter(c => !comandasRecentes.includes(c.numero))];
   const filtradas = ordenadas.filter(c => !termo ||
     String(c.numero).includes(termo) ||
-    String(c.cliente || '').toLowerCase().includes(termo) ||
-    String(c.tipo || '').toLowerCase().includes(termo)).slice(0, 8);
+    semAcento(c.cliente || '').includes(termo) ||
+    semAcento(c.tipo || '').includes(termo)).slice(0, 8);
   let html = filtradas.map(c => `<button type="button" class="chip-comanda${c.numero === num ? ' atual' : ''}"
       aria-label="Ir para a comanda ${c.numero}, ${esc(c.tipo)} ${esc(c.cliente)}"
       onclick="verComanda(${c.numero}, false)">#${c.numero} ${esc(c.cliente) || esc(c.tipo)}
@@ -2225,7 +2558,8 @@ async function confirmarRepetirRodada(num) {
   const btn = document.getElementById('btn-confirmar-repetir');
   if (btn) btn.disabled = true;
   try {
-    const chave = FilaOffline.gerarChaveIdempotencia();
+    const chave = window.FilaOffline ? FilaOffline.gerarChaveIdempotencia()
+      : (crypto.randomUUID ? crypto.randomUUID() : 'chave-' + Date.now() + '-' + Math.random().toString(16).slice(2));
     const j = await api(`/api/comandas/${num}/repetir-rodada`, {
       method: 'POST', timeoutMs: 12000,
       body: JSON.stringify({ chaveIdempotencia: chave }),
@@ -2236,8 +2570,8 @@ async function confirmarRepetirRodada(num) {
     showMsg(`↻ Rodada repetida na #${num}${j.totalCentavos != null ? ' • ' + R$(j.totalCentavos) : ''}${total != null ? ' • Total da comanda ' + R$(total) : ''}`, true);
     if (j.comanda) {
       comandasCache = comandasCache.map(x => x.numero === num ? j.comanda : x);
-      renderDetalhe(j.comanda, false);
-    } else verComanda(num, false);
+      if (comandaAtual && comandaAtual.numero === num) renderDetalhe(j.comanda, false);
+    } else if (comandaAtual && comandaAtual.numero === num) verComanda(num, false);
     carregar();
     carregarAtalhos();
   } catch (e) {
@@ -2253,10 +2587,10 @@ async function confirmarRepetirRodada(num) {
 function renderCorpo(num) {
   const corpo = document.getElementById('lanc-corpo');
   if (!corpo) return;
-  const busca = lancBusca.trim().toLowerCase();
+  const busca = semAcento(lancBusca.trim());
   corpo.dataset.dentroAba = lancCategoria ? '1' : '';
   if (busca) {
-    const achados = produtosCache.filter(p => p.ativo && p.nome.toLowerCase().includes(busca));
+    const achados = produtosCache.filter(p => p.ativo && semAcento(p.nome).includes(busca));
     corpo.innerHTML = `<div class="sec-titulo">Resultados (${achados.length})</div>
       <div class="prod-grid">${achados.map(p => cardProduto(p, num)).join('') ||
         '<div class="vazio"><b>Nada encontrado</b>Confira o nome ou volte para as abas.</div>'}</div>`;
@@ -2295,7 +2629,7 @@ function voltarAbas(num) {
 function buscaProduto(num, valor) {
   lancBusca = valor;
   clearTimeout(buscaTimer);
-  buscaTimer = setTimeout(() => renderCorpo(num), 120);
+  buscaTimer = setTimeout(() => { if (lancComandaNumero === num) renderCorpo(num); }, 120);
 }
 function buscaPorVoz(num) {
   const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2309,7 +2643,7 @@ function buscaPorVoz(num) {
     if (btn) { btn.classList.add('ouvindo'); btn.setAttribute('aria-label', 'Ouvindo... fale o nome do produto'); }
     rec.onresult = (evento) => {
       const texto = evento.results?.[0]?.[0]?.transcript || '';
-      if (texto) {
+      if (texto && lancComandaNumero === num) {
         lancBusca = texto.trim();
         const campo = document.getElementById('lc-busca');
         if (campo) campo.value = lancBusca;
@@ -2338,7 +2672,7 @@ function renderBarra(num) {
     ${opcs.length ? `<div class="sec-titulo" style="margin:10px 0 6px">Mistura</div>
       <div class="barra-misturas" role="group" aria-label="Escolha a mistura">${opcs.map(o =>
         `<button type="button" class="opcao-chip${lancOpcao === o ? ' on' : ''}" data-opcao="${esc(o)}" aria-pressed="${lancOpcao === o}"
-          onclick="escolherOpcao('${String(o).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', ${num})">${esc(o)}</button>`).join('')}</div>
+          onclick="escolherOpcao(this.dataset.opcao, ${num})">${esc(o)}</button>`).join('')}</div>
       <p class="aviso-mistura" id="aviso-mistura" ${lancOpcao ? 'hidden' : ''}>⚠ Escolha a mistura para confirmar.</p>` : ''}
     <div class="preset-qtd" role="group" aria-label="Quantidade rápida">
       ${[1, 2, 3, 4].map(q => `<button type="button" data-preset-qtd="${q}" class="${lancQtd === q ? 'on' : ''}" aria-pressed="${lancQtd === q}" onclick="definirQtd(${q}, ${num})">${q}x</button>`).join('')}
@@ -2392,18 +2726,23 @@ function limparSelecao(num) {
   document.querySelectorAll('[data-prod-id].sel').forEach(el => el.classList.remove('sel'));
   renderBarra(num);
 }
+function tetoQtd() {
+  const p = lancSel ? produtosCache.find(x => x.id === lancSel) : null;
+  return p && controlaEstoque(p) ? Math.max(1, Math.min(99, p.estoque)) : 99;
+}
 function definirQtd(qtd, num) {
-  lancQtd = Math.max(1, Math.min(99, qtd));
+  lancQtd = Math.max(1, Math.min(tetoQtd(), qtd));
   atualizarBarra(num);
 }
 function mudarQtd(d, num) {
-  lancQtd = Math.max(1, Math.min(99, lancQtd + d));
+  lancQtd = Math.max(1, Math.min(tetoQtd(), lancQtd + d));
   atualizarBarra(num);
 }
 function escolherProduto(id, num, opcaoPreferida = '', qtdSugerida = 1) {
   if (lancando) return;
-  // O clique que segue um toque longo não desseleciona.
-  if (Date.now() - toqueLongoDisparouEm < 450) return;
+  // O clique que segue um toque longo nao desseleciona (vale mesmo
+  // segurando mais de 1s: suprime o PRIMEIRO clique apos disparar).
+  if (toqueLongoSuprimirClique) { toqueLongoSuprimirClique = false; return; }
   const p = produtosCache.find(x => x.id === id);
   if (!p || produtoEsgotado(p)) return;
   if (lancSel === id && !opcaoPreferida) { limparSelecao(num); return; }
@@ -2414,7 +2753,7 @@ function selecionarProduto(id, num, opcaoPreferida = '', qtdSugerida = 1) {
   if (!p) return;
   const trocou = lancSel !== id;
   lancSel = id;
-  if (trocou) lancQtd = Math.max(1, Math.min(99, Number(qtdSugerida) || 1));
+  if (trocou) lancQtd = Math.max(1, Math.min(controlaEstoque(p) ? Math.max(1, p.estoque) : 99, Number(qtdSugerida) || 1));
   // Mistura: a do atalho/recente manda; senão a última usada neste
   // produto (servidor); senão nenhuma (Confirmar bloqueia e avisa).
   const opcs = opcoesDoProduto(id);
@@ -2430,15 +2769,16 @@ function selecionarProduto(id, num, opcaoPreferida = '', qtdSugerida = 1) {
 function inicioToqueLongo(evento, id, num) {
   fimToqueLongo();
   toqueLongoTimer = setTimeout(() => {
-    toqueLongoDisparouEm = Date.now();
+    toqueLongoSuprimirClique = true;
+    setTimeout(() => { toqueLongoSuprimirClique = false; }, 3000);
     const p = produtosCache.find(x => x.id === id);
     if (!p || produtoEsgotado(p) || lancando) return;
     if (lancSel === id) {
-      lancQtd = Math.min(99, lancQtd + 1);
+      lancQtd = Math.min(tetoQtd(), lancQtd + 1);
       atualizarBarra(num);
     } else {
       selecionarProduto(id, num);
-      lancQtd = Math.min(99, lancQtd + 1);
+      lancQtd = Math.min(tetoQtd(), lancQtd + 1);
       atualizarBarra(num);
     }
     vibrar(60);
@@ -2506,8 +2846,11 @@ async function lancarAgora(num, produtoId, opcao) {
       comandasCache = comandasCache.some(x => x.numero === num)
         ? comandasCache.map(x => x.numero === num ? j.comanda : x) : [...comandasCache, j.comanda];
       salvarEstadoLocal({ comandas: comandasCache });
-      renderDetalhe(j.comanda, false); // reconcilia sem duplicar o otimista
-    } else {
+      // So reconcilia a tela se o garcom ainda esta NESTA comanda
+      // (trocou pelo chip enquanto enviava: nao joga ele de volta).
+      if (lancComandaNumero === num && comandaAtual && comandaAtual.numero === num)
+        renderDetalhe(j.comanda, false);
+    } else if (lancComandaNumero === num) {
       renderOtimmistas(num);
       verComanda(num, false);
     }
@@ -2545,8 +2888,8 @@ async function desfazerLancamento(itemId, num) {
     showMsg('Lançamento desfeito. Estoque devolvido.', true);
     if (j.comanda) {
       comandasCache = comandasCache.map(x => x.numero === num ? j.comanda : x);
-      renderDetalhe(j.comanda, false);
-    } else verComanda(num, false);
+      if (comandaAtual && comandaAtual.numero === num) renderDetalhe(j.comanda, false);
+    } else if (comandaAtual && comandaAtual.numero === num) verComanda(num, false);
     carregar();
     carregarUltimaRodada(num);
   } catch (e) {
@@ -2561,7 +2904,7 @@ function cancelarItem(id, num) {
     <div class="motivos">${motivos.map(m => `<button type="button" class="chip" onclick="document.getElementById('md-motivo').value='${m}'">${m}</button>`).join('')}</div>
     <label>Motivo (obrigatório)</label><input id="md-motivo" placeholder="Ex.: cliente desistiu">
     <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button class="danger" onclick="confirmarCancelar(${id}, ${num})">Cancelar item</button></div>`);
+    <button class="danger" onclick="comGuard(this, confirmarCancelar, ${id}, ${num})">Cancelar item</button></div>`);
 }
 async function confirmarCancelar(id, num) {
   const motivo = (document.getElementById('md-motivo')?.value || '').trim();
@@ -2576,7 +2919,7 @@ function transferirItem(id, qtdMax, num) {
     <label>Quantidade (máx ${qtdMax})</label>
     <div class="stepper"><button type="button" class="sec" onclick="mdQtd(-1, ${qtdMax})">−</button><span class="qtd" id="md-qtd-txt">${qtdMax}x</span><button type="button" class="sec" onclick="mdQtd(1, ${qtdMax})">+</button></div>
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="confirmarTransferir(${id}, ${qtdMax}, ${num})">Transferir</button></div>`);
+    <button onclick="comGuard(this, confirmarTransferir, ${id}, ${qtdMax}, ${num})">Transferir</button></div>`);
 }
 function mdQtd(d, max) {
   const el = document.getElementById('md-qtd-txt');
@@ -2596,12 +2939,12 @@ function juntarForm(num) {
     <p class="muted" style="margin-bottom:10px">Todos os itens desta comanda passam para a outra. Esta comanda fecha como JUNTADA.</p>
     <label>Comanda de destino (número)</label><input id="md-juntar-dest" type="number" inputmode="numeric" placeholder="Ex.: 12">
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="confirmarJuntar(${num})">Juntar</button></div>`);
+    <button onclick="comGuard(this, confirmarJuntar, ${num})">Juntar</button></div>`);
 }
 async function confirmarJuntar(num) {
   const dest = Number(document.getElementById('md-juntar-dest')?.value);
   if (!dest || dest === num) { showMsg('Informe um número de comanda válido e diferente desta.'); return; }
-  try { const j = await api(`/api/comandas/${num}/juntar`, { method: 'POST', body: JSON.stringify({ destinoNumero: dest }) }); fecharModal(); showMsg(`Juntada! ${j.movidos} ${j.movidos === 1 ? 'item' : 'itens'} foram para a #${dest}.`, true); document.getElementById('detalhe').classList.add('hidden'); carregar(); }
+  try { const j = await api(`/api/comandas/${num}/juntar`, { method: 'POST', body: JSON.stringify({ destinoNumero: dest }) }); fecharModal(); showMsg(`Juntada! ${j.movidos} ${j.movidos === 1 ? 'item' : 'itens'} foram para a #${dest}.`, true); fecharDetalhe(); carregar(); }
   catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function carregarVendas() {
@@ -2684,9 +3027,9 @@ let produtosOrdem = 'nome';
 function renderListaProdutosAdmin() {
   const el = document.getElementById('produtos-lista');
   if (!el) return;
-  const termo = produtosBusca.trim().toLowerCase();
+  const termo = semAcento(produtosBusca.trim());
   let ps = produtosCache.filter(prod => !termo ||
-    prod.nome.toLowerCase().includes(termo) || String(prod.categoria).toLowerCase().includes(termo));
+    semAcento(prod.nome).includes(termo) || semAcento(prod.categoria).includes(termo));
   const ordenadores = {
     'nome': (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'),
     'preco-desc': (a, b) => b.precoCentavos - a.precoCentavos,
@@ -2726,7 +3069,7 @@ async function carregarProdutos() {
       <p class="muted">Confira a prateleira, ajuste os números e salve tudo de uma vez. As diferenças ficam no histórico.</p>
       ${ps.filter(prod => prod.ativo).map(prod => `<div class="item"><span>${esc(prod.nome)} <small>atual ${prod.estoque}</small></span>
         <input class="inv-contagem" data-id="${prod.id}" type="number" min="0" value="${prod.estoque}" style="width:min(90px,34vw);margin:0;flex:0 0 auto" aria-label="Contagem de ${esc(prod.nome)}"></div>`).join('')}
-      <button class="wide" onclick="salvarInventario()">Salvar contagem</button></div>
+      <button class="wide" onclick="comGuard(this, salvarInventario)">Salvar contagem</button></div>
     <div class="card"><h2>Margem dos produtos vendidos</h2>
       <div class="row"><div><label>De</label><input id="mg-de" type="date"></div>
       <div><label>Até</label><input id="mg-ate" type="date"></div></div>
@@ -2746,7 +3089,7 @@ function editarProdutoForm(id) {
     <label>Estoque mínimo</label><input id="md-pr-min" type="number" min="0" value="${p.estoqueMinimo}">
     <label>Ativo?</label><select id="md-pr-ativo"><option value="1" ${p.ativo ? 'selected' : ''}>Sim</option><option value="0" ${!p.ativo ? 'selected' : ''}>Não</option></select>
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="salvarProduto(${id})">Salvar</button></div>`);
+    <button onclick="comGuard(this, salvarProduto, ${id})">Salvar</button></div>`);
 }
 async function salvarProduto(id) {
   const custoTxt = document.getElementById('md-pr-custo').value.trim();
@@ -2764,7 +3107,15 @@ async function salvarProduto(id) {
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 async function salvarInventario() {
-  const contagens = [...document.querySelectorAll('.inv-contagem')]
+  const campos = [...document.querySelectorAll('.inv-contagem')];
+  const invalido = campos.find(el => el.value.trim() === ''
+    || !Number.isInteger(Number(el.value)) || Number(el.value) < 0);
+  if (invalido) {
+    showMsg('Tem contagem vazia ou inválida no inventário. Confira antes de salvar (campo vazio não vira zero).');
+    invalido.focus(); invalido.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const contagens = campos
     .map(el => ({ produtoId: Number(el.dataset.id), quantidade: Number(el.value) }));
   try {
     const j = await api('/api/produtos/inventario', { method: 'POST', body: JSON.stringify({ contagens }) });
@@ -2795,10 +3146,10 @@ let usuariosOrdem = 'nome';
 function renderListaUsuarios() {
   const el = document.getElementById('usuarios-lista');
   if (!el) return;
-  const termo = usuariosBusca.trim().toLowerCase();
+  const termo = semAcento(usuariosBusca.trim());
   let us = usuariosCache.filter(u => !termo ||
-    u.nome.toLowerCase().includes(termo) || u.login.toLowerCase().includes(termo) ||
-    rotuloPerfil(u.perfil).toLowerCase().includes(termo));
+    semAcento(u.nome).includes(termo) || semAcento(u.login).includes(termo) ||
+    semAcento(rotuloPerfil(u.perfil)).includes(termo));
   us = [...us].sort(usuariosOrdem === 'perfil'
     ? (a, b) => rotuloPerfil(a.perfil).localeCompare(rotuloPerfil(b.perfil), 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR')
     : (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -2825,7 +3176,7 @@ async function carregarUsuarios() {
       <label>Nome</label><input id="us-nome"><label>Login</label><input id="us-login" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label>Perfil</label><select id="us-perfil"><option>GARCOM</option><option>CAIXA</option><option>ADMINISTRADOR</option><option>PORTARIA</option></select>
       <label>Senha (mín. 4; administrador mín. 8)</label><input id="us-senha" type="password">
-      <button class="wide" onclick="criarUsuario()">Criar</button></div>`;
+      <button class="wide" onclick="comGuard(this, criarUsuario)">Criar</button></div>`;
     renderListaUsuarios();
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
@@ -2916,9 +3267,9 @@ let clientesOrdem = 'nome';
 function renderListaClientes() {
   const el = document.getElementById('clientes-lista');
   if (!el) return;
-  const termo = clientesBusca.trim().toLowerCase();
+  const termo = semAcento(clientesBusca.trim());
   let lista = clientesCache.filter(cl => !termo ||
-    cl.nome.toLowerCase().includes(termo) || String(cl.telefone || '').includes(termo));
+    semAcento(cl.nome).includes(termo) || String(cl.telefone || '').includes(termo));
   lista = [...lista].sort(clientesOrdem === 'saldo'
     ? (a, b) => b.saldoFiadoCentavos - a.saldoFiadoCentavos
     : (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -2957,7 +3308,7 @@ async function carregarClientes() {
       <label>Nome</label><input id="cl-nome">
       <label>Telefone</label><input id="cl-telefone" inputmode="tel">
       <label>Limite de fiado R$</label><input id="cl-limite" type="text" inputmode="decimal" placeholder="Ex.: 200,00">
-      <button class="wide" onclick="criarCliente()">Cadastrar cliente</button>
+      <button class="wide" onclick="comGuard(this, criarCliente)">Cadastrar cliente</button>
     </div>`;
     renderListaClientes();
   } catch (e) { showMsg(erroAmigavel(e)); }
@@ -2981,7 +3332,7 @@ function editarClienteForm(id) {
     <label>Limite de fiado R$</label><input id="md-cl-limite" type="text" inputmode="decimal" value="${reaisTxt(cl.limiteFiadoCentavos)}">
     <label>Ativo?</label><select id="md-cl-ativo"><option value="1" ${cl.ativo ? 'selected' : ''}>Sim</option><option value="0" ${!cl.ativo ? 'selected' : ''}>Não</option></select>
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="salvarCliente(${id})">Salvar</button></div>`);
+    <button onclick="comGuard(this, salvarCliente, ${id})">Salvar</button></div>`);
 }
 async function salvarCliente(id) {
   try {
@@ -3014,7 +3365,7 @@ function baixaForm(id) {
     <label>Valor pago R$</label><input id="md-baixa-valor" type="text" inputmode="decimal" value="${reaisTxt(cl.saldoFiadoCentavos)}">
     <label>Forma</label><select id="md-baixa-forma"><option>DINHEIRO</option><option>PIX</option><option>DEBITO</option><option>CREDITO</option></select>
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="confirmarBaixa(${id})">Registrar baixa</button></div>`);
+    <button onclick="comGuard(this, confirmarBaixa, ${id})">Registrar baixa</button></div>`);
 }
 async function confirmarBaixa(id) {
   try {
@@ -3040,7 +3391,7 @@ async function carregarConfig() {
       <label>Imprimir automaticamente ao fechar?</label>
       <select id="cfg-imprimir"><option value="0" ${!cfg.imprimirAutomaticoAoFechar ? 'selected' : ''}>Não</option>
       <option value="1" ${cfg.imprimirAutomaticoAoFechar ? 'selected' : ''}>Sim</option></select>
-      <button class="wide" onclick="salvarConfig()">Salvar configurações</button>
+      <button class="wide" onclick="comGuard(this, salvarConfig)">Salvar configurações</button>
       <p class="muted" style="margin-top:10px">Estabelecimento: <b>${esc(estab.nome || '')}</b>
         ${estab.plano ? ' • plano ' + esc(estab.plano) : ''}
         ${estab.trialAte ? ' • teste até ' + esc(String(estab.trialAte).slice(0, 10)) : ''}</p>
@@ -3083,12 +3434,12 @@ async function carregarConfig() {
       <label>Emitir automaticamente ao fechar a comanda?</label>
       <select id="nfce-auto"><option value="0" ${!nfce?.emitirAutomaticoAoFechar ? 'selected' : ''}>Não (só pelo botão)</option>
       <option value="1" ${nfce?.emitirAutomaticoAoFechar ? 'selected' : ''}>Sim</option></select>
-      <button class="wide" onclick="salvarNfce()">Salvar NFC-e</button>
+      <button class="wide" onclick="comGuard(this, salvarNfce)">Salvar NFC-e</button>
     </div>
     <div class="card"><h2>Dados de demonstração</h2>
       <p class="muted" style="margin-bottom:8px">Cliente e comandas de exemplo, sempre marcados
       [DEMONSTRAÇÃO]. Apagar devolve o estoque e tira o valor do caixa.</p>
-      <div class="row"><button class="sec" onclick="criarDemonstracao()">Criar demonstração</button>
+      <div class="row"><button class="sec" onclick="comGuard(this, criarDemonstracao)">Criar demonstração</button>
       <button class="danger" onclick="apagarDemonstracaoForm()">Apagar dados de demonstração</button></div>
     </div>
     <div class="card"><h2>Seus dados (LGPD)</h2>
@@ -3145,7 +3496,7 @@ function apagarDemonstracaoForm() {
     <p style="margin-bottom:12px">Apaga só o cliente e as comandas marcados [DEMONSTRAÇÃO],
     devolve o estoque e tira o valor do caixa. Dados de verdade não são tocados.</p>
     <div class="row"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button class="danger" onclick="confirmarApagarDemonstracao()">Apagar demonstração</button></div>`);
+    <button class="danger" onclick="comGuard(this, confirmarApagarDemonstracao)">Apagar demonstração</button></div>`);
 }
 async function confirmarApagarDemonstracao() {
   try {
@@ -3184,7 +3535,7 @@ function gerarNovoCodigoForm() {
     <p class="muted" style="margin-bottom:10px">Confirme com a sua senha atual. O código anterior deixa de funcionar imediatamente e o novo aparece uma única vez.</p>
     <label>Senha atual do admin</label><input id="md-novo-codigo-senha" type="password" autocomplete="current-password">
     <div class="row" style="margin-top:12px"><button class="sec" onclick="fecharModal()">Voltar</button>
-    <button onclick="confirmarNovoCodigo()">Gerar novo código</button></div>`);
+    <button onclick="comGuard(this, confirmarNovoCodigo)">Gerar novo código</button></div>`);
 }
 async function confirmarNovoCodigo() {
   const senhaAtual = document.getElementById('md-novo-codigo-senha')?.value || '';
@@ -3195,7 +3546,7 @@ async function confirmarNovoCodigo() {
       <p style="margin-bottom:10px">Este é o seu <b>novo código de recuperação</b>. O anterior não funciona mais. Se esquecer a senha do admin ou bloquear a conta, é ele que destrava tudo.</p>
       <p class="codigo-recuperacao">${j.codigoRecuperacao}</p>
       <p style="color:#ffb454;font-weight:700;margin-bottom:12px">⚠ Anote e guarde em lugar seguro — ele não aparece de novo.</p>
-      <button class="wide" onclick="fecharModal()">Anotei</button>`);
+      <button class="wide" onclick="fecharModal()">Anotei</button>`, { fechavel: false });
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 // ================= AUDITORIA (ADMIN) =================
@@ -3257,6 +3608,12 @@ async function baixarCsv(rota, nome) {
   } catch (e) { showMsg(erroAmigavel(e)); }
 }
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
+associarRotulos(document);
+let rotulosTimer = null;
+new MutationObserver(() => {
+  clearTimeout(rotulosTimer);
+  rotulosTimer = setTimeout(() => associarRotulos(document), 300);
+}).observe(document.querySelector('main'), { childList: true, subtree: true });
 boot();
 </script>
 </body>

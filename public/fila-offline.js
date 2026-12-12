@@ -119,7 +119,9 @@
     const status = Number(erro.status) || 0;
     if (!status) return 'REDE';
     if (status === 401) return 'SESSAO';
-    if (status >= 500) return 'SERVIDOR';
+    // 408/425/429 = "tente de novo ja" (timeout/limite), nao recusa
+    // de negocio: continua AGUARDANDO e o retry automatico reenvia.
+    if (status >= 500 || status === 408 || status === 425 || status === 429) return 'SERVIDOR';
     return 'NEGOCIO';
   }
 
