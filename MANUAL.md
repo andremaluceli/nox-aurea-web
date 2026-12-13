@@ -1,4 +1,4 @@
-# NOX AUREA — Manual de uso (equipe do bar) — v3.3.1
+# NOX AUREA — Manual de uso (equipe do bar) — v3.4.0
 
 Manual simples, em português, para quem usa o sistema no turno.
 O NOX AUREA funciona no navegador do celular e dá para **instalar como
@@ -14,9 +14,11 @@ entrada do garçom. A v3.0.1 corrige o painel de confirmação cortado
 no celular e deixa nomes, valores e avisos inteiros em telas estreitas.
 A v3.3.0 coloca uma barra de busca no mapa de comandas: digitar o
 número abre a comanda direto, digitar o nome filtra a lista, e o
-botão 📷 QR lê o QR code da comanda pela câmera (ver "Buscar comanda
+botão QR lê o QR code da comanda pela câmera (ver "Buscar comanda
 por número, nome ou QR"). A v3.3.1 corrige a câmera do QR, que não
-pedia permissão e não abria, e adiciona o botão "Fotografar o QR". A v3.2.0 foi uma atualização de bastidor (organização e segurança do
+pedia permissão e não abria, e adiciona o botão "Fotografar o QR".
+A v3.4.0 refina o visual do leitor: tela cheia imersiva com moldura
+dourada e linha de varredura, sem mudar o jeito de usar. A v3.2.0 foi uma atualização de bastidor (organização e segurança do
 código): nada muda na tela nem no jeito de usar. A v3.1.1 foi a rodada
 de confiabilidade (sem mudança visual): senha
 de funcionário agora tem mínimo de 8 caracteres ao criar/trocar
@@ -105,8 +107,12 @@ Na tela de comandas, logo abaixo dos botões **+ Abrir comanda** e
   mesmo se ela não estiver na lista — inclusive já fechada, se o seu
   perfil puder consultá-la (a portaria só consulta abertas; o garçom,
   fechadas dele). Número que não existe mostra aviso, sem abrir nada.
-- **QR code:** toque em **📷 QR** e aponte a câmera traseira para o
-  QR da comanda; ao ler, ela abre sozinha. O QR pode conter só o
+- **QR code:** toque no botão **QR** (símbolo de QR code ao lado de
+  **Abrir**): a câmera abre em tela cheia, com uma moldura dourada
+  no meio. Aponte para o QR da comanda e enquadre o código dentro
+  da moldura; ao ler, ela abre sozinha (o celular vibra). Para sair
+  sem ler, toque no **×** no canto superior ou em **Digitar o
+  número**, embaixo. O QR pode conter só o
   número (`12`), `#12`, `comanda 12` ou um endereço terminando em
   `/comanda/12`. Para usar no bar, imprima etiquetas/cartões com um
   QR gerado a partir do número da comanda (qualquer gerador de QR
@@ -123,7 +129,7 @@ Na tela de comandas, logo abaixo dos botões **+ Abrir comanda** e
   app NOX AUREA) > Permissões > Câmera > Permitir**. Depois toque em
   **Tentar de novo** (não precisa recarregar a página).
 - **Fotografar o QR:** se o vídeo ao vivo não funcionar no aparelho,
-  toque em **📷 Fotografar o QR**, tire a foto do código com o QR
+  toque em **Fotografar o QR**, tire a foto do código com o QR
   inteiro no quadro e sem reflexo — o app lê da foto e abre a
   comanda do mesmo jeito.
 

@@ -1,4 +1,4 @@
-// NOX AUREA v3.3.1 — busca de comanda por número/nome/QR.
+// NOX AUREA v3.4.0 — busca de comanda por número/nome/QR.
 // Lógica pura (public/busca-comanda.js) + comportamento do servidor
 // que a barra usa (GET /api/comandas/:numero): existente abre,
 // inexistente 404, outro estabelecimento não vaza, perfil sem
@@ -80,10 +80,10 @@ function portaLivre() {
     && css.includes('min-height:var(--tap)'));
   check('tempo do card não quebra ("2 min" numa linha)',
     css.includes('.mapa .tempo{font-size:.78rem;color:var(--muted);white-space:nowrap}'));
-  check('SW cache v14 com busca-comanda.js na casca',
-    sw.includes("const CACHE = 'nox-aurea-v14'") && sw.includes("'/busca-comanda.js'"));
-  check('versão 3.3.1 no frontend', html.includes('NOX AUREA v3.3.1'));
-  // v3.3.1: erro de câmera específico + tentar de novo + fotografar QR.
+  check('SW cache v15 com busca-comanda.js na casca',
+    sw.includes("const CACHE = 'nox-aurea-v15'") && sw.includes("'/busca-comanda.js'"));
+  check('versão 3.4.0 no frontend', html.includes('NOX AUREA v3.4.0'));
+  // v3.4.0: erro de câmera específico + tentar de novo + fotografar QR.
   const negada = Busca.mensagemErroCamera('NotAllowedError');
   check('erro NotAllowedError: título de bloqueio + caminho Chrome/Android',
     /bloqueada/.test(negada.titulo)
@@ -108,8 +108,25 @@ function portaLivre() {
   check('estado de erro tem Tentar de novo sem recarregar',
     appJs.includes('>Tentar de novo</button>') && appJs.includes('qrErroModal(info.titulo'));
   check('CSS fotografar: alvo >= --tap, largura total sem overflow',
-    css.includes('.qr-foto-rotulo{display:flex') && css.includes('min-height:var(--tap)')
-    && css.includes('box-sizing:border-box'));
+    css.includes('.qr-foto-rotulo{display:flex') && css.includes('.qr-foto-larga{width:100%')
+    && css.includes('min-height:var(--tap)') && css.includes('box-sizing:border-box'));
+  // v3.4.0: refinamento visual do leitor (só design, mesma lógica).
+  check('botão QR com glifo SVG desenhado, sem emoji de câmera',
+    html.includes('class="qr-glifo"') && html.includes('aria-label="Escanear QR code da comanda"')
+    && !html.includes('📷') && !appJs.includes('📷'));
+  check('leitor imersivo: tela cheia, vídeo cover, moldura 72vw, varredura',
+    appJs.includes("classe: 'qr-leitor'") && appJs.includes('qr-moldura')
+    && appJs.includes('Aponte para o QR da comanda')
+    && css.includes('#modal.qr-leitor{width:100%') && css.includes('height:100dvh')
+    && css.includes('.qr-video{position:absolute;inset:0') && css.includes('object-fit:cover')
+    && css.includes('width:min(72vw,56dvh,340px)') && css.includes('@keyframes qr-varrer'));
+  check('ações do leitor em pílulas de vidro com alvo >= --tap e safe-area',
+    css.includes('.qr-pilula{flex:1 1 0') && css.includes('backdrop-filter:blur(14px)')
+    && css.includes('env(safe-area-inset-bottom)') && appJs.includes("qrBotaoFoto('qr-pilula')"));
+  check('erro do QR no mesmo padrão + reduced-motion respeitado',
+    appJs.includes("classe: 'qr-erro'") && css.includes('.qr-erro-icone{')
+    && css.includes('@media (prefers-reduced-motion:reduce)')
+    && css.includes('.qr-varredura{animation:none')); 
 
   // ===== 4) Servidor: abrir por número respeita tenant e perfil =====
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nox-busca-'));
@@ -138,7 +155,7 @@ function portaLivre() {
     const login = async (u, s) => (await req('/api/login', null, { login: u, senha: s })).j.token;
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.3.1', health.j.versao === '3.3.1', JSON.stringify(health.j));
+    check('health v3.4.0', health.j.versao === '3.4.0', JSON.stringify(health.j));
 
     const homeResp = await fetch(base + '/');
     const pp = homeResp.headers.get('permissions-policy') || '';

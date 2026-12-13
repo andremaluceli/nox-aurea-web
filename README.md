@@ -1,4 +1,4 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v3.3.1)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.4.0)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
@@ -475,7 +475,7 @@ Rodada de confiabilidade a partir de revisão externa, sem mudar
 visual nem regras comerciais:
 
 - **Comando único + CI**: `npm run test:all` e GitHub Actions em
-  push/PR na `main` (na v3.3.1: 593 checks, 13 suítes, com lint,
+  push/PR na `main` (na v3.4.0: 597 checks, 13 suítes, com lint,
   formatação e tipos antes dos testes — ver "Testar" abaixo).
 - **Concorrência provada** (`test-concorrencia.js`): lançamentos e
   fechamentos simultâneos, mesma chave de idempotência em paralelo,
@@ -515,7 +515,7 @@ visual nem regras comerciais:
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
-npm run test:all          # TUDO de uma vez (593 checks, 13 suítes) — mesmo comando do CI
+npm run test:all          # TUDO de uma vez (597 checks, 13 suítes) — mesmo comando do CI
 npm run lint              # ESLint: server.js, src/**, public/*.js, testes
 npm run format:check      # Prettier no escopo seletivo (módulos puros; ver docs/ARQUITETURA.md)
 npm run typecheck         # tsc --checkJs strict nos módulos puros com JSDoc
@@ -535,8 +535,8 @@ DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
-Total: **593 checks** (55 + 41 + 82 + 40 + 50 + 80 + 44 + 73 + 24 + 33
-+ 14 + 16 + 41), todos em bancos temporários — nunca no banco entregue/real.
+Total: **597 checks** (55 + 41 + 82 + 40 + 50 + 80 + 44 + 73 + 24 + 33
++ 14 + 16 + 45), todos em bancos temporários — nunca no banco entregue/real.
 `npm run test:all` sobe o servidor temporário, roda as 13 suítes,
 encerra tudo e sai com erro se algo falhar. O GitHub Actions
 (`.github/workflows/test.yml`, Node 24 + `npm ci`) roda, nesta ordem,
@@ -580,12 +580,12 @@ decisões em `docs/adr/`; migrações em `docs/MIGRACOES.md`; frontend em
   (delegação `data-acao`, sem inline); `public/tema.js` (tema/fonte sem
   flash), `public/fila-offline.js` (fila offline pura),
   `public/paginas.css`, `public/conheca.css`/`conheca.js`
-- `public/manifest.json` + `public/sw.js` (cache `nox-aurea-v12`) — PWA
+- `public/manifest.json` + `public/sw.js` (cache `nox-aurea-v15`) — PWA
   com casca offline (rede primeiro com timeout, API fora do cache)
 - `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` +
   `public/icon-192.png`, `public/icon-512.png`,
   `public/icon-maskable-512.png` — ícones do PWA (PNG p/ iOS)
-- `test-*.js` — 13 suítes (593 checks); `test-all.js` é o comando único
+- `test-*.js` — 13 suítes (597 checks); `test-all.js` é o comando único
   (`npm run test:all`)
 - `eslint.config.js`, `.prettierrc.json`, `tsconfig.json` — qualidade:
   lint, formatação seletiva e tipos via JSDoc (ver `docs/ARQUITETURA.md`)

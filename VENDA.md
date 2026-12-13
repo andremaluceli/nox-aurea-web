@@ -1,6 +1,6 @@
 # NOX AUREA — Guia de venda e implantação
 
-Como transformar o NOX AUREA (v3.3.1, multi-estabelecimento) num produto
+Como transformar o NOX AUREA (v3.4.0, multi-estabelecimento) num produto
 vendável: implantar num bar novo, custos, preço sugerido, piloto e o
 checklist do que só o dono faz. Valores de mercado consultados em
 dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
@@ -51,6 +51,10 @@ dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
   continua dependendo de hospedagem persistente: Oracle Always
   Free (pendente do CNPJ do MEI) ou Render pago com disco; o
   Render free apaga os dados e serve só p/ demonstração.
+- **v3.4.0 — leitor de QR premium:** tela de leitura imersiva em
+  tela cheia (moldura dourada, varredura suave, ações em pílulas de
+  vidro) e glifo de QR desenhado no botão — refinamento visual
+  pedido pelo dono em uso real, sem mudar regras nem permissões.
 - **v3.3.1 — correção da câmera do QR:** o servidor bloqueava a
   própria câmera (Permissions-Policy); corrigido, com erro explicado
   por causa, botão "Tentar de novo" e fallback "Fotografar o QR".
@@ -58,7 +62,7 @@ dezembro/2026 — **confirmar preço atual antes de fechar qualquer número**.
   mapa de comandas (pedido do garçom em uso real): número abre direto,
   nome filtra a lista, botão QR lê o código da comanda pela câmera
   (leitor nativo do navegador; onde não há, digita-se o número).
-  Suíte com **593 checks** verdes em 13 suítes.
+  Suíte com **597 checks** verdes em 13 suítes.
 - **v3.2.0 — elevação sênior de engenharia (sem mudar regras nem
   visual):** backend modularizado por domínio, frontend sem código
   inline com CSP fechada, migrações de schema versionadas,

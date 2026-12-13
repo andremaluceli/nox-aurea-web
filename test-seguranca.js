@@ -1,4 +1,4 @@
-// NOX AUREA v3.3.1 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
+// NOX AUREA v3.4.0 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
 // externa): CSP/headers, senha mínima 8 p/ funcionários, abuso de
 // login em paralelo + throttle persistido após restart do processo,
 // X-Forwarded-For forjado sem trust proxy, super-admin sob abuso,
@@ -249,7 +249,7 @@ async function subir({ dbPath, envExtra = {} } = {}) {
       check('após restart, throttle de login continua (persistido no banco)',
         aposRestart.status === 429, String(aposRestart.status));
       const health = await srv2.req('GET', '/api/health');
-      check('servidor reiniciado saudável v3.3.1', health.j.ok === true && health.j.versao === '3.3.1');
+      check('servidor reiniciado saudável v3.4.0', health.j.ok === true && health.j.versao === '3.4.0');
     } finally {
       await srv2.parar(true);
     }

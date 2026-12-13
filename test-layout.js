@@ -112,7 +112,7 @@ async function subirServidor(dbPath) {
       .every(sel => regra(sel).includes('safe-area-inset')));
   check('media 380/340 depois das regras-base (vence a cascata)',
     css.indexOf('@media (max-width:380px){\n  .card') > css.indexOf('.prod{width:100%'));
-  check('versão 3.3.1 no frontend', html.includes('NOX AUREA v3.3.1') && !html.includes('NOX AUREA v3.0.1'));
+  check('versão 3.4.0 no frontend', html.includes('NOX AUREA v3.4.0') && !html.includes('NOX AUREA v3.0.1'));
   check('abas do garçom na ordem e sem lista enorme (regressão de regra)',
     html.includes("'Coquetel Tropical'") || html.includes('Coquetel Tropical'));
   // ---- frontend externo + delegação (CSP sem 'unsafe-inline') ----
@@ -178,7 +178,7 @@ async function subirServidor(dbPath) {
       return { status: r.status, j, texto };
     };
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.3.1', health.status === 200 && health.j.versao === '3.3.1', JSON.stringify(health.j));
+    check('health v3.4.0', health.status === 200 && health.j.versao === '3.4.0', JSON.stringify(health.j));
 
     const nomeBarLongo = 'Bar ' + 'NomeMuitoLongoSemEspaco'.repeat(2); // 52 chars
     const setup = await req('/api/setup', null, {
@@ -267,8 +267,8 @@ async function subirServidor(dbPath) {
       && paginasCss.texto.includes('overflow-wrap:anywhere'));
     const home = await req('/', null, null, 'GET');
     const appCssSrv = await req('/app.css', null, null, 'GET');
-    check('home serve v3.3.1 sem translateX(-50%) (CSS externo /app.css)',
-      home.status === 200 && home.texto.includes('NOX AUREA v3.3.1')
+    check('home serve v3.4.0 sem translateX(-50%) (CSS externo /app.css)',
+      home.status === 200 && home.texto.includes('NOX AUREA v3.4.0')
       && home.texto.includes('/app.css') && home.texto.includes('/app.js')
       && appCssSrv.status === 200 && !appCssSrv.texto.includes('translateX(-50%)')
       && appCssSrv.texto.includes('surgir-barra'));

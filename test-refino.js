@@ -112,12 +112,12 @@ check('preço/total grandes com clamp e nowrap (não estouram nem quebram)',
 check('trust proxy só com env explícita ou plataforma Render',
   fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')
     .includes("process.env.NOX_TRUST_PROXY === '1' || process.env.RENDER === 'true'"));
-check('versão 3.3.1 no frontend', html.includes('NOX AUREA v3.3.1') && !html.includes('NOX AUREA v3.0.1'));
+check('versão 3.4.0 no frontend', html.includes('NOX AUREA v3.4.0') && !html.includes('NOX AUREA v3.0.1'));
 check('rótulos associados aos campos (acessibilidade)', html.includes('function associarRotulos'));
 
 // ---- PWA ----
 check('service worker cache v14 com timeout e whitelist da casca (app.js/app.css/tema.js)',
-  sw.includes("const CACHE = 'nox-aurea-v14'") && sw.includes("'/app.js'") && sw.includes("'/app.css'") && sw.includes("'/tema.js'") && sw.includes('AbortController')
+  sw.includes("const CACHE = 'nox-aurea-v15'") && sw.includes("'/app.js'") && sw.includes("'/app.css'") && sw.includes("'/tema.js'") && sw.includes('AbortController')
   && sw.includes('ehCasca') && sw.includes('e.waitUntil'));
 check('manifest noite dourada com ícones PNG (iOS) + maskable',
   manifest.theme_color === '#0b0c1d' && manifest.background_color === '#070812'
@@ -178,7 +178,7 @@ const ontemLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
   const srv = await subir();
   try {
     const health = await srv.req('GET', '/api/health');
-    check('health v3.3.1', health.j.versao === '3.3.1', JSON.stringify(health.j));
+    check('health v3.4.0', health.j.versao === '3.4.0', JSON.stringify(health.j));
     const setup = await srv.req('POST', '/api/setup', { corpo: {
       nomeBar: 'Bar Refino', nome: 'Dono', login: 'admin', senha: 'admin12345', aceiteTermos: true,
       usuariosPadrao: [
