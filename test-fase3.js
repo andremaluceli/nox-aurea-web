@@ -146,7 +146,7 @@ function clienteHttp(base) {
       const srvCopia = await subirServidor(copia); servidores.push(srvCopia);
       const reqC = clienteHttp(srvCopia.base);
       const health = await reqC('/api/health', null, null, 'GET');
-      check('cópia do banco real: servidor sobe na v3.3.0', health.j.versao === '3.3.0', JSON.stringify(health.j));
+      check('cópia do banco real: servidor sobe na v3.3.1', health.j.versao === '3.3.1', JSON.stringify(health.j));
       await reqC('/api/setup', null, { nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true });
       const adminC = await reqC.login('admin', 'admin123');
       const prodC = await reqC('/api/produtos', adminC, null, 'GET');
@@ -343,10 +343,10 @@ function clienteHttp(base) {
       && frontend.includes('chaveIdempotencia')
       && home.texto.includes('/fila-offline.js') && home.texto.includes('/app.js')
       && frontend.includes('Gerar novo código de recuperação')
-      && home.texto.includes('NOX AUREA v3.3.0'));
+      && home.texto.includes('NOX AUREA v3.3.1'));
     const sw = await req('/sw.js', null, null, 'GET');
     check('offline: service worker v11, rede primeiro, API fora do cache, casca com fila+app.js+app.css',
-      sw.status === 200 && sw.texto.includes("nox-aurea-v13")
+      sw.status === 200 && sw.texto.includes("nox-aurea-v14")
       && sw.texto.includes('/fila-offline.js') && sw.texto.includes('/app.js') && sw.texto.includes('/app.css')
       && (sw.texto.includes("includes('/api/')") || sw.texto.includes("startsWith('/api/')"))
       && /REDE PRIMEIRO|rede primeiro/i.test(sw.texto));

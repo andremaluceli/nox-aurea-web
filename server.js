@@ -174,7 +174,10 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), payment=()');
+  // camera=(self): SÓ a própria página pode pedir a câmera (leitor de
+  // QR da comanda). camera=() desligava até para nós — getUserMedia
+  // rejeitava sem o celular sequer pedir permissão (bug v3.3.0).
+  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(), payment=()');
   next();
 });
 app.use(express.json({ limit: '10mb' })); // backup/restauração pode passar de 100kb

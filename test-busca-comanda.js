@@ -1,4 +1,4 @@
-// NOX AUREA v3.3.0 — busca de comanda por número/nome/QR.
+// NOX AUREA v3.3.1 — busca de comanda por número/nome/QR.
 // Lógica pura (public/busca-comanda.js) + comportamento do servidor
 // que a barra usa (GET /api/comandas/:numero): existente abre,
 // inexistente 404, outro estabelecimento não vaza, perfil sem
@@ -80,9 +80,36 @@ function portaLivre() {
     && css.includes('min-height:var(--tap)'));
   check('tempo do card não quebra ("2 min" numa linha)',
     css.includes('.mapa .tempo{font-size:.78rem;color:var(--muted);white-space:nowrap}'));
-  check('SW cache v13 com busca-comanda.js na casca',
-    sw.includes("const CACHE = 'nox-aurea-v13'") && sw.includes("'/busca-comanda.js'"));
-  check('versão 3.3.0 no frontend', html.includes('NOX AUREA v3.3.0'));
+  check('SW cache v14 com busca-comanda.js na casca',
+    sw.includes("const CACHE = 'nox-aurea-v14'") && sw.includes("'/busca-comanda.js'"));
+  check('versão 3.3.1 no frontend', html.includes('NOX AUREA v3.3.1'));
+  // v3.3.1: erro de câmera específico + tentar de novo + fotografar QR.
+  const negada = Busca.mensagemErroCamera('NotAllowedError');
+  check('erro NotAllowedError: título de bloqueio + caminho Chrome/Android',
+    /bloqueada/.test(negada.titulo)
+    && negada.passos.some(p => p.includes('Permissões > Câmera > Permitir'))
+    && negada.passos.some(p => p.includes('Configurações do Android')));
+  check('erro SecurityError = mesmo caminho de permissão',
+    Busca.mensagemErroCamera('SecurityError').titulo === negada.titulo);
+  check('erro NotFound/Overconstrained: sem câmera, sugere fotografar',
+    /Não achei uma câmera/.test(Busca.mensagemErroCamera('NotFoundError').titulo)
+    && Busca.mensagemErroCamera('OverconstrainedError').passos.some(p => p.includes('Fotografar o QR')));
+  check('erro NotReadable/Abort: câmera ocupada',
+    /ocupada/.test(Busca.mensagemErroCamera('NotReadableError').titulo)
+    && Busca.mensagemErroCamera('AbortError').titulo === Busca.mensagemErroCamera('NotReadableError').titulo);
+  check('erro desconhecido/ausente: mensagem própria, nunca vazia',
+    Busca.mensagemErroCamera('QualquerCoisa').titulo.length > 0
+    && Busca.mensagemErroCamera(undefined).passos.length > 0
+    && Busca.mensagemErroCamera('QualquerCoisa').titulo !== negada.titulo);
+  check('fallback fotografar QR: input capture + detect(bitmap) + revoga URL',
+    appJs.includes('capture="environment"') && appJs.includes('createImageBitmap')
+    && appJs.includes('detector.detect(fonte)') && appJs.includes('URL.revokeObjectURL(url)')
+    && appJs.includes('data-acao-change="fotoQrComanda"'));
+  check('estado de erro tem Tentar de novo sem recarregar',
+    appJs.includes('>Tentar de novo</button>') && appJs.includes('qrErroModal(info.titulo'));
+  check('CSS fotografar: alvo >= --tap, largura total sem overflow',
+    css.includes('.qr-foto-rotulo{display:flex') && css.includes('min-height:var(--tap)')
+    && css.includes('box-sizing:border-box'));
 
   // ===== 4) Servidor: abrir por número respeita tenant e perfil =====
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nox-busca-'));
@@ -111,7 +138,12 @@ function portaLivre() {
     const login = async (u, s) => (await req('/api/login', null, { login: u, senha: s })).j.token;
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.3.0', health.j.versao === '3.3.0', JSON.stringify(health.j));
+    check('health v3.3.1', health.j.versao === '3.3.1', JSON.stringify(health.j));
+
+    const homeResp = await fetch(base + '/');
+    const pp = homeResp.headers.get('permissions-policy') || '';
+    check('Permissions-Policy libera câmera só p/ a própria página (camera=(self))',
+      pp.includes('camera=(self)') && !pp.includes('camera=()'), pp);
 
     await req('/api/setup', null, {
       nomeBar: 'Bar Busca A', nome: 'Admin A', login: 'adminba', senha: 'adminba123',

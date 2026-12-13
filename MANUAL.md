@@ -1,4 +1,4 @@
-# NOX AUREA — Manual de uso (equipe do bar) — v3.3.0
+# NOX AUREA — Manual de uso (equipe do bar) — v3.3.1
 
 Manual simples, em português, para quem usa o sistema no turno.
 O NOX AUREA funciona no navegador do celular e dá para **instalar como
@@ -15,7 +15,8 @@ no celular e deixa nomes, valores e avisos inteiros em telas estreitas.
 A v3.3.0 coloca uma barra de busca no mapa de comandas: digitar o
 número abre a comanda direto, digitar o nome filtra a lista, e o
 botão 📷 QR lê o QR code da comanda pela câmera (ver "Buscar comanda
-por número, nome ou QR"). A v3.2.0 foi uma atualização de bastidor (organização e segurança do
+por número, nome ou QR"). A v3.3.1 corrige a câmera do QR, que não
+pedia permissão e não abria, e adiciona o botão "Fotografar o QR". A v3.2.0 foi uma atualização de bastidor (organização e segurança do
 código): nada muda na tela nem no jeito de usar. A v3.1.1 foi a rodada
 de confiabilidade (sem mudança visual): senha
 de funcionário agora tem mínimo de 8 caracteres ao criar/trocar
@@ -115,6 +116,16 @@ Na tela de comandas, logo abaixo dos botões **+ Abrir comanda** e
   Safari/iPhone em versões antigas) o app avisa e você digita o
   número na barra, sem travar a tela. A câmera só liga nessa tela e
   desliga ao ler, cancelar ou trocar de aba.
+- **Se a câmera não abrir:** o app mostra o motivo e o caminho. O mais
+  comum é permissão bloqueada: abra o NOX AUREA no Chrome, toque no
+  cadeado ao lado do endereço > **Permissões > Câmera > Permitir**;
+  no app instalado, **Configurações do Android > Apps > Chrome (ou o
+  app NOX AUREA) > Permissões > Câmera > Permitir**. Depois toque em
+  **Tentar de novo** (não precisa recarregar a página).
+- **Fotografar o QR:** se o vídeo ao vivo não funcionar no aparelho,
+  toque em **📷 Fotografar o QR**, tire a foto do código com o QR
+  inteiro no quadro e sem reflexo — o app lê da foto e abre a
+  comanda do mesmo jeito.
 
 ## Garçom — lançar rápido (inclusive sem internet)
 

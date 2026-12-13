@@ -1,4 +1,4 @@
-// NOX AUREA v3.3.0 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
+// NOX AUREA v3.3.1 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
 // externa): CSP/headers, senha mínima 8 p/ funcionários, abuso de
 // login em paralelo + throttle persistido após restart do processo,
 // X-Forwarded-For forjado sem trust proxy, super-admin sob abuso,
@@ -86,7 +86,8 @@ async function subir({ dbPath, envExtra = {} } = {}) {
       home.headers.get('x-content-type-options') === 'nosniff'
       && home.headers.get('x-frame-options') === 'DENY'
       && home.headers.get('referrer-policy') === 'no-referrer'
-      && (home.headers.get('permissions-policy') || '').includes('camera=()'));
+      && (home.headers.get('permissions-policy') || '').includes('camera=(self)')
+      && !(home.headers.get('permissions-policy') || '').includes('camera=()'));
     // HTML servido sem nada inline: é o que permite a CSP acima fechar.
     for (const rota of ['/', '/conheca', '/cardapio', '/ajuda', '/termos', '/privacidade']) {
       const r = await srv.req('GET', rota);
@@ -248,7 +249,7 @@ async function subir({ dbPath, envExtra = {} } = {}) {
       check('após restart, throttle de login continua (persistido no banco)',
         aposRestart.status === 429, String(aposRestart.status));
       const health = await srv2.req('GET', '/api/health');
-      check('servidor reiniciado saudável v3.3.0', health.j.ok === true && health.j.versao === '3.3.0');
+      check('servidor reiniciado saudável v3.3.1', health.j.ok === true && health.j.versao === '3.3.1');
     } finally {
       await srv2.parar(true);
     }
