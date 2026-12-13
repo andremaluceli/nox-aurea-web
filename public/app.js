@@ -345,7 +345,7 @@ const AJUDA_LOCAL = {
       'Toque em "+ Abrir comanda" e escolha o tipo (Mesa, Quarto, Balcão ou Cliente).',
       'Toque no número da mesa/quarto ou escreva o nome — nome é opcional.',
       'A comanda aberta aparece no mapa; o garçom lança os itens nela.',
-      'Na barra "Nº da comanda ou nome": nome filtra a lista, número + Abrir abre direto, e 📷 QR lê o QR da comanda pela câmera.',
+      'Na barra "Nº da comanda ou nome": nome filtra a lista, número + Abrir abre direto, e o botão QR lê o QR da comanda pela câmera.',
       'Comandas antigas mudam de cor no mapa: amarelo após 1h, vermelho após 3h.',
     ],
     atalhos: ['Grade de mesas 1–20', 'Último tipo lembrado'],
@@ -1056,23 +1056,36 @@ window.addEventListener('offline', () => { atualizarBannerOffline(); renderFila(
 // ---- Modal genérico (substitui os prompt() feios do celular) ----
 // opcoes.fechavel=false: toque fora e Escape NAO fecham (troca de
 // senha obrigatoria, codigo de recuperacao que so aparece uma vez).
+// opcoes.classe/classeWrap: variante visual (ex.: leitor de QR
+// imersivo em tela cheia, v3.4.0); limpas ao fechar para o próximo
+// modal voltar ao padrão. opcoes.rotulo vira aria-label do diálogo.
 let modalFechavel = true;
 let modalFocoAnterior = null;
 function abrirModal(html, opcoes = {}) {
   const modal = document.getElementById('modal');
+  const wrap = document.getElementById('modal-wrap');
   modalFechavel = opcoes.fechavel !== false;
   modalFocoAnterior = document.activeElement;
+  modal.className = opcoes.classe || '';
+  wrap.className = opcoes.classeWrap || '';
+  if (opcoes.rotulo) modal.setAttribute('aria-label', opcoes.rotulo);
+  else modal.removeAttribute('aria-label');
   modal.innerHTML = html;
-  document.getElementById('modal-wrap').classList.remove('hidden');
+  wrap.classList.remove('hidden');
   associarRotulos(modal);
-  const campo = modal.querySelector('input:not([type="checkbox"]), select, textarea');
+  const campo = modal.querySelector('input:not([type="checkbox"]):not([type="file"]), select, textarea');
   if (campo && window.matchMedia('(pointer:fine)').matches) campo.focus();
 }
 function fecharModal(forcar) {
   if (!modalFechavel && !forcar) return;
   if (typeof pararCameraQr === 'function') pararCameraQr(); // câmera do QR nunca fica ligada
   modalFechavel = true;
-  document.getElementById('modal-wrap').classList.add('hidden');
+  const modal = document.getElementById('modal');
+  const wrap = document.getElementById('modal-wrap');
+  wrap.classList.add('hidden');
+  modal.className = '';
+  wrap.className = 'hidden';
+  modal.removeAttribute('aria-label');
   if (modalFocoAnterior && document.contains(modalFocoAnterior)) {
     try { modalFocoAnterior.focus(); } catch {}
   }
@@ -1190,27 +1203,40 @@ function abrirComandaBuscada() {
 // v3.3.1: erro de câmera vira explicação acionável (não genérica), com
 // "Tentar de novo" e fallback "Fotografar o QR" (input capture), que
 // funciona mesmo onde o vídeo ao vivo é bloqueado.
+// v3.4.0: refinamento visual — glifo de QR desenhado em SVG (nada de
+// emoji), leitura imersiva em tela cheia com moldura dourada e
+// varredura suave, ações em pílulas de vidro. Só design: a lógica de
+// leitura, permissão e fallback é exatamente a mesma.
+const QR_GLIFO = `<svg class="qr-glifo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 7h.01M17 7h.01M7 17h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 14h2.4v2.4H14zM18.2 17.8H20V20h-1.8zM14 18.6h1.8V20H14z" fill="currentColor"/></svg>`;
+// "Fotografar" mantém glifo de câmera (desenhado, sem emoji): a ação
+// é tirar foto, e o desenho diferente separa as duas ações de relance.
+const CAMERA_GLIFO = `<svg class="qr-glifo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.6-2.2a1 1 0 0 1 .8-.4h4.2a1 1 0 0 1 .8.4L16.5 7h2A1.5 1.5 0 0 1 20 8.5v8A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.4" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
 let qrStream = null;
 let qrTimer = null;
 function pararCameraQr() {
   if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
   if (qrStream) { qrStream.getTracks().forEach(t => t.stop()); qrStream = null; }
 }
-function qrBotaoFoto() {
+function qrBotaoFoto(classeExtra = '') {
   // Label estilizado como botão + input escondido: no Android abre a
-  // câmera de foto; em aparelho sem câmera, o seletor de imagem.
-  return `<label class="wide sec qr-foto-rotulo">📷 Fotografar o QR
-    <input type="file" accept="image/*" capture="environment" class="hidden"
+  // câmera de foto; em aparelho sem câmera, o seletor de imagem. O
+  // input fica focável (não display:none) para teclado/leitor de tela,
+  // com o anel de foco desenhado no label via :focus-within.
+  return `<label class="qr-foto-rotulo ${classeExtra}">${CAMERA_GLIFO}<span>Fotografar o QR</span>
+    <input type="file" accept="image/*" capture="environment" class="qr-foto-input"
       data-acao-change="fotoQrComanda" aria-label="Fotografar o QR da comanda"></label>`;
 }
 function qrErroModal(titulo, passos, opcoes = {}) {
   pararCameraQr();
   const lista = (passos || []).map(p => `<li>${p}</li>`).join('');
-  abrirModal(`<h3>${titulo}</h3>
+  abrirModal(`<div class="qr-erro-icone" aria-hidden="true">${QR_GLIFO}</div>
+    <h3 class="qr-erro-titulo">${titulo}</h3>
     ${lista ? `<ol class="qr-passos">${lista}</ol>` : ''}
-    ${opcoes.tentar ? '<button type="button" class="wide" data-acao="escanearQrComanda">Tentar de novo</button>' : ''}
-    ${opcoes.fotografar ? qrBotaoFoto() : ''}
-    <button type="button" class="wide sec" data-acao="cancelarQrComanda">Digitar o número</button>`);
+    <div class="qr-erro-acoes">
+    ${opcoes.tentar ? '<button type="button" class="wide qr-btn-ouro" data-acao="escanearQrComanda">Tentar de novo</button>' : ''}
+    ${opcoes.fotografar ? qrBotaoFoto('qr-foto-larga') : ''}
+    <button type="button" class="wide sec qr-btn-vidro" data-acao="cancelarQrComanda">Digitar o número</button>
+    </div>`, { classe: 'qr-erro', classeWrap: 'qr-erro-wrap', rotulo: titulo });
 }
 async function obterDetectorQr() {
   if (!('BarcodeDetector' in window)) return null;
@@ -1249,11 +1275,31 @@ async function escanearQrComanda() {
     ], { fotografar: true });
     return;
   }
-  abrirModal(`<h3>Escanear QR da comanda</h3>
-    <p class="muted">Aponte a câmera para o QR code da comanda.</p>
-    <video id="qr-video" class="qr-video" playsinline muted></video>
-    ${qrBotaoFoto()}
-    <button type="button" class="wide sec" data-acao="cancelarQrComanda">Cancelar</button>`);
+  abrirModal(`<div class="qr-palco">
+    <video id="qr-video" class="qr-video" playsinline muted
+      aria-label="Imagem da câmera para leitura do QR code"></video>
+    <div class="qr-veu" aria-hidden="true"></div>
+    <div class="qr-topo">
+      <div class="qr-topo-texto">
+        <p class="qr-selo">NOX ◆ ÁUREA</p>
+        <h3 class="qr-titulo">Aponte para o QR da comanda</h3>
+      </div>
+      <button type="button" class="qr-fechar" data-acao="cancelarQrComanda"
+        aria-label="Fechar o leitor de QR"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="qr-moldura" aria-hidden="true">
+      <span class="qr-canto qr-canto-tl"></span><span class="qr-canto qr-canto-tr"></span>
+      <span class="qr-canto qr-canto-bl"></span><span class="qr-canto qr-canto-br"></span>
+      <span class="qr-varredura"></span>
+    </div>
+    <p class="qr-dica">Enquadre o código dentro da moldura dourada</p>
+    <div class="qr-acoes">
+      ${qrBotaoFoto('qr-pilula')}
+      <button type="button" class="qr-pilula qr-pilula-btn" data-acao="cancelarQrComanda">Digitar o número</button>
+    </div>
+  </div>`, { classe: 'qr-leitor', classeWrap: 'qr-leitor-wrap', rotulo: 'Leitor de QR code da comanda' });
+  if (window.matchMedia('(pointer:fine)').matches)
+    document.querySelector('.qr-fechar')?.focus();
   try {
     qrStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' }, audio: false,
