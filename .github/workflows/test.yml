@@ -17,5 +17,11 @@ jobs:
           cache: npm
       - name: Instalar dependências
         run: npm ci
+      - name: Lint (ESLint, escopo em package.json)
+        run: npm run lint
+      - name: Formatação (Prettier, escopo seletivo em package.json)
+        run: npm run format:check
+      - name: Tipos (tsc --checkJs nos módulos puros com JSDoc)
+        run: npm run typecheck
       - name: Rodar todas as suítes (comando único)
         run: npm run test:all
