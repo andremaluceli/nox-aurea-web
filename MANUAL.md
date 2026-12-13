@@ -1,4 +1,4 @@
-# NOX AUREA — Manual de uso (equipe do bar) — v3.2.0
+# NOX AUREA — Manual de uso (equipe do bar) — v3.3.0
 
 Manual simples, em português, para quem usa o sistema no turno.
 O NOX AUREA funciona no navegador do celular e dá para **instalar como
@@ -12,7 +12,10 @@ rodada, desfazer, busca por voz), abertura rápida na portaria, caixa
 guiado com troco ao vivo, ajuda dentro do app e tour na primeira
 entrada do garçom. A v3.0.1 corrige o painel de confirmação cortado
 no celular e deixa nomes, valores e avisos inteiros em telas estreitas.
-A v3.2.0 é uma atualização de bastidor (organização e segurança do
+A v3.3.0 coloca uma barra de busca no mapa de comandas: digitar o
+número abre a comanda direto, digitar o nome filtra a lista, e o
+botão 📷 QR lê o QR code da comanda pela câmera (ver "Buscar comanda
+por número, nome ou QR"). A v3.2.0 foi uma atualização de bastidor (organização e segurança do
 código): nada muda na tela nem no jeito de usar. A v3.1.1 foi a rodada
 de confiabilidade (sem mudança visual): senha
 de funcionário agora tem mínimo de 8 caracteres ao criar/trocar
@@ -87,6 +90,31 @@ A portaria **abre e consulta** comandas (não lança, não fecha).
 4. Escreva o cliente/mesa/quarto se precisar (ex.: nome do cliente) e
    uma observação. Toque em **Abrir**. A comanda aparece na lista para
    a equipe.
+
+## Buscar comanda por número, nome ou QR
+
+Na tela de comandas, logo abaixo dos botões **+ Abrir comanda** e
+**Atualizar**, fica a barra **"Nº da comanda ou nome"**:
+
+- **Nome:** digite parte do nome do cliente e a lista filtra na hora
+  (sem precisar de acento: "joao" acha "João"). Limpe o campo para
+  ver todas de novo.
+- **Número:** digite só o número da comanda (ex.: `12`) e toque em
+  **Abrir** (ou aperte Enter no teclado). A comanda abre direto,
+  mesmo se ela não estiver na lista — inclusive já fechada, se o seu
+  perfil puder consultá-la (a portaria só consulta abertas; o garçom,
+  fechadas dele). Número que não existe mostra aviso, sem abrir nada.
+- **QR code:** toque em **📷 QR** e aponte a câmera traseira para o
+  QR da comanda; ao ler, ela abre sozinha. O QR pode conter só o
+  número (`12`), `#12`, `comanda 12` ou um endereço terminando em
+  `/comanda/12`. Para usar no bar, imprima etiquetas/cartões com um
+  QR gerado a partir do número da comanda (qualquer gerador de QR
+  serve; o conteúdo é só o número). **Limite honesto:** a leitura usa
+  o leitor nativo do navegador (BarcodeDetector) — funciona no
+  Chrome/Android recente; em navegadores sem esse leitor (ex.:
+  Safari/iPhone em versões antigas) o app avisa e você digita o
+  número na barra, sem travar a tela. A câmera só liga nessa tela e
+  desliga ao ler, cancelar ou trocar de aba.
 
 ## Garçom — lançar rápido (inclusive sem internet)
 

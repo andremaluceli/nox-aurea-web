@@ -26,6 +26,7 @@ const SUITES = [
   'test-seguranca.js',
   'test-migracoes.js',
   'test-observabilidade.js',
+  'test-busca-comanda.js',
 ];
 
 function portaLivre() {

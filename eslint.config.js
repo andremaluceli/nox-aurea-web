@@ -44,13 +44,13 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'script',
-      globals: { ...globals.browser, FilaOffline: 'readonly' },
+      globals: { ...globals.browser, FilaOffline: 'readonly', BuscaComanda: 'readonly', BarcodeDetector: 'readonly' },
     },
     rules: regras,
   },
   {
-    // fila-offline.js roda no navegador E no Node (require nos testes).
-    files: ['public/fila-offline.js'],
+    // fila-offline.js e busca-comanda.js rodam no navegador E no Node (require nos testes).
+    files: ['public/fila-offline.js', 'public/busca-comanda.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'script',

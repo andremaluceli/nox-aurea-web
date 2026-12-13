@@ -1,4 +1,4 @@
-// NOX AUREA v3.2.0 — suíte de CONCORRÊNCIA (pedido da revisão
+// NOX AUREA v3.3.0 — suíte de CONCORRÊNCIA (pedido da revisão
 // externa): lançamentos/fechamentos simultâneos, idempotência em
 // paralelo, estoque sob pressão, transferência/junção concorrentes,
 // repetição de pagamento/cancelamento (resposta perdida) e

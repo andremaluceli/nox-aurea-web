@@ -1,6 +1,6 @@
 {
   "name": "nox-aurea-web",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "NOX AUREA standalone — sistema de comandas para bar/casa noturna (fora do Muse)",
   "main": "server.js",
   "engines": {
@@ -21,11 +21,12 @@
     "test:all": "node test-all.js",
     "test:migracoes": "node test-migracoes.js",
     "test:observabilidade": "node test-observabilidade.js",
-    "lint": "eslint server.js \"src/**/*.js\" public/app.js public/tema.js public/conheca.js public/fila-offline.js public/sw.js \"test-*.js\" eslint.config.js",
+    "lint": "eslint server.js \"src/**/*.js\" public/app.js public/tema.js public/conheca.js public/fila-offline.js public/busca-comanda.js public/sw.js \"test-*.js\" eslint.config.js",
     "format": "prettier --write eslint.config.js src/config.js src/contexto.js src/tempo.js src/dinheiro.js src/validacao.js src/log.js src/erros.js tsconfig.json",
     "format:check": "prettier --check eslint.config.js src/config.js src/contexto.js src/tempo.js src/dinheiro.js src/validacao.js src/log.js src/erros.js tsconfig.json",
     "test:coverage": "c8 --reporter=text --include 'server.js' --include 'src/**/*.js' node test-all.js",
-    "typecheck": "tsc --noEmit --checkJs -p tsconfig.json"
+    "typecheck": "tsc --noEmit --checkJs -p tsconfig.json",
+    "test:busca": "node test-busca-comanda.js"
   },
   "keywords": [],
   "author": "",
