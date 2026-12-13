@@ -3,7 +3,7 @@
 const { registrarLog } = require('./log');
 // Extraído mecanicamente do server.js (modularização gradual,
 // docs/PLANO-MODULARIZACAO.md): código movido como estava.
-const VERSAO = '3.3.0';
+const VERSAO = '3.3.1';
 const INICIO = Date.now(); // para o uptime do /api/health
 const PORT = process.env.PORT || 3000;
 const TAXA_SERVICO_PADRAO_PERCENTUAL = 10; // default; o valor vigente vem das configurações da casa
