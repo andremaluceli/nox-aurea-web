@@ -1,5 +1,5 @@
 // ============================================================================
-// NOX AUREA — v3.3.0: lógica pura da busca de comanda (número/nome/QR).
+// NOX AUREA — v3.3.1: lógica pura da busca de comanda (número/nome/QR).
 //
 // Este arquivo NÃO fala com rede nem com o DOM: só extrai o número da
 // comanda de um texto (digitado ou lido do QR code) e filtra a lista de
@@ -62,7 +62,52 @@
     });
   }
 
-  const api = { normalizar, extrairNumeroComanda, termoEhNumero, filtrarComandas };
+  // Traduz o erro do getUserMedia (pelo nome) numa explicação acionável
+  // em pt-BR: título curto + passos para liberar. Função pura p/ testar
+  // sem câmera (test-busca-comanda.js); quem mostra é o app.js.
+  function mensagemErroCamera(nomeErro) {
+    switch (String(nomeErro || '')) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return {
+          titulo: 'A câmera está bloqueada para este site',
+          passos: [
+            'Abra o NOX AUREA no Chrome e toque no cadeado (ou ícone) ao lado do endereço.',
+            'Toque em Permissões > Câmera > Permitir.',
+            'Se usa o app instalado: Configurações do Android > Apps > Chrome (ou o app NOX AUREA) > Permissões > Câmera > Permitir.',
+            'Volte aqui e toque em "Tentar de novo".',
+          ],
+        };
+      case 'NotFoundError':
+      case 'OverconstrainedError':
+        return {
+          titulo: 'Não achei uma câmera neste aparelho',
+          passos: [
+            'Este aparelho/navegador não ofereceu câmera traseira para leitura ao vivo.',
+            'Use "Fotografar o QR" abaixo, ou digite o número da comanda na barra de busca.',
+          ],
+        };
+      case 'NotReadableError':
+      case 'AbortError':
+        return {
+          titulo: 'A câmera está ocupada ou travou',
+          passos: [
+            'Feche outros apps que estejam usando a câmera e toque em "Tentar de novo".',
+            'Se continuar, use "Fotografar o QR" ou digite o número da comanda.',
+          ],
+        };
+      default:
+        return {
+          titulo: 'Não consegui ligar a câmera',
+          passos: [
+            'Toque em "Tentar de novo". Se o celular pedir permissão de câmera, aceite.',
+            'Se continuar falhando, use "Fotografar o QR" ou digite o número da comanda.',
+          ],
+        };
+    }
+  }
+
+  const api = { normalizar, extrairNumeroComanda, termoEhNumero, filtrarComandas, mensagemErroCamera };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.BuscaComanda = api;
 })(typeof window !== 'undefined' ? window : globalThis);

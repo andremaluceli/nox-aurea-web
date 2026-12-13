@@ -1187,39 +1187,82 @@ function abrirComandaBuscada() {
   verComanda(numero);
 }
 // ---- Leitor de QR (câmera traseira + BarcodeDetector, sem biblioteca) ----
+// v3.3.1: erro de câmera vira explicação acionável (não genérica), com
+// "Tentar de novo" e fallback "Fotografar o QR" (input capture), que
+// funciona mesmo onde o vídeo ao vivo é bloqueado.
 let qrStream = null;
 let qrTimer = null;
 function pararCameraQr() {
   if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
   if (qrStream) { qrStream.getTracks().forEach(t => t.stop()); qrStream = null; }
 }
-function qrIndisponivel(motivo) {
-  pararCameraQr();
-  fecharModal(true);
-  showMsg(motivo + ' Digite o número da comanda na barra de busca.');
-  document.getElementById('busca-comanda')?.focus();
+function qrBotaoFoto() {
+  // Label estilizado como botão + input escondido: no Android abre a
+  // câmera de foto; em aparelho sem câmera, o seletor de imagem.
+  return `<label class="wide sec qr-foto-rotulo">📷 Fotografar o QR
+    <input type="file" accept="image/*" capture="environment" class="hidden"
+      data-acao-change="fotoQrComanda" aria-label="Fotografar o QR da comanda"></label>`;
 }
-async function escanearQrComanda() {
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-    qrIndisponivel('Este navegador não lê QR code pela câmera.');
-    return;
-  }
-  let detector;
+function qrErroModal(titulo, passos, opcoes = {}) {
+  pararCameraQr();
+  const lista = (passos || []).map(p => `<li>${p}</li>`).join('');
+  abrirModal(`<h3>${titulo}</h3>
+    ${lista ? `<ol class="qr-passos">${lista}</ol>` : ''}
+    ${opcoes.tentar ? '<button type="button" class="wide" data-acao="escanearQrComanda">Tentar de novo</button>' : ''}
+    ${opcoes.fotografar ? qrBotaoFoto() : ''}
+    <button type="button" class="wide sec" data-acao="cancelarQrComanda">Digitar o número</button>`);
+}
+async function obterDetectorQr() {
+  if (!('BarcodeDetector' in window)) return null;
   try {
     const formatos = await BarcodeDetector.getSupportedFormats();
-    if (!formatos.includes('qr_code')) throw new Error('sem qr_code');
-    detector = new BarcodeDetector({ formats: ['qr_code'] });
-  } catch { qrIndisponivel('Este aparelho não lê QR code pela câmera.'); return; }
+    if (!formatos.includes('qr_code')) return null;
+    return new BarcodeDetector({ formats: ['qr_code'] });
+  } catch { return null; }
+}
+function qrTextoLido(texto) {
+  const numero = window.BuscaComanda
+    ? BuscaComanda.extrairNumeroComanda(texto) : null;
+  pararCameraQr();
+  fecharModal(true);
+  if (numero) { vibrar(); verComanda(numero); }
+  else {
+    showMsg('QR lido, mas sem número de comanda reconhecível. Digite o número na barra de busca.');
+    document.getElementById('busca-comanda')?.focus();
+  }
+}
+async function escanearQrComanda() {
+  pararCameraQr();
+  const detector = await obterDetectorQr();
+  if (!detector) {
+    // Sem leitor nativo nem a foto decodifica: honesto + campo manual.
+    qrErroModal('Este navegador não lê QR code', [
+      'O leitor de QR nativo (BarcodeDetector) não existe neste navegador/aparelho — nem a foto do QR dá para decodificar aqui.',
+      'Use o Chrome atualizado no Android, ou digite o número da comanda na barra de busca.',
+    ]);
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    qrErroModal('Câmera ao vivo indisponível aqui', [
+      'Este navegador não libera vídeo da câmera para a página.',
+      'Fotografe o QR abaixo que eu leio da foto, ou digite o número da comanda.',
+    ], { fotografar: true });
+    return;
+  }
   abrirModal(`<h3>Escanear QR da comanda</h3>
     <p class="muted">Aponte a câmera para o QR code da comanda.</p>
     <video id="qr-video" class="qr-video" playsinline muted></video>
+    ${qrBotaoFoto()}
     <button type="button" class="wide sec" data-acao="cancelarQrComanda">Cancelar</button>`);
   try {
     qrStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' }, audio: false,
     });
-  } catch {
-    qrIndisponivel('Câmera não liberada (permissão negada ou indisponível).');
+  } catch (e) {
+    const info = window.BuscaComanda
+      ? BuscaComanda.mensagemErroCamera(e && e.name)
+      : { titulo: 'Não consegui ligar a câmera', passos: [] };
+    qrErroModal(info.titulo, info.passos, { tentar: true, fotografar: true });
     return;
   }
   const video = document.getElementById('qr-video');
@@ -1233,20 +1276,57 @@ async function escanearQrComanda() {
     try {
       const codigos = await detector.detect(video);
       const texto = codigos && codigos[0] && codigos[0].rawValue;
-      if (texto) {
-        const numero = window.BuscaComanda
-          ? BuscaComanda.extrairNumeroComanda(texto) : null;
-        pararCameraQr();
-        fecharModal(true);
-        if (numero) { vibrar(); verComanda(numero); }
-        else {
-          showMsg('QR lido, mas sem número de comanda reconhecível. Digite o número na barra de busca.');
-          document.getElementById('busca-comanda')?.focus();
-        }
-      }
+      if (texto) qrTextoLido(texto);
     } catch { /* frame ainda não pronto: tenta no próximo ciclo */ }
     lendo = false;
   }, 250);
+}
+// Fallback: foto do QR (câmera de foto do aparelho) decodificada aqui.
+async function fotoQrComanda(el) {
+  const arquivo = el && el.files && el.files[0];
+  if (el) el.value = ''; // permite fotografar de novo o mesmo arquivo
+  if (!arquivo) return;
+  pararCameraQr();
+  const detector = await obterDetectorQr();
+  if (!detector) {
+    qrErroModal('Este navegador não lê QR code', [
+      'Sem o leitor nativo (BarcodeDetector) não dá para decodificar nem a foto.',
+      'Digite o número da comanda na barra de busca.',
+    ]);
+    return;
+  }
+  let bitmap = null;
+  let url = null;
+  try {
+    let fonte;
+    if (typeof createImageBitmap === 'function') {
+      bitmap = await createImageBitmap(arquivo);
+      fonte = bitmap;
+    } else {
+      url = URL.createObjectURL(arquivo);
+      fonte = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+    const codigos = await detector.detect(fonte);
+    const texto = codigos && codigos[0] && codigos[0].rawValue;
+    if (texto) { qrTextoLido(texto); return; }
+    qrErroModal('Não achei QR nessa foto', [
+      'Fotografe de novo, com o QR inteiro no quadro, sem reflexo e sem tremer.',
+      'Ou digite o número da comanda na barra de busca.',
+    ], { tentar: true, fotografar: true });
+  } catch {
+    qrErroModal('Não consegui ler essa foto', [
+      'Tente fotografar de novo, mais de perto e com boa luz.',
+      'Ou digite o número da comanda na barra de busca.',
+    ], { tentar: true, fotografar: true });
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+    if (url) URL.revokeObjectURL(url);
+  }
 }
 function cancelarQrComanda() {
   pararCameraQr();
@@ -3268,6 +3348,7 @@ const ACOES = {
   escolherTipoAbrir: (el) => escolherTipoAbrir(el.dataset.tipo),
   extratoCliente: (el) => extratoCliente(numeroDataset(el, 'id')),
   fechar: (el) => fechar(numeroDataset(el, 'num')),
+  fotoQrComanda: (el) => fotoQrComanda(el),
   fecharDetalhe: () => fecharDetalhe(),
   fecharForm: (el) => fecharForm(numeroDataset(el, 'num')),
   filtrarTrocaRapida: (el) => filtrarTrocaRapida(numeroDataset(el, 'num'), el.value),
