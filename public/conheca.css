@@ -1,0 +1,58 @@
+/* public/conheca.css — CSS da página pública de vendas /conheca,
+   extraído do <style> inline de src/paginas.js sem mudar regras
+   (só /conheca carrega esta folha). Ver docs/FRONTEND.md. */
+*{box-sizing:border-box}html,body{overflow-x:clip}body{font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(900px 480px at 85% -10%,rgba(201,162,39,.16),transparent 60%),radial-gradient(800px 500px at -10% 30%,rgba(64,72,180,.18),transparent 60%),#070812;background-attachment:fixed;color:#f2ecd9;margin:0;line-height:1.55;overflow-wrap:break-word}img,svg{max-width:100%;height:auto}
+a{color:#e8c95a;overflow-wrap:anywhere}.wrap{max-width:1080px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));width:100%}
+header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:4px;color:#c9a227;font-weight:800;min-width:0;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-width:0}
+.logo small{display:block;letter-spacing:2px;font-size:11px;color:#a7a8c8;font-weight:400}
+.btn{display:inline-block;background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;
+ border:0;border-radius:12px;padding:14px 22px;font-size:16px;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.btn.secundario{background:transparent;color:#e8c95a;border:1px solid #c9a227}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;padding:36px 0 56px;align-items:center}
+.hero>*{min-width:0}
+@media(min-width:860px){.hero{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,8vw,52px);line-height:1.08;margin:0 0 16px;overflow-wrap:anywhere}
+.assinatura{color:#c9a227;letter-spacing:3px;font-size:13px;text-transform:uppercase;margin:0 0 14px}
+h1 em{color:#e8c95a;font-style:normal}
+.sub{color:#cfc9b8;font-size:18px;margin:0 0 26px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}.ctas>*{min-width:0}
+.nota{color:#a7a8c8;font-size:14px;margin-top:12px}
+.fone{background:linear-gradient(180deg,#171836,#0b0c1d);border:1px solid rgba(201,162,39,.45);border-radius:28px;padding:16px;max-width:360px;margin:0 auto;width:100%;
+ box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.fone .topo{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#a7a8c8;font-size:12px;margin-bottom:12px}
+.fone .comanda{background:#171836;border:1px solid #2e2f55;border-radius:14px;padding:12px;margin-bottom:12px}
+.fone .comanda b{color:#e8c95a}
+.abas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.aba{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #2e2f55;color:#cfc9b8}
+.aba.ativa{background:#c9a227;color:#1a1607;font-weight:700;border-color:#c9a227}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.prod{background:#171836;border:1px solid #2e2f55;border-radius:12px;padding:10px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.prod b{display:block;color:#e8c95a;margin-top:2px}
+.barra-fixa{background:linear-gradient(180deg,#e8c95a,#c9a227);color:#1a1607;font-weight:800;border-radius:12px;
+ padding:13px;text-align:center}
+section{padding:44px 0}
+h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(24px,6vw,34px);margin:0 0 10px;color:#f2ecd9;overflow-wrap:anywhere}
+h2 em{color:#e8c95a;font-style:normal}
+.lead{color:#cfc9b8;margin:0 0 26px;max-width:720px}
+.cartoes{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:700px){.cartoes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:1000px){.cartoes.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cartao{background:linear-gradient(180deg,#171836,#11122a);border:1px solid #2e2f55;border-top:2px solid rgba(201,162,39,.55);border-radius:16px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.cartao h3{margin:0 0 8px;color:#e8c95a;font-size:18px}
+.cartao p{margin:0;color:#cfc9b8}
+ul.recursos{columns:1;list-style:none;padding:0;margin:0}
+@media(min-width:700px){ul.recursos{columns:2}}
+ul.recursos li{padding:8px 0 8px 26px;position:relative;color:#cfc9b8;break-inside:avoid}
+ul.recursos li:before{content:"✓";position:absolute;left:0;color:#c9a227;font-weight:800}
+.preco{background:#11122a;border:1px solid #c9a227;border-radius:20px;padding:30px 16px;text-align:center;min-width:0}
+.preco .valor{font-size:clamp(24px,7.5vw,44px);font-weight:800;color:#e8c95a;overflow-wrap:anywhere}
+details{background:#11122a;border:1px solid #2e2f55;border-radius:14px;padding:16px 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;color:#f2ecd9}
+details p{color:#cfc9b8;margin:10px 0 0}
+footer{border-top:1px solid #2e2f55;padding:28px 0 calc(40px + env(safe-area-inset-bottom));color:#a7a8c8;font-size:14px;overflow-wrap:anywhere}
+#erro-demo{color:#ff9d9d;min-height:20px;margin-top:10px}
+/* Antes: style inline no mockup e no lead do preço. */
+.subtotal-mock{color:#a7a8c8}
+.lead-centro{margin:0 auto 22px}

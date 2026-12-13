@@ -1,0 +1,46 @@
+/* public/paginas.css — CSS das páginas públicas servidas pelo backend
+   (/cardapio, /termos, /privacidade, /ajuda e cardápio indisponível),
+   extraído dos <style> inline de src/paginas.js sem mudar declarações:
+   cada página marca <body class="pagina-..."> e as regras são escopadas
+   por essa classe. /conheca tem folha própria (public/conheca.css).
+   Sem CSS inline, a CSP fecha sem 'unsafe-inline'. Ver docs/FRONTEND.md. */
+
+/* ---- pagina-indisponivel ---- */
+body.pagina-indisponivel,body.pagina-indisponivel *{box-sizing:border-box}
+html,body.pagina-indisponivel{overflow-x:clip}
+body.pagina-indisponivel{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0;padding:40px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;overflow-wrap:anywhere}
+body.pagina-indisponivel h1{font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}
+
+/* ---- pagina-cardapio ---- */
+body.pagina-cardapio,body.pagina-cardapio *{box-sizing:border-box}
+html,body.pagina-cardapio{overflow-x:clip}
+body.pagina-cardapio{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-width:640px;width:100%}
+body.pagina-cardapio h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;letter-spacing:2px;text-align:center;font-size:clamp(22px,6vw,32px);overflow-wrap:anywhere}
+body.pagina-cardapio h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin:26px 0 8px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}
+body.pagina-cardapio .item{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #2e2f55}
+body.pagina-cardapio .item span{min-width:0;overflow-wrap:anywhere}
+body.pagina-cardapio .item b{color:#e8c95a;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.pagina-cardapio footer{text-align:center;color:#a7a8c8;margin-top:30px;font-size:13px}
+
+/* ---- pagina-legal ---- */
+body.pagina-legal,body.pagina-legal *{box-sizing:border-box}
+html,body.pagina-legal{overflow-x:clip}
+body.pagina-legal{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+body.pagina-legal h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}
+body.pagina-legal h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}
+body.pagina-legal a{color:#e8c95a;overflow-wrap:anywhere}
+body.pagina-legal .preencher{background:#2a2008;border:1px dashed #c9a227;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+
+/* ---- pagina-ajuda ---- */
+body.pagina-ajuda,body.pagina-ajuda *{box-sizing:border-box}
+html,body.pagina-ajuda{overflow-x:clip}
+body.pagina-ajuda{font-family:system-ui,sans-serif;background:#070812;color:#f2ecd9;margin:0 auto;padding:24px max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));max-width:760px;width:100%;line-height:1.55;overflow-wrap:break-word}
+body.pagina-ajuda h1{font-family:Georgia,'Times New Roman',serif;color:#c9a227;font-size:clamp(24px,7vw,36px);overflow-wrap:anywhere}
+body.pagina-ajuda h2{font-family:Georgia,'Times New Roman',serif;color:#e8c95a;margin-top:26px;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid rgba(201,162,39,.38);padding-bottom:4px}
+body.pagina-ajuda a{color:#e8c95a;overflow-wrap:anywhere}
+body.pagina-ajuda ol{padding-left:22px}
+body.pagina-ajuda li{margin:6px 0;overflow-wrap:anywhere}
+
+/* Antes: style inline no rodapé do cardápio e no link de voltar. */
+body.pagina-cardapio .assinatura{color:#c9a227;letter-spacing:2px}
+body.pagina-legal .voltar,body.pagina-ajuda .voltar{margin-top:30px}
