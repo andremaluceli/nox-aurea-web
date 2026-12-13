@@ -75,14 +75,16 @@ const login = (req, l, s) => req('/api/login', null, { login: l, senha: s });
     };
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.1.1', health.status === 200 && health.j.versao === '3.1.1', JSON.stringify(health.j));
+    check('health v3.2.0', health.status === 200 && health.j.versao === '3.2.0', JSON.stringify(health.j));
 
     // ---- /conheca e /ajuda públicas ----
     const conheca = await req('/conheca', null, null, 'GET');
-    check('/conheca 200 com preço piloto, CTA demo e mockup',
+    const conhecaJs = await req('/conheca.js', null, null, 'GET');
+    check('/conheca 200 com preço piloto, CTA demo e mockup (JS externo /conheca.js)',
       conheca.status === 200 && conheca.texto.includes('R$ 79,90–99,90/mês')
-      && conheca.texto.includes('Testar demonstração') && conheca.texto.includes('/api/demo')
-      && conheca.texto.includes('nox-token') && conheca.texto.includes('nox-demo')
+      && conheca.texto.includes('Testar demonstração') && conheca.texto.includes('/conheca.js')
+      && conhecaJs.status === 200 && conhecaJs.texto.includes('/api/demo')
+      && conhecaJs.texto.includes('nox-token') && conhecaJs.texto.includes('nox-demo')
       && conheca.texto.includes('Coquetel Tropical') && conheca.texto.includes('Confirmar lançamento')
       && conheca.texto.includes('Perguntas frequentes') && !conheca.texto.includes('http://') && !conheca.texto.includes('https://'));
     const ajudaPag = await req('/ajuda', null, null, 'GET');
@@ -291,7 +293,7 @@ const login = (req, l, s) => req('/api/login', null, { login: l, senha: s });
 
     // ---- dashboard 7 dias ----
     const dash = await req('/api/dashboard', admin, null, 'GET');
-    const hojeUtc = new Date().toISOString().slice(0, 10);
+    const hojeUtc = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()); // servidor usa fuso America/Sao_Paulo
     check('dashboard vendasUltimos7Dias (7 dias, hoje por último, com venda)',
       dash.status === 200 && dash.j.vendasUltimos7Dias.length === 7
       && dash.j.vendasUltimos7Dias[6].dia === hojeUtc

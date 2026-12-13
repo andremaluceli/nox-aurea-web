@@ -1,6 +1,6 @@
 {
   "name": "nox-aurea-web",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "NOX AUREA standalone — sistema de comandas para bar/casa noturna (fora do Muse)",
   "main": "server.js",
   "engines": {
@@ -18,7 +18,14 @@
     "test:refino": "node test-refino.js",
     "test:concorrencia": "node test-concorrencia.js",
     "test:seguranca": "node test-seguranca.js",
-    "test:all": "node test-all.js"
+    "test:all": "node test-all.js",
+    "test:migracoes": "node test-migracoes.js",
+    "test:observabilidade": "node test-observabilidade.js",
+    "lint": "eslint server.js \"src/**/*.js\" public/app.js public/tema.js public/conheca.js public/fila-offline.js public/sw.js \"test-*.js\" eslint.config.js",
+    "format": "prettier --write eslint.config.js src/config.js src/contexto.js src/tempo.js src/dinheiro.js src/validacao.js src/log.js src/erros.js tsconfig.json",
+    "format:check": "prettier --check eslint.config.js src/config.js src/contexto.js src/tempo.js src/dinheiro.js src/validacao.js src/log.js src/erros.js tsconfig.json",
+    "test:coverage": "c8 --reporter=text --include 'server.js' --include 'src/**/*.js' node test-all.js",
+    "typecheck": "tsc --noEmit --checkJs -p tsconfig.json"
   },
   "keywords": [],
   "author": "",
@@ -27,5 +34,13 @@
     "better-sqlite3": "^13.2.0",
     "express": "^5.3.0",
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "c8": "^12.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
   }
 }

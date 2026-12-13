@@ -1,4 +1,4 @@
-// NOX AUREA v3.1.1 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
+// NOX AUREA v3.2.0 — suíte de SEGURANÇA E CONFIABILIDADE (revisão
 // externa): CSP/headers, senha mínima 8 p/ funcionários, abuso de
 // login em paralelo + throttle persistido após restart do processo,
 // X-Forwarded-For forjado sem trust proxy, super-admin sob abuso,
@@ -74,9 +74,11 @@ async function subir({ dbPath, envExtra = {} } = {}) {
     for (const rota of ['/', '/conheca', '/cardapio', '/ajuda', '/termos', '/privacidade', '/api/health']) {
       const r = await srv.req('GET', rota);
       const csp = r.headers.get('content-security-policy') || '';
-      check(`CSP presente em ${rota}`,
+      check(`CSP fechada em ${rota} (script/style só 'self', sem unsafe-inline/eval)`,
         csp.includes("default-src 'self'") && csp.includes("object-src 'none'")
         && csp.includes("frame-ancestors 'none'") && csp.includes("connect-src 'self'")
+        && csp.includes("script-src 'self';") && csp.includes("style-src 'self';")
+        && !csp.includes('unsafe-inline') && !csp.includes('unsafe-eval')
         && !/https?:/.test(csp), csp.slice(0, 80));
     }
     const home = await srv.req('GET', '/');
@@ -85,6 +87,14 @@ async function subir({ dbPath, envExtra = {} } = {}) {
       && home.headers.get('x-frame-options') === 'DENY'
       && home.headers.get('referrer-policy') === 'no-referrer'
       && (home.headers.get('permissions-policy') || '').includes('camera=()'));
+    // HTML servido sem nada inline: é o que permite a CSP acima fechar.
+    for (const rota of ['/', '/conheca', '/cardapio', '/ajuda', '/termos', '/privacidade']) {
+      const r = await srv.req('GET', rota);
+      check(`sem inline em ${rota} (sem <style>, script sem src, handler ou style=)`,
+        !r.texto.includes('<style') && !/<script(?![^>]*\ssrc=)/.test(r.texto)
+        && !/\son(click|change|input|keydown|pointerdown|pointerup|pointerleave|pointercancel|contextmenu)=/.test(r.texto)
+        && !/\sstyle="/.test(r.texto));
+    }
     check('health público não vaza caminho do banco',
       !(await srv.req('GET', '/api/health')).texto.includes(dbPath));
 
@@ -238,7 +248,7 @@ async function subir({ dbPath, envExtra = {} } = {}) {
       check('após restart, throttle de login continua (persistido no banco)',
         aposRestart.status === 429, String(aposRestart.status));
       const health = await srv2.req('GET', '/api/health');
-      check('servidor reiniciado saudável v3.1.1', health.j.ok === true && health.j.versao === '3.1.1');
+      check('servidor reiniciado saudável v3.2.0', health.j.ok === true && health.j.versao === '3.2.0');
     } finally {
       await srv2.parar(true);
     }

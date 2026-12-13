@@ -107,7 +107,7 @@ async function comandaFechada(req, token, produto, clienteNome) {
     const superH = { 'x-super-admin-token': SUPER };
 
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
+    check('health v3.2.0', health.j.versao === '3.2.0', JSON.stringify(health.j));
 
     // Onboarding: sem aceite não cria; com tudo, cria bar+admin+equipe+demo.
     const semAceite = await req('/api/setup', null,
@@ -174,7 +174,7 @@ async function comandaFechada(req, token, produto, clienteNome) {
       { nome: 'EXCLUSIVO-A', categoria: 'DOSE', precoCentavos: 1111, estoque: 10, estoqueMinimo: 1 })).j;
     const prodB = (await req('/api/produtos', adminB,
       { nome: 'EXCLUSIVO-B', categoria: 'DOSE', precoCentavos: 2222, estoque: 10, estoqueMinimo: 1 })).j;
-    const clienteA = (await req('/api/clientes', adminA,
+    const _clienteA = (await req('/api/clientes', adminA,
       { nome: 'Cliente EXCLUSIVO-A', limiteFiadoCentavos: 50000 })).j;
     const clienteB = (await req('/api/clientes', adminB,
       { nome: 'Cliente EXCLUSIVO-B', limiteFiadoCentavos: 50000 })).j;
@@ -484,10 +484,11 @@ async function comandaFechada(req, token, produto, clienteNome) {
 
     // UI servida traz onboarding e configuração de NFC-e.
     const home = await req('/', null, null, 'GET');
+    const appJsSrv = await req('/app.js', null, null, 'GET');
     check('UI: onboarding (nome do bar, aceite, demonstração) e NFC-e nas configurações',
       home.texto.includes('setup-bar') && home.texto.includes('setup-aceite')
-      && home.texto.includes('dados de demonstração') && home.texto.includes('nfce-ativo')
-      && home.texto.includes('NOX AUREA v3.1.1'));
+      && home.texto.includes('dados de demonstração') && appJsSrv.texto.includes('nfce-ativo')
+      && home.texto.includes('NOX AUREA v3.2.0'));
     srv.proc.kill();
 
     // ===== 8) Migração de banco pré-multi sintético com dados =====

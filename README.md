@@ -1,4 +1,4 @@
-# NOX AUREA standalone — sistema de comandas multi-bar (v3.1.1)
+# NOX AUREA standalone — sistema de comandas multi-bar (v3.2.0)
 
 Sistema de comandas para bar / casa noturna, fora do Muse: Node 24 +
 Express + SQLite, frontend mobile-first/PWA sem CDN. Desde a FASE 4
@@ -13,7 +13,15 @@ pessoas no lugar de logins longos e valores monetários sem quebra. A
 **v3.1.0** é o refinamento "noite dourada": identidade tinta/dourado/
 serifa no app, páginas públicas e PWA (ícones PNG p/ iOS), tema claro
 quente, e auditoria completa de bugs (frontend + backend) com
-correções e regressões — ver seção própria abaixo.
+correções e regressões — ver seção própria abaixo. A **v3.1.1** foi a
+rodada de confiabilidade (RC1). A **v3.2.0** é a elevação sênior de
+engenharia, sem mudar comportamento nem regras: backend modularizado
+(`server.js` só compõe; fundação em `src/`, rotas em `src/rotas/`),
+frontend sem código inline com CSP fechada (sem `'unsafe-inline'`),
+migrações de schema versionadas, observabilidade (log JSON +
+request-id + health/readiness), ESLint/Prettier seletivo/tipos via
+JSDoc no CI e documentação de arquitetura. Ver
+`docs/ARQUITETURA.md` e os ADRs em `docs/adr/`.
 Manual da equipe: `MANUAL.md`. Como vender e implantar num bar novo:
 `VENDA.md`.
 
@@ -444,6 +452,9 @@ ou vazio). Para usar outro banco: `DB_PATH=/tmp/teste.db npm start`.
 | `NOX_DEMO_MAX_ATIVAS` | (opcional, v3) Teto de demonstrações ativas ao mesmo tempo. Padrão 30. |
 | `NOX_DEMO_MAX_POR_IP` | (opcional, v3) Teto de demos criadas por IP. Padrão 5. |
 | `NOX_DEMO_ENTRAR_MAX_POR_IP` | (opcional, v3) Teto de entradas na demo por IP. Padrão 30. |
+| `NOX_FUSO_HORAS` | (opcional) Fuso do relógio do bar p/ dia/mês de relatório e comissão. Padrão −3. |
+| `NOX_TRUST_PROXY` | `1` só atrás de UM proxy conhecido (Render/Caddy): IP real p/ throttles. Sem isso, X-Forwarded-For é ignorado. |
+| `NOX_BACKUP_DIR` | (opcional) Liga o backup automático do banco nessa pasta (rotação `NOX_BACKUP_MANTER`=14, intervalo `NOX_BACKUP_INTERVALO_HORAS`=24, cópia externa `NOX_BACKUP_COPIA_DIR`). |
 
 ## Primeiro acesso — criar o admin (sem senha padrão)
 
@@ -463,8 +474,9 @@ Bar com trial vencido/desativado bloqueia o login sem apagar dados.
 Rodada de confiabilidade a partir de revisão externa, sem mudar
 visual nem regras comerciais:
 
-- **Comando único + CI**: `npm run test:all` (512 checks) e GitHub
-  Actions em push/PR na `main`.
+- **Comando único + CI**: `npm run test:all` e GitHub Actions em
+  push/PR na `main` (na v3.2.0: 552 checks, 12 suítes, com lint,
+  formatação e tipos antes dos testes — ver "Testar" abaixo).
 - **Concorrência provada** (`test-concorrencia.js`): lançamentos e
   fechamentos simultâneos, mesma chave de idempotência em paralelo,
   estoque escasso sem ficar negativo, transferência/junção
@@ -479,9 +491,9 @@ visual nem regras comerciais:
   derrubadas, exceto a do admin que restaurou), nunca escrita
   parcial. Com backup automático ligado, um snapshot pré-restore é
   gravado antes.
-- **Segurança**: CSP em todas as páginas/API (tudo `'self'`; falta
-  tirar o `'unsafe-inline'` de script/estilo — plano em
-  `docs/PLANO-MODULARIZACAO.md`), senha mínima de **8** para todos
+- **Segurança**: CSP em todas as páginas/API (tudo `'self'`; na
+  v3.2.0 o `'unsafe-inline'` de script/estilo foi removido — ver
+  `docs/FRONTEND.md`), senha mínima de **8** para todos
   os perfis (senhas antigas continuam valendo), throttle de login
   por IP **persistido no banco** (restart não zera), isolamento
   multiempresa com sondas ampliadas (IDs, listas, CSV, backup,
@@ -503,26 +515,33 @@ visual nem regras comerciais:
 ## Testar (sempre banco temporário, nunca o banco entregue)
 
 ```bash
-npm run test:all          # TUDO de uma vez (512 checks, 10 suítes) — mesmo comando do CI
-npm run test:seguranca    # v3.1.1 segurança/confiabilidade (27 checks: CSP, abuso de login, isolamento, backup)
-npm run test:concorrencia # v3.1.1 concorrência (24 checks: simultâneos, idempotência, restore)
-npm run test:refino       # v3.1.0 refinamento noite dourada (73 checks: frontend + backend)
-npm run test:layout       # v3.0.1 layout celular (40 checks: CSS, larguras, nomes, páginas)
+npm run test:all          # TUDO de uma vez (552 checks, 12 suítes) — mesmo comando do CI
+npm run lint              # ESLint: server.js, src/**, public/*.js, testes
+npm run format:check      # Prettier no escopo seletivo (módulos puros; ver docs/ARQUITETURA.md)
+npm run typecheck         # tsc --checkJs strict nos módulos puros com JSDoc
+npm run test:coverage     # test:all sob c8 (cobertura de server.js + src/**)
+npm run test:observabilidade # log JSON, request-id, health/ready, shutdown (16 checks)
+npm run test:migracoes    # migrações versionadas com banco antigo (14 checks)
+npm run test:seguranca    # segurança/confiabilidade (33 checks: CSP sem inline, abuso de login, isolamento, backup)
+npm run test:concorrencia # concorrência (24 checks: simultâneos, idempotência, restore)
+npm run test:refino       # refinamento noite dourada (73 checks: frontend + backend)
+npm run test:layout       # layout celular (44 checks: CSS, larguras, nomes, frontend externo/delegação)
 npm run test:final        # v3.0.0 final (80 checks: atalhos, rodada, desfazer, demo, ajuda, /conheca)
 npm run test:fase4        # FASE 4 multi-estabelecimento (50 checks, servidores próprios)
 npm run test:fase3        # FASE 3 offline (40 checks)
 npm run test:fase2        # FASE 2 operação (82 checks)
-npm run test:profissional # FASE 1 segurança (40 checks)
+npm run test:profissional # FASE 1 segurança (41 checks)
 DB_PATH=/tmp/nox-test.db PORT=3001 npm start &
 BASE=http://localhost:3001 npm test   # API base (55 checks)
 ```
 
-Total: **512 checks** (55 + 41 + 82 + 40 + 50 + 80 + 40 + 73 + 24 + 27),
-todos em bancos temporários — nunca no banco entregue/real.
-`npm run test:all` sobe o servidor temporário, roda as 10 suítes,
+Total: **552 checks** (55 + 41 + 82 + 40 + 50 + 80 + 44 + 73 + 24 + 33
++ 14 + 16), todos em bancos temporários — nunca no banco entregue/real.
+`npm run test:all` sobe o servidor temporário, roda as 12 suítes,
 encerra tudo e sai com erro se algo falhar. O GitHub Actions
-(`.github/workflows/test.yml`, Node 24 + `npm ci`) roda o mesmo
-comando em push/PR na `main`.
+(`.github/workflows/test.yml`, Node 24 + `npm ci`) roda, nesta ordem,
+`lint` → `format:check` → `typecheck` → `test:all` em push/PR na
+`main`.
 
 O teste cria admin, garçom, caixa e portaria, verifica o catálogo v2
 (52 produtos, todos os preços, opções e o Coquetel Crystal ausente),
@@ -542,35 +561,43 @@ troco R$ 63,50). Todos os testes passaram (banco de teste, não o entregue).
 
 ## Arquivos principais
 
-- `server.js` — API REST + SQLite (todas as regras e permissões;
-  4.005 linhas na v3.1.0)
-- `public/index.html` — frontend mobile-first/PWA (223.669 bytes:
-  identidade noite dourada escura/clara, lançador ultra-rápido,
-  abertura rápida, caixa guiado, dashboard, ajuda/tour, demo)
-- `public/manifest.json` (883 bytes) + `public/sw.js` (2.952 bytes,
-  cache `nox-aurea-v10`) — PWA com casca offline (rede primeiro com
-  timeout, só a casca entra no cache, API fora do cache)
+Estrutura completa e responsabilidades em `docs/ARQUITETURA.md`;
+decisões em `docs/adr/`; migrações em `docs/MIGRACOES.md`; frontend em
+`docs/FRONTEND.md`.
+
+- `server.js` — só composição (~260 linhas): monta `deps`, registra as
+  rotas na ordem histórica, CSP/headers, fallback SPA, shutdown gracioso
+- `src/*.js` — fundação: `config`, `contexto` (AsyncLocalStorage),
+  `tempo`, `dinheiro` (centavos), `validacao`, `log`, `erros`, `banco`
+  (conexão SQLite única), `schema` (migrações versionadas),
+  `config-casa`, `estabelecimentos`, `catalogo`, `seguranca` (PBKDF2),
+  `auth`, `backup`, `nfce`, `paginas` (HTML público)
+- `src/rotas/*.js` — rotas por domínio: `auth-rotas`, `produtos`,
+  `comandas`, `garcom`, `fechamento`, `clientes`, `gestao`, `publico`,
+  `admin-sistema`
+- `public/index.html` — casca do app (~10 KB, só referências externas);
+  `public/app.js` + `public/app.css` — frontend "noite dourada"
+  (delegação `data-acao`, sem inline); `public/tema.js` (tema/fonte sem
+  flash), `public/fila-offline.js` (fila offline pura),
+  `public/paginas.css`, `public/conheca.css`/`conheca.js`
+- `public/manifest.json` + `public/sw.js` (cache `nox-aurea-v12`) — PWA
+  com casca offline (rede primeiro com timeout, API fora do cache)
 - `public/icon.svg`, `public/icon-192.svg`, `public/icon-512.svg` +
   `public/icon-192.png`, `public/icon-512.png`,
   `public/icon-maskable-512.png` — ícones do PWA (PNG p/ iOS)
-- `public/fila-offline.js` — lógica pura da fila offline de
-  lançamentos (navegador + testes em Node)
-- `test-api.js` — teste automatizado da API (55 checks)
-- `test-profissional.js` — teste da FASE 1 (40 checks)
-- `test-fase2.js` — teste da FASE 2 (82 checks)
-- `test-fase3.js` — teste da FASE 3 (40 checks)
-- `test-fase4.js` — teste da FASE 4 multi-estabelecimento (50 checks)
-- `test-final.js` — teste da v3.0.0 (80 checks)
-- `test-layout.js` — regressão de layout da v3.0.1 (40 checks)
-- `test-refino.js` — refinamento v3.1.0 (73 checks)
-- `test-concorrencia.js` — concorrência/idempotência v3.1.1 (24 checks)
-- `test-seguranca.js` — segurança/confiabilidade v3.1.1 (27 checks)
-- `test-all.js` — comando único das 10 suítes (`npm run test:all`)
-- `.github/workflows/test.yml` — CI: Node 24, `npm ci`, `test:all`
-- `docs/` — rascunhos comerciais (contrato SaaS, suporte, backup,
-  LGPD, encerramento) p/ revisão jurídica + plano de modularização
-- `estudo/` — servidor e interface comentados linha de estudo
-  (`[ESTUDO]`), guia de leitura no `estudo/README.md`
+- `test-*.js` — 12 suítes (552 checks); `test-all.js` é o comando único
+  (`npm run test:all`)
+- `eslint.config.js`, `.prettierrc.json`, `tsconfig.json` — qualidade:
+  lint, formatação seletiva e tipos via JSDoc (ver `docs/ARQUITETURA.md`)
+- `.github/workflows/test.yml` — CI: Node 24, `npm ci`, lint →
+  format:check → typecheck → test:all
+- `docs/` — arquitetura, ADRs, migrações, frontend + rascunhos
+  comerciais (contrato SaaS, suporte, backup, LGPD, encerramento) p/
+  revisão jurídica
+- `deploy/oracle/` — implantação na Oracle Always Free (systemd, Caddy,
+  backup diário, update com rollback); `render.yaml` — Blueprint Render
+- `estudo/` — código comentado p/ estudo (`[ESTUDO]`), guia de leitura
+  no `estudo/README.md`
 - `MANUAL.md` — manual da equipe do bar (portaria/garçom/caixa/admin)
 - `VENDA.md` — implantação em bar novo, super-admin, custos, preço,
   piloto, NFC-e e checklist do dono

@@ -52,8 +52,10 @@ async function subirServidor(dbPath) {
 
 (async () => {
   // ============ 1) auditoria estática do frontend ============
-  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+  const casca = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+  const html = casca + '\n' + appJs; // strings do frontend (casca + JS externo)
+  const css = fs.readFileSync(path.join(__dirname, 'public', 'app.css'), 'utf8');
   const regra = (sel) => {
     const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'));
     return m ? m[1] : '';
@@ -110,9 +112,35 @@ async function subirServidor(dbPath) {
       .every(sel => regra(sel).includes('safe-area-inset')));
   check('media 380/340 depois das regras-base (vence a cascata)',
     css.indexOf('@media (max-width:380px){\n  .card') > css.indexOf('.prod{width:100%'));
-  check('versão 3.1.0 no frontend', html.includes('NOX AUREA v3.1.1') && !html.includes('NOX AUREA v3.0.1'));
+  check('versão 3.2.0 no frontend', html.includes('NOX AUREA v3.2.0') && !html.includes('NOX AUREA v3.0.1'));
   check('abas do garçom na ordem e sem lista enorme (regressão de regra)',
     html.includes("'Coquetel Tropical'") || html.includes('Coquetel Tropical'));
+  // ---- frontend externo + delegação (CSP sem 'unsafe-inline') ----
+  check('casca sem CSS/JS inline: só referências externas (tema/app.css/fila/app.js)',
+    !casca.includes('<style') && !/<script(?![^>]*\ssrc=)/.test(casca)
+    && casca.includes('<script src="/tema.js"></script>')
+    && casca.includes('<link rel="stylesheet" href="/app.css">')
+    && casca.includes('<script src="/fila-offline.js"></script>')
+    && casca.includes('<script src="/app.js"></script>')
+    && casca.indexOf('/tema.js') < casca.indexOf('/app.css')
+    && casca.indexOf('/fila-offline.js') < casca.indexOf('/app.js'));
+  check('zero handler/style inline no frontend (delegação data-acao + utilitários u-*)',
+    !/\son(click|change|input|keydown|pointerdown|pointerup|pointerleave|pointercancel|contextmenu)=/.test(html)
+    && !/\sstyle="/.test(html)
+    && html.includes('const ACOES = {') && html.includes("data-acao-pointerleave")
+    && html.includes('data-largura-pct') && html.includes('aplicarLargurasBarras'));
+  const usadasAcao = [...html.matchAll(/data-acao(?:-[a-z]+)?="([A-Za-z]+)"/g)].map(m => m[1]);
+  const usadasFn = [...html.matchAll(/data-fn="([A-Za-z]+)"/g)].map(m => m[1]);
+  const blocoAcoes = appJs.slice(appJs.indexOf('const ACOES = {'));
+  const registradas = new Set([...blocoAcoes.matchAll(/^  ([A-Za-z]+):/gm)].map(m => m[1]));
+  check('toda data-acao/data-fn usada existe no registro ACOES (nenhum botão morto)',
+    usadasAcao.length >= 80 && usadasFn.length >= 20
+    && usadasAcao.every(a => registradas.has(a)) && usadasFn.every(f => registradas.has(f)),
+    `acoes=${new Set(usadasAcao).size} fn=${new Set(usadasFn).size} registradas=${registradas.size}`);
+  const utilsUsadas = [...new Set([...html.matchAll(/\b(u-[a-z0-9-]+)\b/g)].map(m => m[1]))];
+  check('toda classe utilitária u-* usada está definida no app.css',
+    utilsUsadas.length >= 20 && utilsUsadas.every(u => css.includes('.' + u + '{')),
+    utilsUsadas.join(','));
 
   // ============ 2) modelo aritmético 320/360/390/430 ============
   for (const w of [320, 360, 390, 430]) {
@@ -150,7 +178,7 @@ async function subirServidor(dbPath) {
       return { status: r.status, j, texto };
     };
     const health = await req('/api/health', null, null, 'GET');
-    check('health v3.1.1', health.status === 200 && health.j.versao === '3.1.1', JSON.stringify(health.j));
+    check('health v3.2.0', health.status === 200 && health.j.versao === '3.2.0', JSON.stringify(health.j));
 
     const nomeBarLongo = 'Bar ' + 'NomeMuitoLongoSemEspaco'.repeat(2); // 52 chars
     const setup = await req('/api/setup', null, {
@@ -213,28 +241,37 @@ async function subirServidor(dbPath) {
 
     const estab = await req('/api/estabelecimento', admin, null, 'GET');
     const slug = (estab.j.estabelecimento || estab.j).slug;
+    const paginasCss = await req('/paginas.css', null, null, 'GET');
+    const conhecaCss = await req('/conheca.css', null, null, 'GET');
     const cardapio = await req('/cardapio/' + slug, null, null, 'GET');
-    check('cardápio público: dinheiro com milhar e CSS anti-corte',
+    check('cardápio público: dinheiro com milhar e CSS anti-corte (externo /paginas.css)',
       cardapio.status === 200 && cardapio.texto.includes('R$ 12.345,67')
-      && cardapio.texto.includes('min-width:0') && cardapio.texto.includes('white-space:nowrap')
-      && cardapio.texto.includes('viewport-fit=cover') && cardapio.texto.includes('overflow-wrap:anywhere'));
+      && cardapio.texto.includes('/paginas.css') && !cardapio.texto.includes('<style')
+      && paginasCss.texto.includes('min-width:0') && paginasCss.texto.includes('white-space:nowrap')
+      && cardapio.texto.includes('viewport-fit=cover') && paginasCss.texto.includes('overflow-wrap:anywhere'));
     const conheca = await req('/conheca', null, null, 'GET');
-    check('/conheca: preço que cabe em 320px e grids minmax(0,1fr)',
-      conheca.status === 200 && conheca.texto.includes('clamp(24px,7.5vw,44px)')
-      && conheca.texto.includes('minmax(0,1fr)') && conheca.texto.includes('viewport-fit=cover')
+    check('/conheca: preço que cabe em 320px e grids minmax(0,1fr) (externo /conheca.css)',
+      conheca.status === 200 && conheca.texto.includes('/conheca.css') && !conheca.texto.includes('<style')
+      && conhecaCss.texto.includes('clamp(24px,7.5vw,44px)')
+      && conhecaCss.texto.includes('minmax(0,1fr)') && conheca.texto.includes('viewport-fit=cover')
       && conheca.texto.includes('R$ 79,90–99,90/mês'));
     const termos = await req('/termos', null, null, 'GET');
-    check('/termos: h1 clamp + overflow-wrap + safe-area',
-      termos.status === 200 && termos.texto.includes('clamp(24px,7vw,36px)')
-      && termos.texto.includes('overflow-wrap:anywhere') && termos.texto.includes('safe-area-inset'));
+    check('/termos: h1 clamp + overflow-wrap + safe-area (externo /paginas.css)',
+      termos.status === 200 && termos.texto.includes('/paginas.css') && !termos.texto.includes('<style')
+      && paginasCss.texto.includes('clamp(24px,7vw,36px)')
+      && paginasCss.texto.includes('overflow-wrap:anywhere') && paginasCss.texto.includes('safe-area-inset'));
     const ajuda = await req('/ajuda', null, null, 'GET');
-    check('/ajuda: ol contida + overflow-wrap',
-      ajuda.status === 200 && ajuda.texto.includes('ol{padding-left:22px}')
-      && ajuda.texto.includes('overflow-wrap:anywhere'));
+    check('/ajuda: ol contida + overflow-wrap (externo /paginas.css)',
+      ajuda.status === 200 && ajuda.texto.includes('/paginas.css') && !ajuda.texto.includes('<style')
+      && paginasCss.texto.includes('ol{padding-left:22px}')
+      && paginasCss.texto.includes('overflow-wrap:anywhere'));
     const home = await req('/', null, null, 'GET');
-    check('home serve v3.1.1 sem translateX(-50%)',
-      home.status === 200 && home.texto.includes('NOX AUREA v3.1.1')
-      && !home.texto.includes('translateX(-50%)') && home.texto.includes('surgir-barra'));
+    const appCssSrv = await req('/app.css', null, null, 'GET');
+    check('home serve v3.2.0 sem translateX(-50%) (CSS externo /app.css)',
+      home.status === 200 && home.texto.includes('NOX AUREA v3.2.0')
+      && home.texto.includes('/app.css') && home.texto.includes('/app.js')
+      && appCssSrv.status === 200 && !appCssSrv.texto.includes('translateX(-50%)')
+      && appCssSrv.texto.includes('surgir-barra'));
   } finally {
     for (const srv of servidores) { try { srv.proc.kill(); } catch { /* já morreu */ } }
     fs.rmSync(tmp, { recursive: true, force: true });

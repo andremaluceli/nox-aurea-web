@@ -19,8 +19,10 @@ function check(nome, cond, extra = '') {
   if (!cond) falhas++;
 }
 
-const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+const casca = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const appJs = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+const html = casca + '\n' + appJs; // frontend = casca + JS externo (sem inline)
+const css = fs.readFileSync(path.join(__dirname, 'public', 'app.css'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'manifest.json'), 'utf8'));
 
@@ -59,9 +61,11 @@ check('estado offline chaveado por login (donoLogin)',
   html.includes('donoLogin') && html.includes('mesmoDono'));
 check('logout limpa comandas/produtos do cache offline',
   (html.match(/est\.comandas = \[\]; est\.produtos = \[\]/g) || []).length === 2);
-check('guard anti duplo-toque nas ações que criam/fecham',
-  html.includes('async function comGuard') && html.includes('comGuard(this, abrirComanda)')
-  && html.includes('comGuard(this, fechar,') && html.includes('comGuard(this, login)'));
+check('guard anti duplo-toque nas ações que criam/fecham (delegação data-acao)',
+  html.includes('async function comGuard')
+  && html.includes('data-acao="comGuard" data-fn="abrirComanda"')
+  && html.includes('data-acao="comGuard" data-fn="fechar"')
+  && html.includes('data-acao="comGuard" data-fn="login"'));
 check('sync da fila: flag síncrona antes do await + retry com backoff',
   html.includes('sincronizandoFila = true; // SINCRONO') && html.includes('agendarRetryFila'));
 check('fila persiste com merge entre abas (filaRemovidas)',
@@ -76,8 +80,9 @@ check('favorito offline vira pendente reenviável',
 check('quantidade não passa do estoque (tetoQtd)', html.includes('function tetoQtd()'));
 check('toque longo suprime o próximo clique sem janela de tempo',
   html.includes('toqueLongoSuprimirClique') && !html.includes('toqueLongoDisparouEm'));
-check('mistura sem interpolar em onclick (XSS): data-opcao + dataset',
-  html.includes('escolherOpcao(this.dataset.opcao') && html.includes('data-opcao-atalho')
+check('mistura sem interpolar em handler inline (XSS): data-opcao + delegação',
+  html.includes('data-acao="escolherOpcao"') && html.includes('el.dataset.opcao')
+  && html.includes('data-opcao-atalho') && !/on(click|change|input)=/.test(html)
   && !html.includes("replace(/'/g"));
 check('caixa valida recebido/parcelas/inventário vazio',
   html.includes('Valor recebido menor que o total') && html.includes('somaParcelas !== totalFechar')
@@ -107,12 +112,12 @@ check('preço/total grandes com clamp e nowrap (não estouram nem quebram)',
 check('trust proxy só com env explícita ou plataforma Render',
   fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')
     .includes("process.env.NOX_TRUST_PROXY === '1' || process.env.RENDER === 'true'"));
-check('versão 3.1.0 no frontend', html.includes('NOX AUREA v3.1.1') && !html.includes('NOX AUREA v3.0.1'));
+check('versão 3.2.0 no frontend', html.includes('NOX AUREA v3.2.0') && !html.includes('NOX AUREA v3.0.1'));
 check('rótulos associados aos campos (acessibilidade)', html.includes('function associarRotulos'));
 
 // ---- PWA ----
-check('service worker cache v10 com timeout e whitelist da casca',
-  sw.includes("const CACHE = 'nox-aurea-v10'") && sw.includes('AbortController')
+check('service worker cache v12 com timeout e whitelist da casca (app.js/app.css/tema.js)',
+  sw.includes("const CACHE = 'nox-aurea-v12'") && sw.includes("'/app.js'") && sw.includes("'/app.css'") && sw.includes("'/tema.js'") && sw.includes('AbortController')
   && sw.includes('ehCasca') && sw.includes('e.waitUntil'));
 check('manifest noite dourada com ícones PNG (iOS) + maskable',
   manifest.theme_color === '#0b0c1d' && manifest.background_color === '#070812'
@@ -173,7 +178,7 @@ const ontemLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
   const srv = await subir();
   try {
     const health = await srv.req('GET', '/api/health');
-    check('health v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
+    check('health v3.2.0', health.j.versao === '3.2.0', JSON.stringify(health.j));
     const setup = await srv.req('POST', '/api/setup', { corpo: {
       nomeBar: 'Bar Refino', nome: 'Dono', login: 'admin', senha: 'admin12345', aceiteTermos: true,
       usuariosPadrao: [

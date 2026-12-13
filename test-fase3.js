@@ -146,7 +146,7 @@ function clienteHttp(base) {
       const srvCopia = await subirServidor(copia); servidores.push(srvCopia);
       const reqC = clienteHttp(srvCopia.base);
       const health = await reqC('/api/health', null, null, 'GET');
-      check('cópia do banco real: servidor sobe na v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
+      check('cópia do banco real: servidor sobe na v3.2.0', health.j.versao === '3.2.0', JSON.stringify(health.j));
       await reqC('/api/setup', null, { nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true });
       const adminC = await reqC.login('admin', 'admin123');
       const prodC = await reqC('/api/produtos', adminC, null, 'GET');
@@ -331,21 +331,23 @@ function clienteHttp(base) {
 
     // ============ 5) Peças do offline via HTTP ============
     const home = await req('/', null, null, 'GET');
+    const appJsSrv = await req('/app.js', null, null, 'GET');
+    const frontend = home.texto + appJsSrv.texto; // casca + JS externo (sem inline)
     check('offline: tela traz banner, fila, contador e botão de novo código',
-      home.status === 200
+      home.status === 200 && appJsSrv.status === 200
       && home.texto.includes('id="banner-offline"')
       && home.texto.includes('id="fila-offline"')
-      && home.texto.includes('Sem conexão — lançamentos serão enviados ao reconectar')
-      && home.texto.includes('Lançamentos pendentes neste aparelho')
-      && home.texto.includes('Tentar enviar agora')
-      && home.texto.includes('chaveIdempotencia')
-      && home.texto.includes('/fila-offline.js')
-      && home.texto.includes('Gerar novo código de recuperação')
-      && home.texto.includes('NOX AUREA v3.1.1'));
+      && frontend.includes('Sem conexão — lançamentos serão enviados ao reconectar')
+      && frontend.includes('Lançamentos pendentes neste aparelho')
+      && frontend.includes('Tentar enviar agora')
+      && frontend.includes('chaveIdempotencia')
+      && home.texto.includes('/fila-offline.js') && home.texto.includes('/app.js')
+      && frontend.includes('Gerar novo código de recuperação')
+      && home.texto.includes('NOX AUREA v3.2.0'));
     const sw = await req('/sw.js', null, null, 'GET');
-    check('offline: service worker v10, rede primeiro, API fora do cache, casca com a fila',
-      sw.status === 200 && sw.texto.includes("nox-aurea-v10")
-      && sw.texto.includes('/fila-offline.js')
+    check('offline: service worker v11, rede primeiro, API fora do cache, casca com fila+app.js+app.css',
+      sw.status === 200 && sw.texto.includes("nox-aurea-v12")
+      && sw.texto.includes('/fila-offline.js') && sw.texto.includes('/app.js') && sw.texto.includes('/app.css')
       && (sw.texto.includes("includes('/api/')") || sw.texto.includes("startsWith('/api/')"))
       && /REDE PRIMEIRO|rede primeiro/i.test(sw.texto));
     const filaJs = await req('/fila-offline.js', null, null, 'GET');

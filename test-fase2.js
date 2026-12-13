@@ -84,7 +84,7 @@ function clienteHttp(base) {
       const srv = await subirServidor(copia); servidores.push(srv);
       const req = clienteHttp(srv.base);
       const health = await req('/api/health', null, null, 'GET');
-      check('cópia do banco real: servidor sobe na v3.1.1', health.j.versao === '3.1.1', JSON.stringify(health.j));
+      check('cópia do banco real: servidor sobe na v3.2.0', health.j.versao === '3.2.0', JSON.stringify(health.j));
       await req('/api/setup', null, { nome: 'Admin', login: 'admin', senha: 'admin123', aceiteTermos: true });
       const admin = await req.login('admin', 'admin123');
       const prod = await req('/api/produtos', admin, null, 'GET');
@@ -274,8 +274,11 @@ function clienteHttp(base) {
       ticket.j.itens.length === 2 && ticket.texto.includes('Morango') && !/Centavos|preco/i.test(ticket.texto),
       ticket.texto.slice(0, 200));
     const home = await req('/', null, null, 'GET');
-    check('impressão: página tem CSS @media print 80mm e mapa de comandas',
-      home.texto.includes('@media print') && home.texto.includes('80mm') && home.texto.includes('Mapa de comandas'));
+    const appCssSrv = await req('/app.css', null, null, 'GET');
+    const appJsSrv = await req('/app.js', null, null, 'GET');
+    check('impressão: CSS externo tem @media print 80mm e JS tem mapa de comandas',
+      home.texto.includes('/app.css') && appCssSrv.texto.includes('@media print')
+      && appCssSrv.texto.includes('80mm') && appJsSrv.texto.includes('Mapa de comandas'));
 
     // ---- B: taxa padrão da config reflete no fechamento ----
     await req('/api/configuracoes', admin, { taxaServicoPadraoPercentual: 12 }, 'PUT');
