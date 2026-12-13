@@ -71,7 +71,7 @@
         <button type="button" class="sec" data-acao="comGuard" data-fn="entrarDemo">▶ Testar demonstração (sem cadastro)</button>
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
-      <p class="muted versao-app u-mt-10 u-centro">NOX AUREA v3.2.0</p>
+      <p class="muted versao-app u-mt-10 u-centro">NOX AUREA v3.3.0</p>
     </div>
   </section>
 
@@ -89,7 +89,7 @@
         <a href="/conheca">Conhecer o NOX AUREA</a>
       </div>
       <p class="muted u-mt-12 u-centro"><a href="/termos" target="_blank">Termos de Uso</a> • <a href="/privacidade" target="_blank">Privacidade</a></p>
-      <p class="muted versao-app u-mt-10 u-centro">NOX AUREA v3.2.0</p>
+      <p class="muted versao-app u-mt-10 u-centro">NOX AUREA v3.3.0</p>
     </div>
   </section>
 
@@ -120,6 +120,15 @@
         <label>Observação (opcional)</label><input id="ab-obs">
         <button class="wide" data-acao="comGuard" data-fn="abrirComanda">Abrir comanda</button>
       </div>
+      <div class="busca-comanda" role="search">
+        <input type="search" id="busca-comanda" inputmode="search" autocomplete="off"
+          placeholder="Nº da comanda ou nome" aria-label="Buscar comanda por número ou nome"
+          data-acao-input="buscaComanda" data-acao-keydown="buscaComandaTecla">
+        <button type="button" class="busca-comanda-abrir" data-acao="abrirComandaBuscada"
+          aria-label="Abrir a comanda do número digitado">Abrir</button>
+        <button type="button" class="sec busca-comanda-qr" data-acao="escanearQrComanda"
+          aria-label="Escanear QR code da comanda">📷 QR</button>
+      </div>
       <div id="lista-comandas"></div>
       <div id="detalhe" class="hidden"></div>
     </div>
@@ -141,6 +150,7 @@
 <div id="tour" class="hidden" role="dialog" aria-label="Tour guiado"></div>
 <div id="print-area"></div>
 <script src="/fila-offline.js"></script>
+<script src="/busca-comanda.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

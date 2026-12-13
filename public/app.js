@@ -345,6 +345,7 @@ const AJUDA_LOCAL = {
       'Toque em "+ Abrir comanda" e escolha o tipo (Mesa, Quarto, Balcão ou Cliente).',
       'Toque no número da mesa/quarto ou escreva o nome — nome é opcional.',
       'A comanda aberta aparece no mapa; o garçom lança os itens nela.',
+      'Na barra "Nº da comanda ou nome": nome filtra a lista, número + Abrir abre direto, e 📷 QR lê o QR da comanda pela câmera.',
       'Comandas antigas mudam de cor no mapa: amarelo após 1h, vermelho após 3h.',
     ],
     atalhos: ['Grade de mesas 1–20', 'Último tipo lembrado'],
@@ -798,6 +799,7 @@ async function confirmarTrocaSenha() {
 }
 function aba(id) {
   if (id === 'sair') return sair();
+  if (typeof pararCameraQr === 'function') pararCameraQr();
   ['comandas', 'dashboard', 'vendas', 'relatorios', 'clientes', 'produtos', 'usuarios', 'config', 'auditoria', 'ajuda'].forEach(a => {
     document.getElementById('aba-' + a).classList.toggle('hidden', a !== id);
     const t = document.getElementById('tab-' + a);
@@ -1068,6 +1070,7 @@ function abrirModal(html, opcoes = {}) {
 }
 function fecharModal(forcar) {
   if (!modalFechavel && !forcar) return;
+  if (typeof pararCameraQr === 'function') pararCameraQr(); // câmera do QR nunca fica ligada
   modalFechavel = true;
   document.getElementById('modal-wrap').classList.add('hidden');
   if (modalFocoAnterior && document.contains(modalFocoAnterior)) {
@@ -1130,9 +1133,14 @@ async function carregar() {
     } else showMsg(erroAmigavel(e));
   }
 }
+let buscaComandaTermo = ''; // termo da barra de busca do mapa (número ou nome)
 function renderListaComandas(lista) {
-    document.getElementById('lista-comandas').innerHTML = lista.length
-      ? '<div class="sec-titulo">Mapa de comandas abertas (' + lista.length + ')</div><div class="mapa">' + lista.map(c => {
+    const filtrada = window.BuscaComanda
+      ? BuscaComanda.filtrarComandas(lista, buscaComandaTermo) : lista;
+    const buscando = buscaComandaTermo.trim() !== '';
+    document.getElementById('lista-comandas').innerHTML = filtrada.length
+      ? '<div class="sec-titulo">Mapa de comandas abertas (' + filtrada.length
+        + (buscando ? ' de ' + lista.length : '') + ')</div><div class="mapa">' + filtrada.map(c => {
         const t = tempoAberta(c.abertura);
         const nItens = c.itens.filter(i => i.status === 'ATIVO').length;
         return `
@@ -1145,9 +1153,105 @@ function renderListaComandas(lista) {
         <span class="total dinheiro">${R$(c.subtotalRestanteCentavos)}</span>
       </div>`;
       }).join('') + '</div>'
-      : '<div class="vazio"><b>Nenhuma comanda aberta</b>Quando a portaria abrir uma comanda, ela aparece aqui no mapa.</div>';
+      : buscando
+        ? '<div class="vazio"><b>Nenhuma comanda aberta com “' + esc(buscaComandaTermo.trim()) + '”</b>'
+          + 'Confira o número/nome ou limpe a busca para ver todas. Se a comanda já foi fechada, '
+          + 'digite o número e toque em Abrir para consultar.</div>'
+        : '<div class="vazio"><b>Nenhuma comanda aberta</b>Quando a portaria abrir uma comanda, ela aparece aqui no mapa.</div>';
     // Grade de mesas da abertura rápida reflete as ocupadas.
     if (typeof renderAbrirComanda === 'function') renderAbrirComanda();
+}
+// ================= BUSCA DE COMANDA (número / nome / QR) =================
+// Barra fixa no topo do mapa: texto filtra a lista na hora; número +
+// Enter/botão Abrir consulta o servidor (GET /api/comandas/:numero),
+// que decide permissão e isolamento — comanda de outro bar responde
+// "não encontrada", sem vazar nada. QR usa BarcodeDetector nativo.
+function buscaComandaInput(valor) {
+  buscaComandaTermo = valor;
+  renderListaComandas(comandasCache);
+}
+function buscaComandaTecla(evento) {
+  if (evento.key === 'Enter') { evento.preventDefault(); abrirComandaBuscada(); }
+}
+function abrirComandaBuscada() {
+  const campo = document.getElementById('busca-comanda');
+  const termo = (campo ? campo.value : buscaComandaTermo).trim();
+  const numero = window.BuscaComanda ? BuscaComanda.extrairNumeroComanda(termo) : null;
+  if (!numero) {
+    showMsg(termo
+      ? 'Para abrir direto, digite só o número da comanda (ex.: 12). Nome filtra a lista abaixo.'
+      : 'Digite o número da comanda para abrir, ou o nome para filtrar a lista.');
+    campo?.focus();
+    return;
+  }
+  verComanda(numero);
+}
+// ---- Leitor de QR (câmera traseira + BarcodeDetector, sem biblioteca) ----
+let qrStream = null;
+let qrTimer = null;
+function pararCameraQr() {
+  if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
+  if (qrStream) { qrStream.getTracks().forEach(t => t.stop()); qrStream = null; }
+}
+function qrIndisponivel(motivo) {
+  pararCameraQr();
+  fecharModal(true);
+  showMsg(motivo + ' Digite o número da comanda na barra de busca.');
+  document.getElementById('busca-comanda')?.focus();
+}
+async function escanearQrComanda() {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+    qrIndisponivel('Este navegador não lê QR code pela câmera.');
+    return;
+  }
+  let detector;
+  try {
+    const formatos = await BarcodeDetector.getSupportedFormats();
+    if (!formatos.includes('qr_code')) throw new Error('sem qr_code');
+    detector = new BarcodeDetector({ formats: ['qr_code'] });
+  } catch { qrIndisponivel('Este aparelho não lê QR code pela câmera.'); return; }
+  abrirModal(`<h3>Escanear QR da comanda</h3>
+    <p class="muted">Aponte a câmera para o QR code da comanda.</p>
+    <video id="qr-video" class="qr-video" playsinline muted></video>
+    <button type="button" class="wide sec" data-acao="cancelarQrComanda">Cancelar</button>`);
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }, audio: false,
+    });
+  } catch {
+    qrIndisponivel('Câmera não liberada (permissão negada ou indisponível).');
+    return;
+  }
+  const video = document.getElementById('qr-video');
+  if (!video) { pararCameraQr(); return; } // modal fechado no meio
+  video.srcObject = qrStream;
+  try { await video.play(); } catch { /* detect() ainda pode ler o frame */ }
+  let lendo = false;
+  qrTimer = setInterval(async () => {
+    if (lendo || !qrStream) return;
+    lendo = true;
+    try {
+      const codigos = await detector.detect(video);
+      const texto = codigos && codigos[0] && codigos[0].rawValue;
+      if (texto) {
+        const numero = window.BuscaComanda
+          ? BuscaComanda.extrairNumeroComanda(texto) : null;
+        pararCameraQr();
+        fecharModal(true);
+        if (numero) { vibrar(); verComanda(numero); }
+        else {
+          showMsg('QR lido, mas sem número de comanda reconhecível. Digite o número na barra de busca.');
+          document.getElementById('busca-comanda')?.focus();
+        }
+      }
+    } catch { /* frame ainda não pronto: tenta no próximo ciclo */ }
+    lendo = false;
+  }, 250);
+}
+function cancelarQrComanda() {
+  pararCameraQr();
+  fecharModal(true);
+  document.getElementById('busca-comanda')?.focus();
 }
 // ================= ABRIR COMANDA RÁPIDO (portaria/caixa/admin) =================
 // Tipo em chips grandes (último tipo lembrado neste aparelho), grade
@@ -3107,6 +3211,7 @@ function booleanoDataset(el, nome) {
 const ACOES = {
   aba: (el) => aba(el.dataset.id),
   abrirComanda: () => abrirComanda(),
+  abrirComandaBuscada: () => abrirComandaBuscada(),
   abrirComandaForm: () => abrirComandaForm(),
   addParcela: () => addParcela(),
   alternarFavorito: (el, evento) => alternarFavorito(numeroDataset(el, 'id'), evento),
@@ -3121,12 +3226,15 @@ const ACOES = {
   baixarCsv: (el) => baixarCsv(el.dataset.rota, el.dataset.nome),
   baixarExportacao: () => baixarExportacao(),
   buscaPorVoz: (el) => buscaPorVoz(numeroDataset(el, 'num')),
+  buscaComanda: (el) => buscaComandaInput(el.value),
+  buscaComandaTecla: (el, evento) => buscaComandaTecla(evento),
   buscaProduto: (el) => buscaProduto(numeroDataset(el, 'num'), el.value),
   buscarMargem: () => buscarMargem(),
   buscarRelatorios: () => buscarRelatorios(),
   calcularDivisao: (el) => calcularDivisao(numeroDataset(el, 'num')),
   calcularSelecao: (el) => calcularSelecao(numeroDataset(el, 'num')),
   cancelarItem: (el) => cancelarItem(numeroDataset(el, 'id'), numeroDataset(el, 'num')),
+  cancelarQrComanda: () => cancelarQrComanda(),
   carregar: () => carregar(),
   confirmarApagarDemonstracao: () => confirmarApagarDemonstracao(),
   confirmarBaixa: (el) => confirmarBaixa(numeroDataset(el, 'id')),
@@ -3153,6 +3261,7 @@ const ACOES = {
   entradaEstoque: () => entradaEstoque(),
   entrarAba: (el) => entrarAba(el.dataset.categoria, numeroDataset(el, 'num')),
   entrarDemo: () => entrarDemo(),
+  escanearQrComanda: () => escanearQrComanda(),
   escolherNumeroAbrir: (el) => escolherNumeroAbrir(numeroDataset(el, 'n')),
   escolherOpcao: (el) => escolherOpcao(el.dataset.opcao, numeroDataset(el, 'num')),
   escolherProduto: (el) => escolherProduto(numeroDataset(el, 'id'), numeroDataset(el, 'num'), el.dataset.opcaoAtalho, Number(el.dataset.qtdAtalho) || 1),
